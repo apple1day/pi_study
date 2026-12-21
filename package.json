@@ -1,0 +1,16 @@
+{
+  "name": "pi4-learning-lab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "树莓派 4B GPIO、元件接线与 Python 教学模拟器",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/apple1day/pi_study.git"
+  },
+  "scripts": {
+    "serve": "python3 -m http.server 8000 --bind 127.0.0.1 --directory dist",
+    "check": "node --check dist/app.js && node --check dist/simulator.js && node --check dist/python.js && node --check dist/lessons.js",
+    "test": "node --test tests/*.test.mjs"
+  }
+}

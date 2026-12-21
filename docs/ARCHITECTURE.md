@@ -1,0 +1,419 @@
+# Pi Lab 架构与扩展指南
+
+Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python 教学运行器和电路模型，所有实验计算与草稿保存都在浏览器端完成。当前没有应用后端、数据库、Python 服务、CPU 虚拟机或远程 GPIO 通道。
+
+本文以仓库源码为依据。用户侧语法和库接口详见 [Python API](PYTHON_API.md)。
+
+## 1. 文件职责
+
+| 文件 | 职责 |
+| --- | --- |
+| [`dist/index.html`](../dist/index.html) | 页面结构、工具栏、编辑器、SVG 图层、控制台、对话框 |
+| [`dist/styles.css`](../dist/styles.css) | 布局、响应式适配、代码和元件视觉样式 |
+| [`dist/app.js`](../dist/app.js) | 状态管理、DOM 交互、接线编辑、运行控制、项目导入导出和本地保存 |
+| [`dist/simulator.js`](../dist/simulator.js) | `PINS`、`COMPONENTS`、`Circuit`；接线图求值、元件状态、电气诊断、I²C 部分行为 |
+| [`dist/python.js`](../dist/python.js) | `PythonRunner`、`PythonError`、`API_SUPPORTED`；解析 Python 教学子集并调度 callbacks |
+| [`dist/lessons.js`](../dist/lessons.js) | `LESSONS`、`SOURCES`；课程目标、说明、可编辑代码、预接线项目和参考链接 |
+| [`tests/circuit.test.mjs`](../tests/circuit.test.mjs) | 电路单元测试 |
+| [`tests/python.test.mjs`](../tests/python.test.mjs) | 运行器独立测试，使用可控的 GPIO callbacks |
+| [`tests/lessons.test.mjs`](../tests/lessons.test.mjs) | 七课代码与电路连接的集成测试 |
+| [`package.json`](../package.json) | ES module 声明与 Node 测试入口，无应用依赖安装步骤 |
+
+`dist/` 当前直接存放可部署源码，文件名虽然叫 dist，但不是需要从另一套源文件生成的构建产物。网页使用本地 CSS、JavaScript 与代码绘制的 SVG，不需要打包器或第三方前端框架。
+
+## 2. 数据如何流动
+
+```mermaid
+flowchart TD
+    L["课程与项目 JSON"] --> U["app.js：编辑、接线、运行控制"]
+    S["浏览器 localStorage"] <--> U
+    U --> P["PythonRunner：解析并执行当前源码"]
+    P -->|"GPIO / I²C callbacks"| C["Circuit：连接关系与元件模型"]
+    U -->|"按钮、导线、参数变化"| C
+    C -->|"输入读数"| P
+    C -->|"evaluate 结果"| V["SVG、属性面板、诊断"]
+    P -->|"行号与日志"| V
+```
+
+核心约束是：**课程名称不决定元件动画。**Python 输出必须经过回调进入 `Circuit`，`Circuit` 必须读取当前项目的导线和参数，界面再渲染求值结果。新增案例也应保持这条路径，避免在 UI 中按课程 ID 写死亮灯时间。
+
+### 一次典型运行
+
+1. `app.js` 将课程或保存草稿载入 `project`、`source`。
+2. 点击运行时复位旧电路运行状态，然后 `runner.start(source)` 解析源码。
+3. `runner.tick(0)` 先执行到第一个等待点或预算边界。
+4. 解释器执行 `LED(17)`、`led.on()` 等调用，通过 callbacks 配置和设置 BCM GPIO。
+5. `Circuit.evaluate()` 合并导线网络，求出电位、元件状态与诊断。
+6. SVG、实时针脚面板和控制台展示结果；后续动画帧继续推进 tick。
+7. 用户按下按钮时只修改按钮的 `props.pressed`；Python 下次读取输入时，电路模型才将接地或上拉结果返回。
+
+## 3. 三种编号与对象标识
+
+项目同时使用物理针脚号、BCM GPIO 号和元件端点 ID。它们不能互换。
+
+| 表达 | 含义 |
+| --- | --- |
+| `pi:11` | 主板物理针脚 11 |
+| `LED(17)` | 通过 gpiozero 教学接口控制 BCM GPIO17 |
+| `configurePin(17, 'out')` | JavaScript 回调同样使用 BCM GPIO17 |
+| `led1:A` | 元件 ID 为 `led1` 的 A 端子 |
+| `r1:B` | 元件 ID 为 `r1` 的 B 端子 |
+
+`PINS` 数组按物理针脚 1–40 排列，每项结构为：
+
+```javascript
+{
+  physical: 11,
+  bcm: 17,
+  label: 'GPIO17',
+  kind: 'gpio',
+  functions: []
+}
+```
+
+`kind` 为 `gpio`、`power3`、`power5` 或 `gnd`。电源和地线的 `bcm` 为 `null`。
+
+完整 GPIO 对应关系如下，格式为“物理 → BCM”：
+
+| 物理针脚 | BCM GPIO | 物理针脚 | BCM GPIO |
+| --- | --- | --- | --- |
+| 3 | 2 | 5 | 3 |
+| 7 | 4 | 8 | 14 |
+| 10 | 15 | 11 | 17 |
+| 12 | 18 | 13 | 27 |
+| 15 | 22 | 16 | 23 |
+| 18 | 24 | 19 | 10 |
+| 21 | 9 | 22 | 25 |
+| 23 | 11 | 24 | 8 |
+| 26 | 7 | 27 | 0 |
+| 28 | 1 | 29 | 5 |
+| 31 | 6 | 32 | 12 |
+| 33 | 13 | 35 | 19 |
+| 36 | 16 | 37 | 26 |
+| 38 | 20 | 40 | 21 |
+
+3.3V 位于物理 1、17；5V 位于 2、4；GND 位于 6、9、14、20、25、30、34、39。当前模型把相同电源轨内部合并。
+
+`simulator.js` 的 `PINS` 与 `python.js` 的 `physicalToBcm` 各自维护映射。修改板型时必须同步这两处，并运行针脚与 BOARD 编号测试。GPIO 复用标签用于教学说明；出现 SPI、UART、PCM 名称并不表示这些协议已经被模拟。
+
+## 4. 项目 JSON
+
+### 4.1 导出文档
+
+界面导出的是包装后的项目文档：
+
+```json
+{
+  "version": 1,
+  "lessonId": "blink",
+  "title": "第一颗闪烁的 LED",
+  "code": "from gpiozero import LED\nled = LED(17)\nled.on()\n",
+  "project": {
+    "components": [
+      {
+        "id": "r1",
+        "type": "resistor",
+        "x": 650,
+        "y": 240,
+        "props": { "ohms": 330 }
+      },
+      {
+        "id": "led1",
+        "type": "led",
+        "x": 850,
+        "y": 240,
+        "props": { "color": "#ff6478", "vf": 1.9 }
+      }
+    ],
+    "wires": [
+      { "id": "w1", "from": "pi:11", "to": "r1:A", "color": "#55c9ff" },
+      { "id": "w2", "from": "r1:B", "to": "led1:A", "color": "#ff9a70" },
+      { "id": "w3", "from": "led1:K", "to": "pi:6", "color": "#8392a7" }
+    ]
+  }
+}
+```
+
+`Circuit` 只接收内部的 `{components, wires}`，不接收 `code` 或 `lessonId`。元件的 x/y 只影响画布位置；导线两端引用端点 ID，移动元件不会改变电气连接。导线交叉也不形成接点，只有显式端点连接会合并网络。
+
+`version` 当前输出固定为 1；导入没有实现按输入版本分支的迁移逻辑，不要把它当成自动兼容未知格式的保证。
+
+### 4.2 元件元数据
+
+`COMPONENTS[type]` 描述元件的名称、说明、颜色、尺寸、端子和默认参数：
+
+```javascript
+{
+  label: '电阻',
+  description: '无正负极。改变阻值，观察 LED 电流和亮度。',
+  color: '#c5a977',
+  width: 100,
+  height: 72,
+  terminals: [
+    { id: 'A', label: 'A', x: 0, y: 36 },
+    { id: 'B', label: 'B', x: 100, y: 36 }
+  ],
+  defaults: { ohms: 330 }
+}
+```
+
+| 类型 | 端子 | 当前行为 |
+| --- | --- | --- |
+| `led` | A、K | 简化二极管、限流、平均电流与亮度 |
+| `resistor` | A、B | 电阻网络求值 |
+| `button` | A、B | `pressed=true` 时合并两端网络 |
+| `buzzer` | P、N | 电压条件对应开关状态；无音频输出 |
+| `servo` | VCC、GND、SIG | 供电和信号连通后，将输出值映射成示意角度 |
+| `bme280` | VCC、GND、SDA、SCL | 地址响应、ID/状态寄存器 |
+| `oled` | VCC、GND、SDA、SCL | 地址响应和连接状态 |
+
+## 5. `Circuit` 接口与电路求值
+
+### 公共方法
+
+| 方法 | 参数与行为 |
+| --- | --- |
+| `new Circuit(project)` | 保存项目引用，初始化引脚配置和输出 Map |
+| `setProject(project)` | 更新项目引用，不自动复位 GPIO；只要求有 components/wires 数组，完整导入校验在 UI 层 |
+| `configurePin(bcm, mode='out', pull='none')` | BCM 编号；mode 为 `in/out`，pull 为 `up/down/none`；切换输入时清除该引脚输出 |
+| `setPin(bcm, value)` | 输出 0–1；未配置时自动设为输出，已设输入时拒绝写入 |
+| `readPin(bcm)` | 调用 evaluate 后返回逻辑 0/1 |
+| `reset()` | 清除配置、输出和缓存结果，保留接线与元件 |
+| `evaluate()` | 返回元件、针脚、诊断、I²C 设备和故障状态 |
+| `getI2CAddresses()` | 对在线设备地址去重并排序 |
+| `readI2C(address, register, length)` | 读取当前已实现的寄存器；无设备、地址冲突或未实现寄存器会抛 Error |
+
+### 求值过程
+
+1. 用并查集合并所有导线、同类板载电源轨和处于按下状态的按钮端子。
+2. 为电源轨和输出 GPIO 建立理想电压源；为输入上拉/下拉建立简化的 50kΩ 弱拉电阻。
+3. 检查同网不同电压源、电源接地和 GPIO 误接 5V。
+4. 对电阻网络建立线性方程，用消元法求节点电位；没有参考电源的孤立网络返回 `null`。
+5. LED 使用正向压降与 1Ω 数值斜率组成分段线性模型，最多迭代 20 次决定导通集合。
+6. 结合电位、连接关系和 PWM 占空比生成每个元件的状态。
+7. 生成诊断与 I²C 地址清单，供 UI 和下一次 Python 输入读取使用。
+
+1Ω LED 斜率用于数值求解，不表示真实 LED 或 GPIO 的短路内阻。LED 峰值电流超过约 20mA 的教学阈值时，模型给出过流诊断并截断该 LED 的显示输出，不能把算出的短路电流当成真实硬件能力。
+
+PWM 采用高电平时的电路解乘以占空比的平均效果。没有逐个 PWM 边沿，也没有源阻抗、温度、电容瞬态或电源限流模型。数字输入以原始节点电压约 1.65V 为门限；悬空输入当前返回低电平并保留未定义电压状态，不应据此推断真实悬空引脚稳定为低。
+
+### evaluate 返回值
+
+```javascript
+{
+  components: {
+    led1: {
+      on: true,
+      brightness: 0.5,
+      currentMa: 4.2,
+      voltage: 1.9,
+      connected: true,
+      error: null
+      // 不同元件还可能有 peakCurrentMa、currentValid、angle、address 等字段
+    }
+  },
+  pins: {
+    11: {
+      voltage: 3.3,
+      mode: 'out',
+      level: 1,
+      duty: 1,
+      bcm: 17
+    }
+  },
+  diagnostics: [],
+  i2c: [],
+  fault: false,
+  model: 'GPIO behaviour + simplified DC; PWM averaged'
+}
+```
+
+上面的数字仅为字段形状示例，不是一组必须同时出现的精确计算结果。UI 应读取返回值，不另行猜测电流或连接状态。
+
+诊断为 `{severity, code, message, componentId?}`，severity 是 `info/warning/error`。`POWER_SHORT`、`SOURCE_CONFLICT` 和 `FIVE_VOLT_GPIO` 等会设置全局 `fault`；界面据此暂停运行。某个元件的错误诊断不一定设置全局 fault，例如 LED 过流首先截断该 LED 的输出。
+
+I²C 连通判定要求正确的 3.3V 供电、共地、SDA 接物理 3、SCL 接物理 5，而且 GPIO2/3 未配置为数字输出。多个设备地址相同时扫描列表去重，诊断给出冲突，寄存器读取拒绝选取不明确的设备。
+
+## 6. `PythonRunner` 与回调协议
+
+运行器不导入 `Circuit`，通过构造 callbacks 对接外设，所以可以独立测试或替换底层模型：
+
+```javascript
+import { Circuit } from './simulator.js';
+import { PythonRunner } from './python.js';
+
+const circuit = new Circuit(project);
+const runner = new PythonRunner({
+  configurePin: (bcm, mode, pull) => circuit.configurePin(bcm, mode, pull),
+  setPin: (bcm, value) => circuit.setPin(bcm, value),
+  readPin: bcm => circuit.readPin(bcm),
+  getI2CAddresses: () => circuit.getI2CAddresses(),
+  readI2C: (address, register, length) => circuit.readI2C(address, register, length),
+  log: message => console.log(message),
+  onLine: lineNumber => { /* 更新执行位置 */ },
+  onStop: reason => { /* completed / error / stopped / restarted */ }
+});
+
+circuit.reset();
+runner.start(source);
+runner.tick(0);
+const firstFrame = circuit.evaluate();
+```
+
+### 状态与生命周期
+
+| 成员 | 含义 |
+| --- | --- |
+| `start(source)` | 停止旧执行，解析源码，建立变量环境和生成器；不会替调用者清理外部 Circuit |
+| `tick(dtSeconds)` | 推进仿真时间，在预算内执行到等待点或让出点 |
+| `stop(reason='stopped')` | 停止执行、清等待与生成器；不复位外部 GPIO，不自动清除旧时间和错误 |
+| `running` / `paused` | 执行状态；paused 时 tick 直接返回 |
+| `time` | 当前程序的仿真秒数 |
+| `line` | 最近执行的源代码行号 |
+| `lastError` / `error` | 最近的 PythonError 引用 |
+| `maxStepsPerTick` | 默认 1500 |
+| `maxMillisPerTick` | 默认 6 |
+| `stepCount` | 本次运行累计的协作推进次数，不是 ARM 指令计数 |
+
+语法错误由 start 抛出；运行错误在 tick 内捕获，保存后先 log 完整错误，再触发 `onStop('error')`。UI 不应再额外输出一行裸 `error`。普通 callback Error 会被包装成带当前行号的 RuntimeError。
+
+解释器只调用带 `native` 标记的适配函数，属性访问也由白名单分派。它不使用 `eval` 或 `new Function` 执行源码，也不将 Python 对象映射成可任意访问的浏览器对象。不过这是一套教学运行器，不应扩展成允许执行不受限制系统操作的公共 Python 服务。
+
+## 7. UI 调度与状态管理
+
+`app.js` 分别维护：
+
+- `project/source`：当前编辑中的电路与代码。
+- `startedSource`：最近启动的代码文本，用来判断修改是否需要重新运行。
+- `programState`：`idle/running/completed/error`，不通过仿真时间是否为零猜测执行是否完成。
+- `selection/tool/pendingEndpoint`：选择、接线工具和待连接端点。
+- `runner/circuit/result`：执行器、电路模型和最近求值结果。
+- `logs/logsDirty/dirty`：日志与界面刷新标记。
+
+动画帧将墙钟增量限制到 0.08 秒，乘速度后调用 tick。画面和日志在脏状态下约每 90ms 集中刷新；日志不会在每次 print 时重建 DOM。暂停后，如果没有新交互，不持续替换 SVG 节点，便于接线和选择。
+
+“停止”同时停止运行器、清时间和错误、复位 Circuit、释放按钮、清执行高亮并回到 idle。正常程序结束保留最后 GPIO 状态；切换课程或导入项目则先复位旧执行。改源码不会修改已存在 AST，点击重新运行才重新解析。
+
+电路编辑与运行可以同时存在：更新导线或参数后 `setProject()` 保留当前 GPIO 配置，因此下一次求值立刻体现接线改变。需要从干净状态验证时点击停止后再运行。
+
+## 8. 本地保存、导入与导出
+
+### 保存内容
+
+localStorage 键为 `pi-lab-learning-v1`，数据大致为：
+
+```json
+{
+  "current": "blink",
+  "drafts": {
+    "blink": { "version": 1, "lessonId": "blink", "title": "...", "code": "...", "project": {} }
+  },
+  "completed": ["blink"]
+}
+```
+
+代码、接线和元件参数按课程保存草稿；学习完成情况由用户手动标记。常规编辑使用 400ms 防抖保存，切换课程、导出和 pagehide 也会保存。日志、仿真时间、变量、暂停位置和电路运行状态不属于存档。读取草稿时按钮恢复为释放状态。
+
+这是当前浏览器、当前站点来源下的数据，不会自动同步到其他设备或 GitHub。项目 JSON 导出用于备份与迁移；单独下载 `.py` 只包含代码。存储失败会显示提示，用户应导出文件保留实验。
+
+### 导入校验
+
+`validateDocument()` 是 UI 层入口，当前执行以下检查与规范化：
+
+| 项目 | 处理 |
+| --- | --- |
+| 上传文件 | 大小不超过 500000 字节，再使用 JSON.parse |
+| 文档形状 | 必须有 project 对象和字符串 code |
+| code | 最长 100000 个 JavaScript 字符串单元；执行时还有运行器的 64000 限制 |
+| 元件与导线 | 最多 60 个元件、180 根导线 |
+| 元件 ID | 1–60 个英文字母、数字、下划线或连字符，唯一，不能是 `pi` |
+| 元件类型 | 必须是 COMPONENTS 自有的已知类型 |
+| 元件 props | 只保留 defaults 已声明的键与字符串、数字、布尔标量；字符串截到 300 个单元 |
+| 参数范围 | 颜色只接受六位十六进制；ohms 限 1–1000000；vf 限 1–3.2；按钮 pressed 强制恢复 false |
+| 坐标 | 规范到当前画布与元件尺寸所允许的范围 |
+| 导线端点 | 必须都存在，且不能连接同一个端点 |
+| 导线 ID | 按导入顺序重建为 `wire_0` 等 |
+| 标题 | 转成字符串并截到 80 个单元 |
+| lessonId | 未知 ID 归入 blank 自由实验 |
+
+`Circuit.setProject()` 不执行上述完整校验。开发者直接构造项目时仍需保证 ID、端点、参数和数量合理。模型内部另有 100 元件/400 导线的处理截断，它不是 UI 导入上限，也不应作为扩容承诺。
+
+代码编辑与电路撤销是分开的：项目历史保存 components/wires 的快照；代码使用编辑器文本状态。新增 UI 行为时不要假设撤销一次可以同时恢复代码和电路。
+
+## 9. 如何新增一个元件
+
+按下面顺序实现，可以避免“界面出现了元件，但没有电气行为”的情况：
+
+1. **先定义行为范围。**明确端子、电源、输入/输出，以及哪些真实器件特性暂不模拟。例如只支持数字距离输入时，不承诺超声波传播和精确回波时序。
+2. **添加元数据。**在 `COMPONENTS` 注册唯一 type、端子 ID/坐标、尺寸和 defaults。需要存档的属性必须放进 defaults，否则导入时会被过滤。
+3. **实现电路响应。**在 `Circuit.evaluate()` 中根据连接网络、供电和输入生成状态，并为断线、错误极性或错误电压提供明确诊断。不要只根据 Python 变量或课程名称直接设动画。
+4. **实现协议入口。**如果是 I²C 器件，明确地址和逐个寄存器范围，扩展 `readI2C()`；未知寄存器继续报错。若需要新的 Python API，再扩展 `makeModules()` 或设备方法，并更新 `API_SUPPORTED`。
+5. **实现 SVG 和属性面板。**在 `componentSVG()`、`renderInspector()`、`updateInspectorLive()` 等入口展示模型输出，新增属性输入和元件盒图标。
+6. **检查导入校验。**为新参数增加必要的范围校验，不依赖界面控件替导入文件做校验。
+7. **增加验证。**至少覆盖正确接线、断线、错误电源/参数、Python 调用与元件响应。已有元件回归测试也要通过。
+8. **更新用户文档。**说明哪些构造参数、方法和寄存器已实现。接受但不生效的参数应明确标出，避免形成完整驱动兼容的印象。
+
+如果新增电机类设备，还需区分“逻辑开关教学”与“驱动电路/电流模型”；当前理想 GPIO 电源不能验证实际负载能力。
+
+## 10. 如何新增一门课程
+
+在 `LESSONS` 中新增对象，结构遵循现有课程：
+
+```javascript
+{
+  id: 'my_lesson',
+  title: '课程标题',
+  subtitle: '一句话说明目标',
+  level: '入门',
+  minutes: 5,
+  concept: 'GPIO 输出 · 接线',
+  goals: ['可以独立检查的学习目标'],
+  steps: ['依次操作的步骤'],
+  explanation: '输入、程序和输出怎样配合。',
+  realWorld: '迁移到真实硬件时需要重新确认的具体事项。',
+  code: 'from gpiozero import LED\nled = LED(17)\nled.on()\n',
+  project: { components: [], wires: [] }
+}
+```
+
+示意结构中的空 project 需要替换为完整接线，才能得到亮灯效果。
+
+- `id` 应稳定且唯一，因为它也是浏览器草稿与学习标记的索引。
+- Python 整数 GPIO 使用 BCM，预接线 `pi:N` 使用物理针脚。
+- `minutes` 是建议体验时间，不是自动记录的用户耗时。
+- 课文要说明改变哪个输入会产生什么结果，避免只描述最终画面。
+- 如果已有用户草稿，更新课程默认值不会自动覆盖该草稿；用户需选择“恢复初始”才载入新默认内容。
+- 新课程应在 `lessons.test.mjs` 中连通 PythonRunner 和 Circuit，验证源码修改、交互输入或断线能改变结果。
+
+## 11. 运行与测试
+
+本地网页需要 HTTP 服务，因为浏览器要加载 ES modules。项目根目录运行：
+
+```bash
+python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
+```
+
+打开 `http://localhost:8000`。测试使用 Node.js 的内置测试运行器，不需要安装前端依赖：
+
+```bash
+npm test
+```
+
+按修改范围运行：
+
+```bash
+node --test tests/circuit.test.mjs
+node --test tests/python.test.mjs
+node --test tests/lessons.test.mjs
+```
+
+| 修改内容 | 应重点验证 |
+| --- | --- |
+| 引脚映射、求解、电流、元件行为 | circuit：40 针、LED 正反接/断路/电阻、PWM、按钮、短路、5V、舵机、I²C |
+| 词法语法、API、等待、错误处理 | python：行号、分支循环、时钟与暂停、输入等待、编号、预算、模块与属性边界 |
+| 课程代码和接线 | lessons：从源码到回调到电路的整条路径，以及断线/错误地址行为 |
+| app.js / HTML / CSS | 以上适用测试，加浏览器人工验收；Node 测试不覆盖 DOM、拖拽、导入控件或响应式布局 |
+
+浏览器验收可聚焦：运行/暂停/停止、运行中修改代码后重新运行、按住和释放按钮、删除并重接导线、出错后切换课程、导出再导入、刷新恢复草稿，以及缩小窗口后的可操作性。
+
+目前测试验证教学模型的一致性，不证明真实树莓派上的电气安全、驱动兼容、定时精度或测量准确性。扩展范围时应同时扩展模型、接口、测试和文档，保持这四者一致。

@@ -1,0 +1,339 @@
+// Pi Lab's original lessons. Pin endpoints always use physical header numbers.
+// gpiozero constructor arguments use BCM numbers, as on a real Raspberry Pi.
+
+const SIGNAL = '#55c9ff';
+const GROUND = '#8392a7';
+const POWER = '#ff7b81';
+const DATA = '#ca9bff';
+
+const component = (id, type, x, y, props = {}) => ({ id, type, x, y, props });
+const wire = (id, from, to, color = SIGNAL) => ({ id, from, to, color });
+
+function ledProject(physical = 11) {
+  return {
+    components: [
+      component('r1', 'resistor', 650, 240, { ohms: 330 }),
+      component('led1', 'led', 850, 240, { color: '#ff6478', vf: 1.9 }),
+    ],
+    wires: [
+      wire('w1', `pi:${physical}`, 'r1:A'),
+      wire('w2', 'r1:B', 'led1:A', '#ff9a70'),
+      wire('w3', 'led1:K', 'pi:6', GROUND),
+    ],
+  };
+}
+
+const buttonProject = ledProject();
+buttonProject.components.push(component('button1', 'button', 750, 420, { pressed: false }));
+buttonProject.wires.push(
+  wire('w4', 'pi:13', 'button1:A', DATA),
+  wire('w5', 'button1:B', 'pi:9', GROUND),
+);
+
+const trafficProject = { components: [], wires: [] };
+[
+  { id: 'red', pin: 11, y: 140, color: '#ff6478', vf: 1.9 },
+  { id: 'yellow', pin: 13, y: 280, color: '#ffd166', vf: 2.0 },
+  { id: 'green', pin: 15, y: 420, color: '#6ee7b7', vf: 2.1 },
+].forEach(({ id, pin, y, color, vf }) => {
+  trafficProject.components.push(
+    component(`r_${id}`, 'resistor', 650, y, { ohms: 330 }),
+    component(id, 'led', 850, y, { color, vf }),
+  );
+  trafficProject.wires.push(
+    wire(`${id}_1`, `pi:${pin}`, `r_${id}:A`, color),
+    wire(`${id}_2`, `r_${id}:B`, `${id}:A`, color),
+    wire(`${id}_3`, `${id}:K`, 'pi:6', GROUND),
+  );
+});
+
+export const LESSONS = [
+  {
+    id: 'blink',
+    title: '第一颗闪烁的 LED',
+    subtitle: '让一行 Python 变成一次亮灯',
+    level: '入门',
+    minutes: 5,
+    concept: 'GPIO 输出 · BCM 编号 · 限流电阻',
+    goals: [
+      '找到物理针脚 11，对应代码中的 GPIO17。',
+      '理解 LED 的 A（阳极）和 K（阴极）方向。',
+      '修改等待时间，观察闪烁节奏如何变化。',
+    ],
+    steps: [
+      '先检查接线：GPIO17（物理 11）经 330Ω 电阻连接 LED 的 A，K 回到 GND（物理 6）。',
+      '点击运行，观察 LED 每隔半秒切换一次状态。',
+      '将两个 sleep(0.5) 改成 sleep(1)，重新运行，比较节奏。',
+      '暂停后删除 LED 到 GND 的连线，再运行，观察断路后的变化；完成后可重新载入示例。',
+    ],
+    explanation: 'LED(17) 使用 BCM 编号，表示 GPIO17，而不是第 17 根针脚。on() 将输出设为高电平，off() 设为低电平。电阻与 LED 串联，用来限制电流；只有完整回路且极性正确时，LED 才能亮。',
+    realWorld: '真实树莓派的 GPIO 使用 3.3V 逻辑。接线前先断电，确认 LED 极性并保留合适的串联限流电阻。本例 330Ω 适合演示低电流指示灯；具体元件仍应查额定参数。',
+    code: `from gpiozero import LED
+from time import sleep
+
+# GPIO17 = 物理针脚 11
+led = LED(17)
+print("GPIO17 闪烁实验开始")
+
+while True:
+    led.on()
+    sleep(0.5)
+    led.off()
+    sleep(0.5)
+`,
+    project: ledProject(),
+  },
+  {
+    id: 'button',
+    title: '按钮控制 LED',
+    subtitle: '把外部动作读进程序',
+    level: '入门',
+    minutes: 8,
+    concept: '数字输入 · 上拉电阻 · 条件判断',
+    goals: [
+      '理解输入引脚与输出引脚各自负责什么。',
+      '认识“按下接地”的按钮接法和内部上拉。',
+      '用 if 判断输入状态，控制 LED 输出。',
+    ],
+    steps: [
+      '按钮一端连接 GPIO27（物理 13），另一端连接 GND（物理 9）；LED 沿用上一课。',
+      '运行程序，通过元件上的按钮或其属性控制按下与松开。',
+      '观察按下时 LED 亮，松开时 LED 灭，同时查看 GPIO27 的电平。',
+      '交换 if 与 else 中的 on/off，再运行，观察灯变为“按下熄灭”。',
+    ],
+    explanation: 'pull_up=True 会让没有按下的输入保持为高电平。按下按钮后，输入通过开关闭合接到地，电平变低；Button.is_pressed 会把这种低电平解释为“按下”。输入电平与应用含义可以不同。',
+    realWorld: '这里把按钮当作理想开关；真实机械按键会抖动，实物程序可使用 gpiozero 的消抖设置。四脚轻触按钮常有同侧脚内部相通，接线要先确认其实际结构。',
+    code: `from gpiozero import LED, Button
+from time import sleep
+
+led = LED(17)
+button = Button(27, pull_up=True)
+print("按下按钮，让 LED 点亮")
+
+while True:
+    if button.is_pressed:
+        led.on()
+    else:
+        led.off()
+    sleep(0.02)
+`,
+    project: buttonProject,
+  },
+  {
+    id: 'pwm',
+    title: 'PWM 呼吸灯',
+    subtitle: '从开关控制走向亮度控制',
+    level: '进阶',
+    minutes: 8,
+    concept: 'PWM 占空比 · 循环 · 数值映射',
+    goals: [
+      '使用 PWMLED 的 0～1 数值控制亮度。',
+      '理解占空比是高电平所占的时间比例。',
+      '修改步长和等待时间，设计自己的渐变节奏。',
+    ],
+    steps: [
+      '本课 LED 改接 GPIO18（物理 12），仍串联 330Ω 电阻。',
+      '运行后观察灯逐渐变亮、变暗。',
+      '把 sleep(0.1) 改为 sleep(0.2)，比较呼吸速度。',
+      '把渐变循环替换为 led.value = 0.25 并保持等待，观察固定亮度。',
+    ],
+    explanation: 'PWM 在高、低电平之间快速切换；占空比越高，LED 的平均亮度通常越高。此实验台显示占空比对应的平均效果，波形和平均电压只是教学表示，不意味着 GPIO 产生了平滑的模拟电压。',
+    realWorld: 'Pi 4 的 GPIO 是数字接口。PWM 可用于 LED 亮度和某些驱动器控制；读取电位器等模拟电压需要外接 ADC，例如通过 SPI 连接的 MCP3008。',
+    code: `from gpiozero import PWMLED
+from time import sleep
+
+# GPIO18 = 物理针脚 12
+led = PWMLED(18)
+print("PWM 呼吸灯开始")
+
+while True:
+    for step in range(11):
+        led.value = step / 10
+        sleep(0.1)
+    for step in range(11):
+        led.value = 1 - step / 10
+        sleep(0.1)
+`,
+    project: ledProject(12),
+  },
+  {
+    id: 'traffic',
+    title: '三色交通灯',
+    subtitle: '协调多个输出与时间顺序',
+    level: '进阶',
+    minutes: 10,
+    concept: '多路输出 · 状态顺序 · 时序设计',
+    goals: [
+      '区分三个 GPIO 与三条独立的 LED 支路。',
+      '让红、绿、黄灯按照明确的顺序运行。',
+      '通过程序顺序避免不期望的同时点亮。',
+    ],
+    steps: [
+      '红灯接 GPIO17（物理 11），黄灯接 GPIO27（物理 13），绿灯接 GPIO22（物理 15）。',
+      '检查每颗 LED 都有各自的 330Ω 电阻，阴极接公共地。',
+      '运行程序，对照控制台中的阶段提示观察灯色。',
+      '把绿灯持续时间改成 5 秒，再试着添加一段黄灯闪烁。',
+    ],
+    explanation: '每条 LED 支路由独立 GPIO 控制，但它们共用地作为电压参考。程序先关闭上一盏灯，再打开下一盏灯。这个基础结构可以继续发展成包含行人按钮和等待时间的状态机。',
+    realWorld: '该示例用于学习低电压指示灯和控制时序，不是道路信号控制系统。真实多路负载需要按每路和总负载核对电流，较大灯具应由驱动电路供电。',
+    code: `from gpiozero import LED
+from time import sleep
+
+red = LED(17)
+yellow = LED(27)
+green = LED(22)
+
+while True:
+    print("红灯：等待")
+    red.on()
+    sleep(3)
+    red.off()
+
+    print("绿灯：通行")
+    green.on()
+    sleep(3)
+    green.off()
+
+    print("黄灯：准备停止")
+    yellow.on()
+    sleep(1)
+    yellow.off()
+`,
+    project: trafficProject,
+  },
+  {
+    id: 'servo',
+    title: '舵机的位置控制',
+    subtitle: '用控制信号指定一个位置',
+    level: '进阶',
+    minutes: 10,
+    concept: '信号与供电 · 脉冲控制 · 共地',
+    goals: [
+      '分清舵机的 VCC、GND、SIG 三条连接。',
+      '调用 min、mid、max 观察不同目标位置。',
+      '理解 GPIO 提供控制信号，电机从电源取电。',
+    ],
+    steps: [
+      '模拟接线为 SIG 到 GPIO18（物理 12）、VCC 到 5V（物理 2）、GND 到物理 6。',
+      '运行程序，观察舵机在最小、中间和最大位置之间切换。',
+      '把 servo.mid() 改成 servo.value = 0.5，观察新的位置。',
+      '删除信号线或地线，再运行，对照连接状态查找原因。',
+    ],
+    explanation: 'Servo.value 的范围是 -1～1，分别代表最小位置到最大位置。本模型把这个范围显示为 0～180° 的示意角度。真实舵机的位置由控制脉冲宽度决定，具体角度范围需要按舵机规格校准。',
+    realWorld: '这里简化了电源和舵机负载。做实物时优先使用容量合适的独立舵机电源，并把电源地与树莓派 GND 连接；不要用 GPIO 引脚给电机供电。本模型不能验证堵转电流、启动压降或供电稳定性。',
+    code: `from gpiozero import Servo
+from time import sleep
+
+servo = Servo(18)
+
+while True:
+    print("最小位置")
+    servo.min()
+    sleep(1)
+    print("中间位置")
+    servo.mid()
+    sleep(1)
+    print("最大位置")
+    servo.max()
+    sleep(1)
+`,
+    project: {
+      components: [component('servo1', 'servo', 750, 260, {})],
+      wires: [
+        wire('w1', 'pi:12', 'servo1:SIG', SIGNAL),
+        wire('w2', 'pi:2', 'servo1:VCC', POWER),
+        wire('w3', 'pi:6', 'servo1:GND', GROUND),
+      ],
+    },
+  },
+  {
+    id: 'i2c',
+    title: 'I²C 识别传感器',
+    subtitle: '给芯片发出第一次读取请求',
+    level: '进阶',
+    minutes: 12,
+    concept: 'I²C 总线 · 设备地址 · 寄存器',
+    goals: [
+      '连接 SDA、SCL、3.3V 和 GND 四条线。',
+      '区分 I²C 设备地址 0x76 与寄存器地址 0xD0。',
+      '读取 BME280 的芯片标识 0x60，即十进制 96。',
+    ],
+    steps: [
+      '把 VCC 接物理 1 的 3.3V，GND 接物理 6；SDA 接物理 3，SCL 接物理 5。',
+      '运行程序，观察控制台持续打印芯片 ID 96。',
+      '点选 SDA 或 SCL 的连线并删除，重新运行，观察通信失败。',
+      '恢复接线后，把程序里的设备地址改成 0x77，再运行并理解“地址不匹配”。',
+    ],
+    explanation: 'SMBus(1) 选择用户常用的 I²C 总线。0x76 是本例中 BME280 的总线地址；0xD0 是芯片内部保存身份信息的位置，读取结果为 0x60。真实 BME280 的温湿度读数还需要初始化和校准补偿，本课只验证设备识别。',
+    realWorld: '真实 Pi 4 需要在系统配置中启用 I²C，并安装相应 Python 库。模块地址可能是 0x76 或 0x77，取决于地址脚配置。确认模块电平兼容 3.3V；传感器界面中的环境值是模拟输入，不是所在房间的测量结果。',
+    code: `from smbus2 import SMBus
+from time import sleep
+
+bus = SMBus(1)
+print("检查地址 0x76 的 BME280")
+
+while True:
+    chip_id = bus.read_byte_data(0x76, 0xD0)
+    print("芯片 ID（十进制）：", chip_id)
+    sleep(1)
+`,
+    project: {
+      components: [component('bme1', 'bme280', 760, 250, { temperature: 24, humidity: 48, pressure: 1013.25, address: 0x76 })],
+      wires: [
+        wire('w1', 'pi:1', 'bme1:VCC', POWER),
+        wire('w2', 'pi:6', 'bme1:GND', GROUND),
+        wire('w3', 'pi:3', 'bme1:SDA', DATA),
+        wire('w4', 'pi:5', 'bme1:SCL', SIGNAL),
+      ],
+    },
+  },
+  {
+    id: 'buzzer',
+    title: '蜂鸣器提示节奏',
+    subtitle: '让程序输出一个有节奏的提示',
+    level: '入门',
+    minutes: 6,
+    concept: '数字输出 · 时间间隔 · 执行器',
+    goals: [
+      '识别蜂鸣器的 P（正）和 N（负）端。',
+      '用 on/off 设计短提示与长间隔。',
+      '理解有源蜂鸣器与音符合成的区别。',
+    ],
+    steps: [
+      '蜂鸣器 P 连接 GPIO23（物理 16），N 接 GND（物理 14）。',
+      '运行程序，观察蜂鸣器的工作状态与控制台提示。',
+      '修改两处等待时间，设计你自己的提醒节奏。',
+      '加入连续两次短提示，再保留一次较长的静默间隔。',
+    ],
+    explanation: '此课程把蜂鸣器作为可开关的有源提示器来学习。Buzzer.on() 打开输出，off() 关闭输出，sleep 决定提示和静默的时长；播放指定音高的音乐属于另一种波形控制任务。',
+    realWorld: '真实蜂鸣器可能是有源、无源或带驱动的模块。先确认类型、工作电压和电流；需要较大电流时使用晶体管或合适的驱动模块。本模型的工作指示不能用于判断实际负载是否可直接接 GPIO。',
+    code: `from gpiozero import Buzzer
+from time import sleep
+
+buzzer = Buzzer(23)
+
+while True:
+    print("短提示")
+    buzzer.on()
+    sleep(0.15)
+    buzzer.off()
+    sleep(1)
+`,
+    project: {
+      components: [component('buzzer1', 'buzzer', 750, 260, {})],
+      wires: [
+        wire('w1', 'pi:16', 'buzzer1:P', SIGNAL),
+        wire('w2', 'buzzer1:N', 'pi:14', GROUND),
+      ],
+    },
+  },
+];
+
+export const SOURCES = [
+  { title: 'Raspberry Pi 4 Model B 官方规格', url: 'https://www.raspberrypi.com/products/raspberry-pi-4-model-b/' },
+  { title: 'Raspberry Pi 官方 GPIO 与电气说明', url: 'https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio' },
+  { title: 'GPIO Zero 基础示例与 BCM 编号', url: 'https://gpiozero.readthedocs.io/en/stable/recipes.html' },
+  { title: 'GPIO Zero 外接 SPI ADC', url: 'https://gpiozero.readthedocs.io/en/stable/api_spi.html' },
+  { title: 'Bosch BME280 数据手册', url: 'https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme280-ds002.pdf' },
+  { title: 'Wokwi 支持的硬件', url: 'https://docs.wokwi.com/getting-started/supported-hardware' },
+];

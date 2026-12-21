@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="你的树莓派 4B GPIO 学习实验台。接线、编辑 Python、观察元件响应，循序学习 GPIO、按钮、PWM、舵机和 I²C。">
+  <meta name="theme-color" content="#12251e">
+  <title>Pi Lab · 树莓派 4B 元件实验台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23168663'/%3E%3Cpath d='M18 45V20h14a8 8 0 0 1 0 16H18m26-16v25' fill='none' stroke='white' stroke-width='6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Pi Lab 首页"><span class="brand-mark">π</span><span>Pi Lab<span class="brand-sub">我的硬件实验台</span></span></a>
+    <div class="board-badge"><span class="chip-icon">▦</span> Raspberry Pi 4B <span class="ram-badge">4 GB</span></div>
+    <div class="top-actions"><span id="saveStatus" class="save-status">本地自动保存</span><button id="helpBtn" class="top-link">模拟范围</button><button id="exportBtn" class="top-button">导出项目</button><button id="importBtn" class="top-button">导入</button></div>
+    <input type="file" id="importFile" accept="application/json,.json" hidden>
+  </header>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="sidebar-heading"><span class="eyebrow">LEARN BY BUILDING</span><h2>从连接开始</h2><p>让你的第一行代码，点亮一颗灯。</p></div>
+      <div class="side-tabs" role="tablist" aria-label="实验导航"><button class="active" id="lessonsTab" role="tab" aria-selected="true">实验课程</button><button id="partsTab" role="tab" aria-selected="false">元件盒</button></div>
+      <nav id="lessonList" class="lesson-list" aria-label="课程"></nav>
+      <div id="partsList" class="parts-list" hidden></div>
+      <div class="side-bottom"><div class="progress-caption"><span>我的学习进度</span><span id="progressText">0 / 7</span></div><div class="progress-track"><span id="progressBar"></span></div><p>完成后手动标记，保存在此浏览器。</p><button id="newProjectBtn" class="new-project">＋ 空白实验</button></div>
+    </aside>
+    <main>
+      <section class="lesson-header"><div><div class="eyebrow" id="lessonMeta">实验课程 · GPIO 输出</div><h1 id="lessonTitle">点亮第一颗 LED</h1><p id="lessonSubtitle">认识 GPIO，把程序和电路连接起来。</p></div><div class="lesson-header-actions"><button id="lessonGuideBtn" class="button subtle">实验指南</button><button id="completeBtn" class="button">标记学会</button></div></section>
+      <section class="lab" aria-label="树莓派模拟实验台">
+        <div class="lab-main">
+          <div class="bench-toolbar"><div class="view-tabs"><button id="circuitTab" class="active">电路实验台</button><button id="pinoutTab">40 针引脚图</button></div><div class="tool-actions"><button id="selectTool" class="icon-button active" title="选择和拖动元件" aria-label="选择工具">选</button><button id="wireTool" class="icon-button" title="依次点击两个接线端子" aria-label="接线工具">线</button><span class="tool-divider"></span><button id="undoBtn" class="icon-button" title="撤销接线或元件修改" aria-label="撤销">撤</button><button id="redoBtn" class="icon-button" title="重做" aria-label="重做">复</button><button id="resetBtn" class="text-tool">重置本课</button></div></div>
+          <div id="canvasWrap" class="canvas-wrap"><div class="canvas-topnote"><span class="model-label">GPIO 教学模拟</span><span>点击端子接线 · 拖动元件调整位置</span></div><svg id="circuitSvg" viewBox="0 0 1100 650" role="group" aria-label="树莓派4B和元器件电路接线图"><defs><pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#cad4d3"/></pattern><filter id="boardShadow"><feDropShadow dx="0" dy="8" stdDeviation="9" flood-opacity=".16"/></filter><filter id="glow"><feGaussianBlur stdDeviation="5"/></filter></defs><rect width="1100" height="650" fill="url(#grid)"/><g id="boardLayer"></g><g id="wireLayer"></g><g id="componentLayer"></g><g id="terminalLayer"></g><g id="pendingLayer"></g></svg><div class="canvas-bottomnote"><span id="wireHint">点击针脚，查看编号与用途</span><div class="wire-colors" aria-label="导线颜色"><button data-color="#e8953c" class="selected" style="--wire-color:#e8953c" aria-label="橙色导线"></button><button data-color="#cf5a68" style="--wire-color:#cf5a68" aria-label="红色导线"></button><button data-color="#4b8bb7" style="--wire-color:#4b8bb7" aria-label="蓝色导线"></button><button data-color="#247f66" style="--wire-color:#247f66" aria-label="绿色导线"></button><button data-color="#526171" style="--wire-color:#526171" aria-label="灰色导线"></button></div></div><div id="pinTooltip" class="pin-tooltip" hidden></div></div>
+          <div id="pinoutPanel" class="pinout-panel" hidden></div>
+          <div class="bench-status"><span id="runStatus" class="run-status">就绪</span><span id="elapsed">仿真时间 0.00 s</span><span id="projectCounts">0 个元件 · 0 根导线</span><span class="electrical-note">3.3 V 逻辑</span></div>
+        </div>
+        <section class="code-pane" aria-label="Python代码编辑器"><div class="code-toolbar"><div class="file-tab"><span class="python-dot">Py</span> main.py</div><button id="downloadCodeBtn" title="下载 Python 代码">下载 .py</button></div><div class="code-info"><span>Python 教学子集</span><button id="apiHelpBtn">支持的语法</button></div><div class="editor"><pre id="lineNumbers" class="line-numbers" aria-hidden="true"></pre><div class="code-area"><pre id="codePaint" aria-hidden="true"></pre><textarea id="codeEditor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Python代码" wrap="off"></textarea></div></div><div class="execution-bar"><button id="runBtn" class="run-button"><span>▶</span> 运行</button><button id="stopBtn" class="button small" title="停止并复位GPIO">停止</button><button id="stepBtn" class="button small" title="暂停时推进0.1秒仿真">步进</button><label class="speed-control"><span>速度</span><select id="speedSelect" aria-label="仿真速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label></div><div class="editor-note"><span>BCM 编号：GPIO17 = 物理第 11 针</span><kbd>Ctrl / ⌘ + Enter</kbd></div></section>
+      </section>
+      <section class="bottom-panels"><section class="inspector"><div class="panel-heading"><h2 id="inspectorTitle">实验观察</h2><span id="selectionKind">GUIDE</span></div><div id="inspectorBody"></div></section><section class="console-panel"><div class="console-tabs"><button id="logTab" class="active">运行输出 <span id="logCount">0</span></button><button id="diagnosticsTab">接线检查 <span id="diagnosticCount">0</span></button><button id="connectionsTab">接线表</button><button id="clearLogBtn" class="clear-log">清空输出</button></div><div id="consoleOutput" class="console-output" role="log" aria-live="polite"></div><div id="diagnosticsOutput" class="diagnostics-output" hidden></div><div id="connectionsOutput" class="connections-output" hidden></div></section></section>
+      <footer class="workspace-footer"><span>先理解连接，再让代码工作。</span><button id="aboutBtn">关于模型与实机迁移</button></footer>
+    </main>
+  </div>
+  <dialog id="infoDialog"><div class="dialog-header"><div><span class="eyebrow" id="dialogEyebrow">PI LAB</span><h2 id="dialogTitle">实验指南</h2></div><button id="closeDialog" aria-label="关闭">×</button></div><div id="dialogBody"></div></dialog>
+  <div id="toast" role="status" hidden></div>
+  <noscript>此实验台需要浏览器启用 JavaScript。</noscript>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
