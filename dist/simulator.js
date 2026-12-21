@@ -7,7 +7,8 @@
  * by duty cycle, so the displayed voltage/current is a teaching average.
  */
 
-import { WIRING_COMPONENTS } from './extra-components.js?v=1.1.1';
+import { WIRING_COMPONENTS } from './extra-components.js?v=1.2.0';
+import { ROVER_COMPONENTS } from './rover-components.js?v=1.2.0';
 
 const pin = (physical, bcm, label, kind, functions = []) => ({ physical, bcm, label, kind, functions });
 export const PINS = Object.freeze([
@@ -64,6 +65,7 @@ export const COMPONENTS = Object.freeze({
     terminals: [terminal('VCC', '3V3', 0, 20), terminal('GND', 'GND', 0, 70), terminal('SDA', 'SDA', 150, 20), terminal('SCL', 'SCL', 150, 70)],
     defaults: { address: 0x3c, text: 'I2C OLED\n等待扫描' } },
   ...WIRING_COMPONENTS,
+  ...ROVER_COMPONENTS,
 });
 
 const pinByBcm = new Map(PINS.filter(p => p.bcm !== null).map(p => [p.bcm, p]));
@@ -189,11 +191,13 @@ export class Circuit {
     this.project = project;
     this.configs = new Map();
     this.outputs = new Map();
+    this.distances = new Map();
     this.lastResult = null;
   }
   setProject(project) {
     if (!project || !Array.isArray(project.components) || !Array.isArray(project.wires)) throw new Error('项目须包含 components 和 wires 数组。');
     this.project = project; this.lastResult = null;
+    for (const id of this.distances.keys()) if (!project.components.some(c => c.id === id && c.type === 'hc_sr04')) this.distances.delete(id);
     return this;
   }
   configurePin(bcm, mode = 'out', pull = 'none') {
@@ -220,6 +224,28 @@ export class Circuit {
     return this.evaluate().pins[physical].level;
   }
   reset() { this.configs.clear(); this.outputs.clear(); this.lastResult = null; }
+
+  setDistance(componentId, cm) {
+    if (!this.project.components.some(c => c.id === componentId && c.type === 'hc_sr04')) throw new Error(`测距元件 ${componentId} 不存在。`);
+    cm = Number(cm);
+    if (!Number.isFinite(cm) || cm < 0) throw new Error('模拟距离必须是非负厘米数。');
+    this.distances.set(componentId, Math.min(200, cm));
+    this.lastResult = null;
+  }
+
+  readDistance(triggerBcm, echoBcm) {
+    triggerBcm = Number(triggerBcm); echoBcm = Number(echoBcm);
+    if (!pinByBcm.has(triggerBcm) || !pinByBcm.has(echoBcm) || triggerBcm === echoBcm) throw new Error('测距需要两个不同且有效的 TRIG/ECHO GPIO。');
+    if (this.configs.get(triggerBcm)?.mode !== 'out' || this.configs.get(echoBcm)?.mode !== 'in') throw new Error('HC-SR04 的 TRIG 必须配置为输出，ECHO 必须配置为输入。');
+    const result = this.evaluate();
+    const candidates = this.project.components.filter(c => c.type === 'hc_sr04').map(c => result.components[c.id]).filter(s => s.triggerBcMs?.includes(triggerBcm));
+    const matches = candidates.filter(s => s.echoBcMs?.includes(echoBcm));
+    if (matches.length > 1) throw new Error('TRIG/ECHO 接到了多个超声波模块，无法确定测距来源。');
+    const sensor = matches[0];
+    if (!sensor) throw new Error(candidates[0]?.error || `GPIO${triggerBcm}/GPIO${echoBcm} 未接通有效 HC-SR04：检查 TRIG 及 ECHO 电阻分压接线。`);
+    if (result.fault || !sensor.connected) throw new Error(sensor.error || 'HC-SR04 接线故障，无法测距。');
+    return sensor.distanceCm / 100;
+  }
 
   evaluate() {
     const diagnostics = [], emitted = new Set();
@@ -256,8 +282,15 @@ export class Circuit {
       }
     }
     const net = endpoint => nets.find(endpoint);
+    const same = (a, b) => net(a) !== null && net(a) === net(b);
+    const wired = endpoint => wires.some(w => w.from === endpoint || w.to === endpoint);
     const nodeSet = new Set(endpoints.map(net));
     const sourceList = new Map(), strong = new Map(), weak = new Map(), duties = new Map();
+    const addSource = (endpoint, voltage, duty, kind, id) => {
+      const root = net(endpoint);
+      if (!sourceList.has(root)) sourceList.set(root, []);
+      sourceList.get(root).push({ pin: { kind, label: endpoint }, voltage, duty, componentId: id });
+    };
     for (const p of PINS) {
       const root = net(`pi:${p.physical}`), config = this.configs.get(p.bcm);
       let voltage = null, duty = 1;
@@ -278,18 +311,52 @@ export class Circuit {
       }
     }
     let boardFault = false;
-    for (const [root, list] of sourceList) {
-      const voltages = [...new Set(list.map(s => s.voltage))];
-      if (voltages.length > 1) {
-        boardFault = true;
-        const rail = list.some(s => ['power3', 'power5'].includes(s.pin.kind));
-        const grounded = list.some(s => s.pin.kind === 'gnd');
-        diagnostic('error', rail && grounded ? 'POWER_SHORT' : 'SOURCE_CONFLICT',
-          rail && grounded ? '电源与 GND 直接短路：已暂停元件输出，请删除错误导线。' : '不同电压源或高低输出被直接连接：已暂停元件输出，请检查接线。');
-      }
-      strong.set(root, voltages.length === 1 ? voltages[0] : 0);
-      duties.set(root, Math.min(...list.map(s => s.duty)));
+    const batteries = new Map(), ultrasonic = new Map();
+    for (const c of knownComponents.filter(c => c.type === 'battery')) {
+      const voltage = Number(propsOf(c).voltage);
+      const b = { id: c.id, voltage, grounded: same(`${c.id}:N`, 'pi:6'), connected: wired(`${c.id}:P`) && wired(`${c.id}:N`), error: null };
+      batteries.set(c.id, b);
+      const issue = (code, message, fatal = false, severity = 'error') => {
+        b.error = message; diagnostic(severity, code, `${c.id}：${message}`, c.id);
+        if (fatal) boardFault = true;
+      };
+      if (!Number.isFinite(voltage) || Math.abs(voltage - 6) > .001) issue('BATTERY_VOLTAGE', '本小车模型支持独立 6V 电池；其他电压未实现，驱动已关闭。');
+      if (same(`${c.id}:P`, `${c.id}:N`)) issue('BATTERY_SHORT', '电池正负极被直接短接，已暂停输出。', true);
+      if (same(`${c.id}:P`, 'pi:6')) issue('BATTERY_POLARITY', '电池正极接到了 GND；请核对 P/N，已暂停输出。', true);
+      if (['P', 'N'].some(t => same(`${c.id}:${t}`, 'pi:1') || same(`${c.id}:${t}`, 'pi:2'))) issue('BATTERY_PI_RAIL', '独立电池不可并接 Pi 的 3.3V/5V 电源针，已暂停输出。', true);
+      if (!b.grounded && !b.error) issue('BATTERY_GROUND', '电池 N 必须与 Pi 和驱动器 GND 共地；未共地时不提供驱动。', false, 'info');
+      b.valid = !b.error && b.grounded;
+      // An unreferenced battery is deliberately left floating. Assigning its
+      // P an absolute 6V without a return would create fictitious current.
+      if (b.valid) addSource(`${c.id}:P`, 6, 1, 'battery', c.id);
     }
+    for (const c of knownComponents.filter(c => c.type === 'hc_sr04')) {
+      const s = { id: c.id, powered: same(`${c.id}:VCC`, 'pi:2') && same(`${c.id}:GND`, 'pi:6'), error: null };
+      ultrasonic.set(c.id, s);
+      if (!s.powered) {
+        s.error = 'HC-SR04 需 VCC 直接接 5V，GND 与 Pi 共地。';
+        diagnostic(wired(`${c.id}:VCC`) && wired(`${c.id}:GND`) ? 'error' : 'info', 'HC_SR04_SUPPLY', `${c.id}：${s.error}`, c.id);
+      }
+      // ECHO is a 5V high-level wiring probe, not a timed ultrasonic pulse.
+      // Its resistor-loaded voltage validates the divider before a reading.
+      if (s.powered) addSource(`${c.id}:ECHO`, 5, 1, 'echo', c.id);
+    }
+    const refreshSources = () => {
+      strong.clear(); duties.clear();
+      for (const [root, list] of sourceList) {
+        const voltages = [...new Set(list.map(s => s.voltage))];
+        if (voltages.length > 1) {
+          boardFault = true;
+          const rail = list.some(s => ['power3', 'power5', 'battery'].includes(s.pin.kind));
+          const grounded = list.some(s => s.pin.kind === 'gnd');
+          diagnostic('error', rail && grounded ? 'POWER_SHORT' : 'SOURCE_CONFLICT',
+            rail && grounded ? '电源与 GND 直接短路：已暂停元件输出，请删除错误导线。' : '不同电压源或高低输出被直接连接：已暂停元件输出，请检查接线。');
+        }
+        strong.set(root, voltages.length === 1 ? voltages[0] : 0);
+        duties.set(root, Math.min(...list.map(s => s.duty)));
+      }
+    };
+    refreshSources();
     const resistors = [];
     for (const c of knownComponents) {
       const p = propsOf(c);
@@ -305,7 +372,74 @@ export class Circuit {
         resistors.push({ a: net(`${c.id}:W`), b: net(`${c.id}:B`), resistance: Math.max(0.01, r * position), drop: 0, id: `${c.id}:wb`, kind: c.type });
       }
     }
-    const wired = endpoint => wires.some(w => w.from === endpoint || w.to === endpoint);
+    const drivers = new Map();
+    const bridgeOutputs = new Map();
+    for (const c of knownComponents.filter(c => c.type === 'tb6612')) for (const name of ['AO1', 'AO2', 'BO1', 'BO2']) {
+      const root = net(`${c.id}:${name}`);
+      if (!bridgeOutputs.has(root)) bridgeOutputs.set(root, []);
+      bridgeOutputs.get(root).push(`${c.id}:${name}`);
+    }
+    for (const c of knownComponents.filter(c => c.type === 'tb6612')) {
+      const d = { id: c.id, channels: {}, error: null, supplyVoltage: null, logicVoltage: null, standby: false };
+      drivers.set(c.id, d);
+      const issue = (target, code, message, severity = 'error') => {
+        target.error = target.error || message;
+        diagnostic(severity, code, `${c.id}：${message}`, c.id);
+      };
+      d.logicVoltage = strong.get(net(`${c.id}:VCC`)) ?? null;
+      const battery = [...batteries.values()].find(b => b.valid && same(`${b.id}:P`, `${c.id}:VM`) && same(`${b.id}:N`, `${c.id}:GND`));
+      d.supplyVoltage = battery?.voltage ?? null;
+      if (!same(`${c.id}:GND`, 'pi:6')) issue(d, 'DRIVER_GROUND', '驱动器 GND 必须与 Pi 和电池负极共地。', wired(`${c.id}:GND`) ? 'error' : 'info');
+      if (!same(`${c.id}:VCC`, 'pi:1')) issue(d, 'DRIVER_LOGIC_SUPPLY', '本模型 VCC 必须直接接 Pi 3.3V；5V 逻辑供电下不能把 3.3V GPIO 当作保证的高电平。', wired(`${c.id}:VCC`) ? 'error' : 'info');
+      if (!battery) issue(d, 'DRIVER_VM', 'VM 需要有效的独立 6V 电池正极，且电池负极与本驱动器/Pi 共地。', wired(`${c.id}:VM`) ? 'error' : 'info');
+      // Restricted digital controls: direct GPIO outputs or 3.3V/GND rails.
+      // PWM retains its high level and duty separately; an average below VIH
+      // is not mistaken for a continuously low input.
+      const logic = (name, target) => {
+        const endpoint = `${c.id}:${name}`, root = net(endpoint), sources = sourceList.get(root) || [];
+        const v = strong.get(root);
+        if (sources.some(s => s.voltage > 3.6) || v > 3.6) {
+          issue(target, 'DRIVER_CONTROL_LEVEL', `${name} 的控制电平不符合 3.3V 逻辑。`); return 0;
+        }
+        if (!wired(endpoint) || !sources.some(s => ['gpio', 'power3', 'gnd'].includes(s.pin.kind))) {
+          issue(target, 'DRIVER_CONTROL_WIRING', `${name} 需直接接已配置的输出 GPIO，或 3.3V/GND；悬空输入不产生动作。`, 'info'); return 0;
+        }
+        if (sources.some(s => s.voltage > 3.6) || v === undefined || v > 3.6) {
+          issue(target, 'DRIVER_CONTROL_LEVEL', `${name} 的控制电平不符合 3.3V 逻辑。`); return 0;
+        }
+        if (v <= .3 * 3.3) return 0;
+        if (v >= .7 * 3.3) return Math.min(...sources.filter(s => s.voltage > 0).map(s => s.duty));
+        issue(target, 'DRIVER_CONTROL_LEVEL', `${name} 位于不确定逻辑区间（高电平需 ≥0.7×VCC）。`); return 0;
+      };
+      const standby = logic('STBY', d);
+      if (standby > 0 && standby < 1) issue(d, 'DRIVER_STANDBY_PWM', 'STBY 只支持稳定的 0/1，不能用中间 PWM 占空比作为待机控制。');
+      d.standby = standby === 1;
+      for (const channel of ['A', 'B']) {
+        const state = { channel, in1: 0, in2: 0, enable: 0, speed: 0, connected: false, error: null, state: 'unwired' };
+        d.channels[channel] = state;
+        state.in1 = logic(`${channel}IN1`, state); state.in2 = logic(`${channel}IN2`, state); state.enable = logic(`PWM${channel}`, state);
+        const one = `${c.id}:${channel}O1`, two = `${c.id}:${channel}O2`;
+        if (same(one, two)) issue(state, 'DRIVER_OUTPUT_SHORT', `${channel} 通道的两个输出被直接短接。`);
+        for (const endpoint of [one, two]) {
+          if (bridgeOutputs.get(net(endpoint)).length > 1) {
+            issue(state, 'DRIVER_OUTPUT_SHORT', '多个驱动输出被直接相连，已暂停输出；不能合并不同通道的电机端子。'); boardFault = true;
+          }
+          if (PINS.some(p => p.kind === 'gpio' && same(`pi:${p.physical}`, endpoint))) {
+            issue(state, 'DRIVER_OUTPUT_GPIO', '电机驱动输出不能接 Pi GPIO；电机侧可达到 6V。'); boardFault = true;
+          }
+          if ((sourceList.get(net(endpoint)) || []).length) issue(state, 'DRIVER_OUTPUT_SOURCE', '电机输出应只接负载，不能直接并接电源、GND 或其他输出源。');
+        }
+        state.connected = !d.error && !state.error;
+        state.state = !state.connected ? 'error' : !d.standby ? 'standby' : state.enable === 0 ? 'brake' : state.in1 === 0 && state.in2 === 0 ? 'coast' : state.in1 === state.in2 ? 'brake' : 'drive';
+        state.speed = state.state === 'drive' ? (state.in1 - state.in2) * state.enable : 0;
+        if (boardFault || !state.connected || ['coast', 'standby'].includes(state.state)) continue;
+        // Ideal averaged H bridge. No coil current, inertia or switching edges.
+        const magnitude = Math.abs(state.speed);
+        addSource(one, state.speed > 0 ? 6 : 0, state.speed > 0 ? magnitude : 1, 'motor-output', c.id);
+        addSource(two, state.speed < 0 ? 6 : 0, state.speed < 0 ? magnitude : 1, 'motor-output', c.id);
+      }
+    }
+    refreshSources();
     const ledEdges = knownComponents.filter(c => c.type === 'led').map(c => ({
       a: net(`${c.id}:A`), b: net(`${c.id}:K`), resistance: 1, drop: clamp(validNumber(propsOf(c).vf, 1.9), 1, 3.5), id: c.id,
     }));
@@ -404,18 +538,104 @@ export class Circuit {
       const v = values.get(net(`pi:${p.physical}`));
       // Check both the solved net and its explicit power source: the latter
       // catches a direct 5V/output conflict that was clamped for solving.
-      const directFive = sourceList.get(net(`pi:${p.physical}`))?.some(s => s.pin.kind === 'power5');
+      const directFive = sourceList.get(net(`pi:${p.physical}`))?.some(s => s.voltage > 3.6);
       if (directFive || (v !== null && v > 3.6)) {
         boardFault = true;
         diagnostic('error', 'FIVE_VOLT_GPIO', `物理针 ${p.physical}（GPIO${p.bcm}）接到了超过 3.3V 的信号。GPIO 不耐受 5V，已暂停元件输出。`);
       }
     }
     const voltage = endpoint => values.get(net(endpoint)) ?? null;
-    const same = (a, b) => net(a) !== null && net(a) === net(b);
+    const resistorPath = (start, goal, blocked = null) => {
+      if (start === blocked || goal === blocked) return false;
+      const seen = new Set([start]), queue = [start];
+      while (queue.length) {
+        const n = queue.pop();
+        if (n === goal) return true;
+        for (const r of resistors.filter(r => r.kind === 'resistor')) {
+          const other = r.a === n ? r.b : r.b === n ? r.a : null;
+          if (other !== null && other !== blocked && !seen.has(other)) { seen.add(other); queue.push(other); }
+        }
+      }
+      return false;
+    };
+    for (const c of knownComponents.filter(c => c.type === 'hc_sr04')) {
+      const s = ultrasonic.get(c.id), echo = net(`${c.id}:ECHO`), ground = net('pi:6');
+      const issue = (code, message, severity = 'error') => {
+        s.error = s.error || message; diagnostic(severity, code, `${c.id}：${message}`, c.id);
+      };
+      s.triggerBcMs = PINS.filter(p => p.kind === 'gpio' && same(`pi:${p.physical}`, `${c.id}:TRIG`)).map(p => p.bcm);
+      s.echoBcMs = PINS.filter(p => p.kind === 'gpio' && resistorPath(echo, net(`pi:${p.physical}`), ground)).map(p => p.bcm);
+      s.echoVoltages = {};
+      const triggerReady = s.triggerBcMs.some(bcm => this.configs.get(bcm)?.mode === 'out');
+      if (!triggerReady) issue('HC_SR04_TRIGGER', 'TRIG 需直接接已配置为输出的 GPIO。', 'info');
+      let echoReady = false;
+      if (!s.echoBcMs.length) issue('HC_SR04_ECHO_WIRING', 'ECHO 需通过外部电阻分压接输入 GPIO；课程使用 ECHO→330Ω→GPIO→470Ω→GND。', 'info');
+      for (const bcm of s.echoBcMs) {
+        const gpio = net(`pi:${pinByBcm.get(bcm).physical}`), v = values.get(gpio) ?? null;
+        s.echoVoltages[bcm] = v;
+        const divider = gpio !== echo && resistorPath(echo, gpio, ground) && resistorPath(gpio, ground, echo);
+        if (!divider) issue('HC_SR04_ECHO_DIVIDER', 'ECHO 的 5V 信号必须经外部上下臂电阻分压，串联单个电阻或内部下拉不能替代。');
+        if (gpio === echo || (v !== null && v > 3.3 + EPS)) {
+          issue('HC_SR04_ECHO_OVERVOLTAGE', `ECHO 到 GPIO${bcm} 的高电平超过 3.3V，已暂停输出；请检查 330Ω/470Ω 分压。`);
+          if (s.powered) boardFault = true;
+        } else if (s.powered && (v === null || v < .7 * 3.3)) issue('HC_SR04_ECHO_LEVEL', `ECHO 到 GPIO${bcm} 的高电平不足 2.31V，不能作为可靠高电平。`);
+        if (this.configs.get(bcm)?.mode !== 'in') issue('HC_SR04_ECHO_MODE', `ECHO 所接 GPIO${bcm} 应配置为输入。`, 'info');
+        else if (divider && v !== null && v >= .7 * 3.3 && v <= 3.3 + EPS) echoReady = true;
+      }
+      s.connected = s.powered && triggerReady && echoReady && !s.error;
+      s.distanceCm = clamp(validNumber(this.distances.get(c.id) ?? propsOf(c).distanceCm, 100), 0, 200);
+    }
     const outputs = {}, i2c = [];
     for (const c of knownComponents) {
       const p = propsOf(c);
       const out = { on: false, brightness: 0, currentMa: 0, voltage: null, connected: false, error: null };
+      if (c.type === 'battery') {
+        const b = batteries.get(c.id);
+        out.voltage = b.valid ? b.voltage : null;
+        out.connected = b.valid && b.connected; out.on = out.connected && !boardFault;
+        out.error = b.error; out.state = b.error || boardFault ? 'error' : out.connected ? 'ready' : 'unwired';
+        out.currentMa = null; out.currentModeled = false;
+      }
+      if (c.type === 'tb6612') {
+        const d = drivers.get(c.id);
+        out.channels = Object.fromEntries(Object.entries(d.channels).map(([name, state]) => [name, { ...state, speed: boardFault ? 0 : state.speed, state: boardFault ? 'error' : state.state }]));
+        out.connected = !d.error && Object.values(d.channels).some(s => s.connected);
+        out.powered = d.supplyVoltage === 6 && d.logicVoltage === 3.3 && !d.error && !boardFault;
+        out.enabled = out.powered && d.standby;
+        out.on = !boardFault && Object.values(out.channels).some(s => s.speed !== 0);
+        out.state = d.error || boardFault ? 'error' : !out.connected ? 'unwired' : !out.enabled ? 'standby' : out.on ? 'drive' : 'stop';
+        out.error = d.error || Object.values(d.channels).map(s => s.error).filter(Boolean).join(' ') || null;
+        out.voltage = d.supplyVoltage; out.logicVoltage = d.logicVoltage;
+        out.currentMa = null; out.currentModeled = false;
+      }
+      if (c.type === 'dc_motor') {
+        const matches = [];
+        for (const d of drivers.values()) for (const [name, state] of Object.entries(d.channels)) {
+          const one = `${d.id}:${name}O1`, two = `${d.id}:${name}O2`;
+          if (same(`${c.id}:M1`, one) && same(`${c.id}:M2`, two)) matches.push({ d, state, sign: 1 });
+          else if (same(`${c.id}:M1`, two) && same(`${c.id}:M2`, one)) matches.push({ d, state, sign: -1 });
+        }
+        const match = matches.length === 1 && wired(`${c.id}:M1`) && wired(`${c.id}:M2`) && !same(`${c.id}:M1`, `${c.id}:M2`) ? matches[0] : null;
+        out.connected = !!match && match.state.connected;
+        out.speed = out.connected && !boardFault ? match.state.speed * match.sign : 0;
+        if (Math.abs(out.speed) < EPS) out.speed = 0;
+        out.on = Math.abs(out.speed) > EPS; out.brightness = Math.abs(out.speed);
+        out.driverId = match?.d.id ?? null; out.channel = match?.state.channel ?? null;
+        out.state = boardFault ? 'error' : !match ? 'unwired' : !out.connected ? 'error' : match.state.state;
+        out.voltage = out.connected && !boardFault ? out.speed * 6 : null;
+        out.currentMa = null; out.currentModeled = false;
+        if (!match) {
+          out.error = '电机 M1/M2 必须接同一驱动通道的 O1/O2；断线、跨通道或直接接 Pi 不产生虚拟运动。';
+          diagnostic('info', 'MOTOR_DRIVER_WIRING', `${c.id}：${out.error}`, c.id);
+        } else out.error = match.d.error || match.state.error;
+      }
+      if (c.type === 'hc_sr04') {
+        const s = ultrasonic.get(c.id);
+        Object.assign(out, s, { on: s.connected && !boardFault, powered: s.powered && !boardFault, voltage: s.powered ? 5 : null, state: s.error || boardFault ? 'error' : 'ready' });
+        out.echoBcm = s.echoBcMs.length === 1 ? s.echoBcMs[0] : null;
+        out.triggerBcm = s.triggerBcMs.length === 1 ? s.triggerBcMs[0] : null;
+        out.echoVoltage = out.echoBcm !== null ? s.echoVoltages[out.echoBcm] : null;
+      }
       if (c.type === 'npn') {
         const t = transistors.get(c.id);
         const vb = voltage(`${c.id}:B`), ve = voltage(`${c.id}:E`), vc = voltage(`${c.id}:C`);

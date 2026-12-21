@@ -1,0 +1,122 @@
+/** A small, deterministic differential-drive teaching world. Distances are centimetres. */
+const TAU = Math.PI * 2;
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+const angle = n => ((n + Math.PI) % TAU + TAU) % TAU - Math.PI;
+const identifier = value => typeof value === 'string' && /^[-a-zA-Z0-9_]{1,60}$/.test(value);
+
+export function validateRoverConfig(raw) {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== 'object' || !['drive', 'avoid', 'path'].includes(raw.scenario)) throw new Error('小车场景类型无效。');
+  const map = raw.map;
+  if (!Array.isArray(map) || map.length < 3 || map.length > 40 || typeof map[0] !== 'string' || map[0].length < 3 || map[0].length > 40 || map.some(row => typeof row !== 'string' || row.length !== map[0].length || !/^[01]+$/.test(row))) throw new Error('小车地图应为 3–40 行、3–40 列的矩形 0/1 字符串。');
+  const point = (value, name) => {
+    if (!value || !Number.isInteger(value.row) || !Number.isInteger(value.col) || value.row < 0 || value.row >= map.length || value.col < 0 || value.col >= map[0].length || map[value.row][value.col] !== '0') throw new Error(`${name}必须位于地图内的空地。`);
+    return {row: value.row, col: value.col};
+  };
+  const number = (key, lo, hi, fallback) => {
+    const value = raw[key] === undefined ? fallback : raw[key];
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < lo || value > hi) throw new Error(`小车参数 ${key} 应为 ${lo}–${hi}。`);
+    return value;
+  };
+  const start = point(raw.start, '起点'), goal = point(raw.goal, '目标');
+  const heading = raw.start.heading ?? 0;
+  if (typeof heading !== 'number' || !Number.isFinite(heading)) throw new Error('小车初始朝向无效。');
+  const cellSize = number('cellSize', 20, 100, 25);
+  const radius = number('radius', 4, 15, 8);
+  if (radius >= cellSize / 2) throw new Error('小车半径必须小于半个格子。');
+  for (const key of ['leftMotorId', 'rightMotorId', 'sensorId']) if (!identifier(raw[key])) throw new Error(`小车元件标识 ${key} 无效。`);
+  if (raw.leftMotorId === raw.rightMotorId) throw new Error('左右电机必须是两个不同元件。');
+  return {scenario:raw.scenario, leftMotorId:raw.leftMotorId, rightMotorId:raw.rightMotorId, sensorId:raw.sensorId, map:[...map], start:{...start, heading:angle(heading)}, goal, cellSize, maxSpeed:number('maxSpeed', 1, 60, 30), wheelBase:number('wheelBase', 8, 30, 16), radius};
+}
+
+export class RoverWorld {
+  constructor(config) { this.configure(config); }
+  configure(config) {
+    this.config = validateRoverConfig(config);
+    this.enabled = !!this.config;
+    this.reset();
+  }
+  reset() {
+    const c = this.config;
+    this.x = c ? (c.start.col + .5) * c.cellSize : 0;
+    this.y = c ? (c.start.row + .5) * c.cellSize : 0;
+    this.heading = c?.start.heading || 0;
+    this.elapsed = 0; this.leftSpeed = 0; this.rightSpeed = 0;
+    this.collisionCount = 0; this.contact = false; this.travelled = 0;
+    this.path = []; this.trace = c ? [[this.x, this.y]] : [];
+    this.status = c ? '点击运行，观察程序控制小车。' : '';
+    this.distanceCm = c ? this.sense() : 200;
+  }
+  get width() { return this.config ? this.config.map[0].length * this.config.cellSize : 0; }
+  get height() { return this.config ? this.config.map.length * this.config.cellSize : 0; }
+  get arrived() { const c = this.config; return !!c && Math.hypot(this.x-(c.goal.col+.5)*c.cellSize, this.y-(c.goal.row+.5)*c.cellSize) < c.radius; }
+  getArena() {
+    if (!this.enabled) throw new Error('此实验没有小车场景，请先选择小车课程。');
+    const c = this.config;
+    return {grid:c.map.map(row=>[...row].map(Number)), rows:c.map.length, cols:c.map[0].length, goal_row:c.goal.row, goal_col:c.goal.col, x:this.x, y:this.y, heading:this.heading, row:Math.floor(this.y/c.cellSize), col:Math.floor(this.x/c.cellSize), cell_size:c.cellSize};
+  }
+  setPath(path) {
+    if (!this.enabled) throw new Error('当前实验没有小车场景。');
+    const c = this.config;
+    if (!Array.isArray(path) || path.length > 1600 || path.some(p => !Array.isArray(p) || p.length !== 2 || !Number.isInteger(p[0]) || !Number.isInteger(p[1]) || p[0] < 0 || p[0] >= c.map.length || p[1] < 0 || p[1] >= c.map[0].length || c.map[p[0]][p[1]] !== '0')) throw new Error('路线必须是地图内空格的 [行, 列] 列表。');
+    this.path = path.map(p=>[...p]);
+  }
+  setStatus(text) { this.status = String(text).slice(0, 180); }
+  blocked(x, y) {
+    const c = this.config, r = c.radius, size = c.cellSize;
+    if (x-r < 0 || y-r < 0 || x+r > this.width || y+r > this.height) return true;
+    const minRow = Math.max(0, Math.floor((y-r)/size)), maxRow = Math.min(c.map.length-1, Math.floor((y+r)/size));
+    const minCol = Math.max(0, Math.floor((x-r)/size)), maxCol = Math.min(c.map[0].length-1, Math.floor((x+r)/size));
+    for (let row=minRow; row<=maxRow; row++) for (let col=minCol; col<=maxCol; col++) {
+      if (c.map[row][col] !== '1') continue;
+      const dx=x-clamp(x,col*size,(col+1)*size), dy=y-clamp(y,row*size,(row+1)*size);
+      if (dx*dx+dy*dy < r*r) return true;
+    }
+    return false;
+  }
+  step(dt, left, right) {
+    if (!this.enabled) return;
+    if (!Number.isFinite(dt) || dt < 0) throw new Error('仿真时间增量无效。');
+    dt = Math.min(dt, .5);
+    this.leftSpeed = Number.isFinite(left) ? clamp(left,-1,1) : 0;
+    this.rightSpeed = Number.isFinite(right) ? clamp(right,-1,1) : 0;
+    const c=this.config, v=(this.leftSpeed+this.rightSpeed)*c.maxSpeed/2;
+    const omega=(this.leftSpeed-this.rightSpeed)*c.maxSpeed/c.wheelBase;
+    const steps=Math.max(1,Math.ceil(dt/.02)), h=dt/steps;
+    let touching=false;
+    for(let i=0;i<steps;i++) {
+      const mid=this.heading+omega*h/2, nx=this.x+Math.cos(mid)*v*h, ny=this.y+Math.sin(mid)*v*h;
+      this.heading=angle(this.heading+omega*h);
+      if (!this.blocked(nx,ny)) {
+        this.travelled+=Math.hypot(nx-this.x,ny-this.y);this.x=nx;this.y=ny;
+      } else if (Math.abs(v)>.001) touching=true;
+    }
+    if (touching && !this.contact) this.collisionCount++;
+    this.contact=touching;this.elapsed+=dt;this.distanceCm=this.sense();
+    const last=this.trace.at(-1);
+    if (!last || Math.hypot(this.x-last[0],this.y-last[1])>=1) {
+      this.trace.push([this.x,this.y]);if(this.trace.length>1500)this.trace.shift();
+    }
+  }
+  rayDistance(x, y, heading, maximum=200) {
+    const dx=Math.cos(heading),dy=Math.sin(heading),c=this.config,size=c.cellSize;
+    let distance=maximum;
+    if(dx>1e-9)distance=Math.min(distance,(this.width-x)/dx);else if(dx< -1e-9)distance=Math.min(distance,-x/dx);
+    if(dy>1e-9)distance=Math.min(distance,(this.height-y)/dy);else if(dy< -1e-9)distance=Math.min(distance,-y/dy);
+    for(let row=0;row<c.map.length;row++)for(let col=0;col<c.map[0].length;col++) {
+      if(c.map[row][col]!=='1')continue;
+      let lo=0,hi=distance;
+      for(const [origin,direction,min,max] of [[x,dx,col*size,(col+1)*size],[y,dy,row*size,(row+1)*size]]) {
+        if(Math.abs(direction)<1e-9) { if(origin<min||origin>max){hi=-1;break;} }
+        else { const a=(min-origin)/direction,b=(max-origin)/direction;lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b)); }
+      }
+      if(hi>=lo)distance=Math.min(distance,lo);
+    }
+    return clamp(distance,0,maximum);
+  }
+  sense() {
+    if(!this.enabled)return 200;
+    const originX=this.x+Math.cos(this.heading)*this.config.radius, originY=this.y+Math.sin(this.heading)*this.config.radius;
+    return Math.min(...[-.2,-.1,0,.1,.2].map(offset=>this.rayDistance(originX,originY,this.heading+offset)));
+  }
+}

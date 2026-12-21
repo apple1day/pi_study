@@ -6,6 +6,30 @@ const part = (id, type, props = {}) => ({ id, type, x: 0, y: 0, props });
 const wire = (from, to, id = `${from}_${to}`) => ({ id, from, to, color: '#55aaff' });
 const ledProject = () => ({ components: [part('r', 'resistor', { ohms: 330 }), part('led', 'led')], wires: [wire('pi:11', 'r:A'), wire('r:B', 'led:A'), wire('led:K', 'pi:6')] });
 
+const roverProject = () => ({
+  components: [part('bat', 'battery'), part('drv', 'tb6612'), part('left', 'dc_motor'), part('right', 'dc_motor')],
+  wires: [
+    wire('bat:P', 'drv:VM'), wire('bat:N', 'pi:6'), wire('drv:GND', 'pi:6'), wire('drv:VCC', 'pi:1'),
+    wire('pi:13', 'drv:STBY'), wire('pi:11', 'drv:AIN1'), wire('pi:12', 'drv:AIN2'),
+    wire('pi:15', 'drv:BIN1'), wire('pi:16', 'drv:BIN2'), wire('pi:1', 'drv:PWMA'), wire('pi:1', 'drv:PWMB'),
+    wire('drv:AO1', 'left:M1'), wire('drv:AO2', 'left:M2'), wire('drv:BO1', 'right:M1'), wire('drv:BO2', 'right:M2'),
+  ],
+});
+const driveRover = project => {
+  const c = new Circuit(project);
+  for (const [bcm, value] of [[17, 1], [18, 0], [22, 1], [23, 0], [27, 1]]) c.setPin(bcm, value);
+  return c;
+};
+const sonarProject = () => ({
+  components: [part('sonar', 'hc_sr04'), part('upper', 'resistor', { ohms: 330 }), part('lower', 'resistor', { ohms: 470 })],
+  wires: [wire('pi:2', 'sonar:VCC'), wire('pi:6', 'sonar:GND'), wire('pi:22', 'sonar:TRIG'), wire('sonar:ECHO', 'upper:A'), wire('upper:B', 'pi:18'), wire('pi:18', 'lower:A'), wire('lower:B', 'pi:6')],
+});
+const prepareSonar = project => {
+  const c = new Circuit(project);
+  c.configurePin(25, 'out'); c.configurePin(24, 'in', 'down');
+  return c;
+};
+
 test('Pi 4 forty physical pins map to the correct BCM numbers and rails', () => {
   assert.equal(PINS.length, 40);
   assert.equal(new Set(PINS.map(p => p.physical)).size, 40);
@@ -367,4 +391,165 @@ test('wiring-only modules report supply connectivity without pretending to drive
     p.wires = p.wires.filter(w=>w.from!==powerPin);
     assert.equal(c.evaluate().components.m.powered,false,type);
   }
+});
+
+test('the two real wired H-bridge channels follow PWM on their direction inputs', () => {
+  const c = driveRover(roverProject());
+  c.setPin(17, .35); c.setPin(22, 0); c.setPin(23, .8);
+  const r = c.evaluate();
+  assert.equal(r.fault, false);
+  assert.equal(r.components.left.speed, .35); assert.equal(r.components.right.speed, -.8);
+  assert.equal(r.components.left.driverId, 'drv'); assert.equal(r.components.left.channel, 'A');
+  assert.equal(r.components.left.on, true); assert.equal(r.components.right.connected, true);
+  assert.equal(r.components.left.currentModeled, false); assert.equal(r.components.left.currentMa, null);
+  assert.equal(r.diagnostics.filter(d => d.severity === 'error').length, 0);
+});
+
+test('H-bridge standby, enable, coast and brake all stop actual motor output', () => {
+  const p = roverProject();
+  p.wires = p.wires.filter(w => w.to !== 'drv:PWMA'); p.wires.push(wire('pi:32', 'drv:PWMA'));
+  const c = driveRover(p); c.setPin(12, 1);
+  assert.equal(c.evaluate().components.left.speed, 1);
+  c.setPin(17, .6); c.setPin(12, .5);
+  assert.equal(c.evaluate().components.left.speed, .3);
+  c.setPin(12, 0);
+  assert.equal(c.evaluate().components.left.speed, 0); assert.equal(c.evaluate().components.left.state, 'brake');
+  c.setPin(12, 1); c.setPin(27, 0);
+  assert.equal(c.evaluate().components.left.state, 'standby'); assert.equal(c.evaluate().components.right.speed, 0);
+  c.setPin(27, 1); c.setPin(17, 0);
+  assert.equal(c.evaluate().components.left.state, 'coast'); assert.equal(c.evaluate().components.left.speed, 0);
+  c.setPin(17, 1); c.setPin(18, 1);
+  assert.equal(c.evaluate().components.left.state, 'brake'); assert.equal(c.evaluate().components.left.speed, 0);
+});
+
+test('swapping the two motor leads reverses its signed speed', () => {
+  const p = roverProject();
+  p.wires.find(w => w.to === 'left:M1').from = 'drv:AO2';
+  p.wires.find(w => w.to === 'left:M2').from = 'drv:AO1';
+  const r = driveRover(p).evaluate();
+  assert.equal(r.components.left.speed, -1); assert.equal(r.components.right.speed, 1);
+});
+
+test('a missing motor lead, VM, common ground, direction input or standby never yields phantom movement', () => {
+  for (const removed of ['left:M1', 'left:M2', 'drv:VM', 'bat:N', 'drv:GND', 'drv:AIN1', 'drv:STBY', 'drv:PWMA']) {
+    const p = roverProject(); p.wires = p.wires.filter(w => w.from !== removed && w.to !== removed);
+    const c = driveRover(p), r = c.evaluate();
+    assert.equal(r.components.left.speed, 0, removed);
+    assert.equal(r.components.left.on, false, removed);
+    assert.ok(r.components.left.error, removed);
+  }
+});
+
+test('reset and an unconfigured GPIO cannot keep a previously moving motor active', () => {
+  const c = driveRover(roverProject());
+  assert.equal(c.evaluate().components.left.on, true);
+  c.configurePin(17, 'in', 'none');
+  assert.equal(c.evaluate().components.left.speed, 0);
+  c.reset();
+  const r = c.evaluate();
+  assert.equal(r.components.left.speed, 0); assert.equal(r.components.right.speed, 0);
+});
+
+test('a motor cannot cross H-bridge channels or be driven directly by a Pi pin', () => {
+  for (const output of ['drv:BO2', 'pi:11', 'pi:2']) {
+    const p = roverProject(); p.wires.find(w => w.to === 'left:M2').from = output;
+    const r = driveRover(p).evaluate();
+    assert.equal(r.components.left.speed, 0, output); assert.equal(r.components.left.connected, false, output);
+    assert.ok(r.diagnostics.some(d => d.code === 'MOTOR_DRIVER_WIRING'));
+  }
+});
+
+test('battery reversal, shorting and backfeeding Pi rails are explicit faults', () => {
+  for (const [from, to, code] of [
+    ['bat:P', 'pi:6', 'BATTERY_POLARITY'], ['bat:P', 'bat:N', 'BATTERY_SHORT'],
+    ['bat:P', 'pi:1', 'BATTERY_PI_RAIL'], ['bat:P', 'pi:2', 'BATTERY_PI_RAIL'], ['bat:N', 'pi:2', 'BATTERY_PI_RAIL'],
+  ]) {
+    const p = roverProject(); p.wires.push(wire(from, to));
+    const r = driveRover(p).evaluate();
+    assert.equal(r.fault, true, code); assert.equal(r.components.left.speed, 0, code);
+    assert.ok(r.diagnostics.some(d => d.code === code), code);
+  }
+});
+
+test('unsupported battery voltage, a Pi-powered VM and 5V VCC do not appear as healthy driving', () => {
+  const wrongVoltage = roverProject(); wrongVoltage.components.find(c => c.id === 'bat').props.voltage = 9;
+  const wrongVm = roverProject(); wrongVm.wires.find(w => w.to === 'drv:VM').from = 'pi:2';
+  const wrongLogic = roverProject(); wrongLogic.wires.find(w => w.from === 'drv:VCC').to = 'pi:2';
+  for (const [p, code] of [[wrongVoltage, 'BATTERY_VOLTAGE'], [wrongVm, 'DRIVER_VM'], [wrongLogic, 'DRIVER_LOGIC_SUPPLY']]) {
+    const r = driveRover(p).evaluate();
+    assert.equal(r.components.left.speed, 0); assert.ok(r.diagnostics.some(d => d.code === code), code);
+  }
+});
+
+test('shorted driver outputs or motor-side voltage applied to GPIO interrupt motion', () => {
+  const short = roverProject(); short.wires.push(wire('drv:AO1', 'drv:AO2'));
+  const shortResult = driveRover(short).evaluate();
+  assert.equal(shortResult.components.left.speed, 0); assert.ok(shortResult.diagnostics.some(d => d.code === 'DRIVER_OUTPUT_SHORT'));
+  const gpio = roverProject(); gpio.wires.push(wire('drv:AO1', 'pi:18'));
+  const gpioResult = driveRover(gpio).evaluate();
+  assert.equal(gpioResult.fault, true); assert.equal(gpioResult.components.left.speed, 0);
+  assert.ok(gpioResult.diagnostics.some(d => d.code === 'DRIVER_OUTPUT_GPIO'));
+  const cross = roverProject(); cross.wires.push(wire('drv:AO1', 'drv:BO1'));
+  const crossResult = driveRover(cross).evaluate();
+  assert.equal(crossResult.fault, true); assert.equal(crossResult.components.left.speed, 0); assert.equal(crossResult.components.right.speed, 0);
+  assert.ok(crossResult.diagnostics.some(d => d.code === 'DRIVER_OUTPUT_SHORT'));
+});
+
+test('HC-SR04 validates its actual 330/470 divider and returns world distance in metres', () => {
+  const c = prepareSonar(sonarProject());
+  const r = c.evaluate(), lowerLoaded = 1 / (1 / 470 + 1 / 50000);
+  assert.equal(r.fault, false); assert.equal(r.components.sonar.connected, true);
+  assert.ok(Math.abs(r.components.sonar.echoVoltage - 5 * lowerLoaded / (330 + lowerLoaded)) < .000001);
+  assert.equal(c.readDistance(25, 24), 1);
+  c.setDistance('sonar', 137.5); assert.equal(c.readDistance(25, 24), 1.375);
+  c.setDistance('sonar', 500); assert.equal(c.readDistance(25, 24), 2);
+  assert.throws(() => c.setDistance('sonar', -1), /非负/);
+  assert.throws(() => c.setDistance('missing', 10), /不存在/);
+});
+
+test('an unplugged sonar supply, ground, trigger or either divider arm throws instead of returning a default reading', () => {
+  for (const removed of ['sonar:VCC', 'sonar:GND', 'sonar:TRIG', 'upper:A', 'upper:B', 'lower:A', 'lower:B']) {
+    const p = sonarProject(); p.wires = p.wires.filter(w => w.from !== removed && w.to !== removed);
+    const c = prepareSonar(p);
+    assert.equal(c.evaluate().components.sonar.connected, false, removed);
+    assert.throws(() => c.readDistance(25, 24), undefined, removed);
+  }
+});
+
+test('direct 5V ECHO to GPIO and a divider over 3.3V are rejected electrically', () => {
+  const direct = sonarProject(); direct.wires.push(wire('sonar:ECHO', 'pi:18'));
+  const tooHigh = sonarProject(); tooHigh.components.find(c => c.id === 'lower').props.ohms = 1000;
+  for (const p of [direct, tooHigh]) {
+    const c = prepareSonar(p), r = c.evaluate();
+    assert.equal(r.fault, true); assert.equal(r.components.sonar.connected, false);
+    assert.ok(r.diagnostics.some(d => d.code === 'HC_SR04_ECHO_OVERVOLTAGE'));
+    assert.throws(() => c.readDistance(25, 24));
+  }
+});
+
+test('an echo divider below the logic-high threshold cannot fabricate a distance', () => {
+  const p = sonarProject(); p.components.find(c => c.id === 'upper').props.ohms = 4700;
+  const c = prepareSonar(p), r = c.evaluate();
+  assert.equal(r.components.sonar.connected, false);
+  assert.ok(r.diagnostics.some(d => d.code === 'HC_SR04_ECHO_LEVEL'));
+  assert.throws(() => c.readDistance(25, 24));
+});
+
+test('the sonar requires input ECHO mode and the requested physical trigger/echo pair', () => {
+  const c = prepareSonar(sonarProject());
+  c.configurePin(24, 'out');
+  assert.throws(() => c.readDistance(25, 24), /配置为输入/);
+  c.configurePin(24, 'in', 'down'); c.configurePin(23, 'in', 'down');
+  assert.throws(() => c.readDistance(25, 23), /未接通|接线/);
+  assert.equal(c.readDistance(25, 24), 1);
+});
+
+test('a divider cannot silently rely on the internal pull-down as its only ground resistor', () => {
+  const p = sonarProject(); p.wires = p.wires.filter(w => w.from !== 'lower:B');
+  p.components.find(c => c.id === 'upper').props.ohms = 40000;
+  const c = prepareSonar(p), r = c.evaluate();
+  assert.ok(r.components.sonar.echoVoltage > 2.31 && r.components.sonar.echoVoltage < 3.3);
+  assert.equal(r.components.sonar.connected, false);
+  assert.ok(r.diagnostics.some(d => d.code === 'HC_SR04_ECHO_DIVIDER'));
+  assert.throws(() => c.readDistance(25, 24));
 });

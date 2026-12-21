@@ -47,7 +47,9 @@ const trafficProject = { components: [], wires: [] };
   );
 });
 
-export const LESSONS = [
+import { ROVER_LESSONS } from './rover-lessons.js?v=1.2.0';
+
+const CORE_LESSONS = [
   {
     id: 'blink',
     title: '第一颗闪烁的 LED',
@@ -381,7 +383,11 @@ while True:
   },
 ];
 
+export const LESSONS = [...CORE_LESSONS, ...ROVER_LESSONS];
+
 export const SOURCES = [
+  { title: 'GPIO Zero Motor / Robot 电机控制', url: 'https://gpiozero.readthedocs.io/en/stable/api_boards.html#robot' },
+  { title: 'GPIO Zero 超声波测距与 ECHO 分压', url: 'https://gpiozero.readthedocs.io/en/stable/api_input.html#distancesensor' },
   { title: 'Raspberry Pi 4 Model B 官方规格', url: 'https://www.raspberrypi.com/products/raspberry-pi-4-model-b/' },
   { title: 'Raspberry Pi 官方 GPIO 与电气说明', url: 'https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio' },
   { title: 'GPIO Zero 基础示例与 BCM 编号', url: 'https://gpiozero.readthedocs.io/en/stable/recipes.html' },

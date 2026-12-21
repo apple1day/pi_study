@@ -15,7 +15,7 @@ Pi Lab 在浏览器中使用 JavaScript 词法分析器、语法分析器和解�
 3. “暂停”和“继续”保留当前变量、执行位置和仿真时间。
 4. 运行中修改源码后，按钮变为“重新运行”；点击它会复位并从修改后的第一行重新执行。当前文本不同于已启动源码时，界面不显示旧程序的行号高亮。
 5. “步进”推进约 0.1 秒仿真时间，然后暂停；它不是单条语句调试器。
-6. 有限程序结束后保留最后的模拟引脚状态；点击“停止”复位 GPIO。
+6. 普通电路场景的有限程序结束后保留最后的模拟引脚状态供观察；小车场景在程序完成、错误或停止时由界面复位 GPIO 并清零轮速。点击“停止”会复位当前电路。
 
 运行器没有终端 Shell、文件系统、网络请求、`pip` 或任意模块导入能力。使用受支持的代码并不等于验证了真实树莓派的操作系统配置或驱动。
 
@@ -34,13 +34,13 @@ Pi Lab 在浏览器中使用 JavaScript 词法分析器、语法分析器和解�
 | 比较 | `== != < <= > >=`；支持 `0 < x < 10` | 未实现 `is` / `is not` |
 | 逻辑 | `and or not`；`and/or` 短路求值 | 返回操作数的方式适合常见 Python 条件写法 |
 | 位运算 | `& \| ^ ~ << >>` | 按 JavaScript 32 位整数语义；左右移位数限 0–31，不能用来验证任意精度位运算 |
-| 列表 | `[1, 2, 3]`、正负索引、索引赋值、`append()`、连接 | 无切片、列表推导式及完整列表方法集 |
+| 列表 | `[1, 2, 3]`、正负索引、索引赋值、`append()`、`pop(index=-1)`、`reverse()`、连接 | 无切片、列表乘法、列表推导式及完整列表方法集；场景网格只读 |
 | 成员判断 | `in`、`not in` | 右侧为列表、字符串或 `range` |
 | 分支 | `if / elif / else` | 冒号后换行并缩进，无单行分支 |
 | 循环 | `while 条件:`、`for x in range(...):`；也可遍历列表或字符串 | 无循环 `else`、迭代器协议和生成器表达式 |
 | 循环控制 | `break`、`continue`、`pass` | `break/continue` 只能在循环内 |
 | 调用 | 位置参数、关键字参数、方法调用 | 无 `*args`、`**kwargs` 展开 |
-| 导入 | `import time`、`import RPi.GPIO as GPIO`、`from gpiozero import LED, Button`、导入别名 | 模块仅限本文列出的白名单；无 `import *` |
+| 导入 | `import time`、`import RPi.GPIO as GPIO`、`from gpiozero import Motor, Robot`、`from math import atan2`、`from pi_lab import arena`、导入别名 | 模块仅限本文列出的白名单；无 `import *` |
 
 带逗号的括号表达式会被当前解析器表示成列表，不构成独立、不可变的 Python tuple 类型；课程代码统一使用列表。
 
@@ -62,6 +62,17 @@ Pi Lab 在浏览器中使用 JavaScript 词法分析器、语法分析器和解�
 
 数值与文字处理只服务于小型课程。例如当前 `int("12x")` 可得到 `12`，`float("")` 可得到 `0`，这些不是 CPython 的严格转换行为。需要严格输入校验、精确舍入、大整数或完整 Unicode 字符串语义时，应转到真实 Python 环境验证。
 
+### 列表修改方法
+
+| 方法 | 当前行为 |
+| --- | --- |
+| `items.append(value)` | 在末尾加入一项，返回 `None`；长度上限 10000 |
+| `items.pop()` | 删除并返回最后一项；空列表报 `IndexError` |
+| `items.pop(index)` | 删除并返回指定项，支持负索引；越界报错 |
+| `items.reverse()` | 原地反转列表，返回 `None` |
+
+这些操作支持 A* 的开放列表与路径回溯。`arena.grid` 及其中各行不可修改；保存代价、父节点和访问标记时应另建列表。`sort`、`sorted`、`insert`、`remove` 和完整 Python 容器接口尚未提供。
+
 ## 3. 引脚编号
 
 `gpiozero` 构造函数中的整数参数使用 **BCM GPIO 编号**。例如：
@@ -77,11 +88,13 @@ led.on()
 
 | BCM GPIO | 物理针脚 | 课程用途 |
 | --- | --- | --- |
-| 17 | 11 | LED、NPN 基极控制 |
-| 27 | 13 | 按钮、交通灯 |
-| 22 | 15 | 交通灯 |
-| 18 | 12 | PWM LED、舵机信号 |
-| 23 | 16 | 蜂鸣器 |
+| 17 | 11 | LED、NPN 基极控制、小车 AIN1 |
+| 27 | 13 | 按钮、交通灯、小车 STBY |
+| 22 | 15 | 交通灯、小车 BIN1 |
+| 18 | 12 | PWM LED、舵机信号、小车 AIN2 |
+| 23 | 16 | 蜂鸣器、小车 BIN2 |
+| 24 | 18 | 小车 ECHO 分压后的输入 |
+| 25 | 22 | 小车超声波 TRIG |
 | 2 | 3 | I²C1 SDA |
 | 3 | 5 | I²C1 SCL |
 
@@ -91,7 +104,7 @@ GPIO0/1 虽然存在于映射中，但界面将它们标为 HAT EEPROM 用途；
 
 ## 4. `gpiozero` 教学接口
 
-可导入：`LED`、`PWMLED`、`Button`、`Buzzer`、`Servo`。
+可导入：`LED`、`PWMLED`、`Button`、`Buzzer`、`Servo`、`DigitalOutputDevice`、`Motor`、`Robot`、`DistanceSensor`。这些是明确实现的教学适配器，不是完整 GPIO Zero 包。
 
 ### 4.1 LED、PWMLED 和 Buzzer
 
@@ -113,7 +126,7 @@ buzzer = Buzzer(23)
 | `active_high` | 默认 `True`；为 `False` 时反转实际 GPIO 输出 | 同左 |
 | `initial_value` | 默认 0 | 默认 0 |
 
-`PWMLED` 接受 `frequency` 参数，但当前模型没有按频率生成脉冲波形；只使用 `value` 驱动平均亮度。`blink()`、`pulse()`、`close()`、背景线程和自动资源管理没有实现，使用循环与 `sleep()` 完成相应课程。
+`PWMLED` 接受 `frequency` 参数，但当前模型没有按频率生成脉冲波形；只使用 `value` 驱动平均亮度。本节的 LED/PWMLED/Buzzer 没有实现 `blink()`、`pulse()`、`close()`、背景线程和自动资源管理，使用循环与 `sleep()` 完成相应课程。后文新增的 DigitalOutputDevice/Motor/Robot/DistanceSensor 分别提供自己的 `close()`。
 
 蜂鸣器在界面中显示“响/静音”的逻辑状态，不调用浏览器音频设备。LED 是否亮还取决于接线、极性和电阻，读取 `led.value == 1` 只说明程序请求了激活，不证明电路闭合。
 
@@ -270,6 +283,111 @@ servo.max()
 
 这只是位置教学映射，不模拟机械负载、堵转、供电电流和真实脉宽抖动。
 
+### 4.4 DigitalOutputDevice
+
+```python
+from gpiozero import DigitalOutputDevice
+
+standby = DigitalOutputDevice(27, active_high=True, initial_value=False)
+standby.on()
+```
+
+| 接口 | 当前行为 |
+| --- | --- |
+| `on()` / `off()` / `toggle()` | 激活、关闭或切换数字输出 |
+| `value` | 可读写的逻辑 0/1，也接受布尔值 |
+| `is_active` | 当前逻辑输出是否非零，不验证外部负载 |
+| `active_high` 构造参数 | 默认 `True`；为 `False` 时反转物理输出 |
+| `initial_value` 构造参数 | 默认 0 |
+| `close()` | 先设置逻辑关闭，再把引脚配置成无上下拉输入；可重复关闭 |
+| `closed` | 只读关闭状态；关闭后不能继续控制该对象 |
+
+小车课用它控制 TB6612 的 STBY。它也可用于其他数字使能端，但不会绕过器件供电、地线与接线模型。
+
+### 4.5 Motor
+
+```python
+from gpiozero import Motor
+
+left_motor = Motor(forward=17, backward=18, pwm=True)
+left_motor.forward(0.4)
+```
+
+构造函数提供 `forward`、`backward`、`enable=None`、`pwm=True`。引脚必须互不相同，方向输出初始为 0；设置 `enable` 时，那个引脚初始为数字高电平。
+
+| 接口 | 当前行为 |
+| --- | --- |
+| `forward(speed=1)` | 正向，速度范围 0～1 |
+| `backward(speed=1)` | 反向，速度范围 0～1 |
+| `value` | 读写 -1～1；负值反转，0 停止 |
+| `reverse()` | 对当前速度取负；停止时仍为 0 |
+| `stop()` | 两个方向输出归零；普通停止不会关闭可选 enable |
+| `is_active` | 当前请求速度是否非零 |
+| `close()` | 停止方向输出、关闭可选 enable、释放为无上下拉输入 |
+| `closed` | 只读关闭状态 |
+
+`pwm=False` 时只能使用 -1/0/1 的 `value`，或 0/1 的方法速度。当前不提供 `initial_value`、频率参数、`pin_factory` 或完整真实设备对象成员。
+
+**PWM 位于 forward/backward 两个方向引脚，enable 是数字使能。**这是此 `Motor` 适配器与 GPIO Zero 官方语义的对应关系。小车课把 TB6612 的 PWMA/PWMB 固定接 3.3V，没有把它们误当作 `Motor` 的独立 PWM 调速输出。[官方 Motor 实现](https://gpiozero.readthedocs.io/en/stable/_modules/gpiozero/output_devices.html#Motor)。
+
+`Motor.value` 表示程序请求的方向和速度，不保证实际模拟电机已连接。可见电机速度仍受 TB6612 供电、STBY、使能、输出线和电机极性影响。
+
+### 4.6 Robot
+
+```python
+from gpiozero import Motor, Robot
+
+robot = Robot(left=Motor(17, 18), right=Motor(22, 23))
+robot.forward(0.4)
+robot.value = [0.3, 0.2]
+robot.stop()
+```
+
+左右参数必须是两个已打开、GPIO 互不重叠的 `Motor` 实例，不能用旧式引脚元组代替。Robot 不会自动控制独立的 STBY 引脚。
+
+| 接口 | 左轮、右轮控制值 |
+| --- | --- |
+| `forward(speed=1)` | `[speed, speed]` |
+| `backward(speed=1)` | `[-speed, -speed]` |
+| `left(speed=1)` | `[-speed, speed]`，原地左转 |
+| `right(speed=1)` | `[speed, -speed]`，原地右转 |
+| `stop()` | `[0, 0]` |
+| `value = [left, right]` | 独立设置两侧 -1～1 控制值 |
+| `left_motor` / `right_motor` | 取得对应 Motor 实例 |
+| `is_active` | 任一电机请求速度非零 |
+| `close()` / `closed` | 关闭两个 Motor，并记录关闭状态 |
+
+方法的 `speed` 范围为 0～1，仍受各侧 Motor 的 `pwm` 配置约束。当前没有 `curve_left`、`curve_right`、Robot 的 `reverse()`、`source` 或后台驾驶线程；不同轮速可直接写入 `value`。
+
+读取 `robot.value` 得到一个两元素列表副本。应使用 `robot.value = [0.3, 0.2]` 更新输出；修改读出副本的某一项不会重新驱动电机。
+
+### 4.7 DistanceSensor
+
+```python
+from gpiozero import DistanceSensor
+
+sonar = DistanceSensor(echo=24, trigger=25, max_distance=2, threshold_distance=0.3)
+print(sonar.distance)
+```
+
+`echo` 与 `trigger` 必须不同。构造函数把 ECHO 配成下拉输入，把 TRIG 配成初始为低的输出；读取通过电路的测距回调完成，不在解释器内生成真实超声波触发或回波时序。
+
+| 接口 | 当前行为 |
+| --- | --- |
+| `distance` | 当前距离，单位米，限制在 0～max_distance |
+| `value` | `distance / max_distance`，范围 0～1 |
+| `in_range` | 距离小于或等于 threshold_distance 时为 True |
+| `is_active` | 距离大于 threshold_distance 时为 True，勿与 in_range 混用 |
+| `max_distance` | 只读；构造默认 1m，必须为正数 |
+| `threshold_distance` | 只读；默认 0.3m，必须大于 0 且小于 max_distance |
+| `close()` / `closed` | 释放 TRIG/ECHO 为无上下拉输入；关闭后不能读取距离 |
+
+没有实现 `queue_len`、`partial`、平均采样队列、等待事件、`when_in_range` 等回调，相关额外参数会报错。它只适配本项目 HC-SR04 模型，不自动支持 VL53L0X 等 I²C 测距模块。
+
+模型回调必须给出有效的非负米制距离。缺少测距模型、供电错误、TRIG/ECHO 接线错误或不安全的分压都会导致明确的 `OSError`，不会拿固定假距离继续驾驶。小车场景由场地几何提供距离；普通电路场景下 HC-SR04 使用手动教学距离参数。
+
+第九至十一课的精确接线、独立电源与 ECHO 分压见 [ROVER_GUIDE.md](ROVER_GUIDE.md)。
+
 ## 5. `RPi.GPIO` 教学接口
 
 ```python
@@ -407,7 +525,72 @@ while True:
 
 当前没有 `try/except`，因此不要直接使用网上“遍历全部地址并捕获 OSError”的扫描程序。可在界面的 I²C 设备列表查看已连通地址，或对已知地址调用探测方法。地址缺失会终止当前程序；两个在线设备地址相同会产生诊断，寄存器读取会报地址冲突。
 
-## 8. 错误与行号
+## 8. `math` 教学接口
+
+```python
+from math import atan2, pi, sqrt
+
+dx = 10
+dy = 5
+distance = sqrt(dx * dx + dy * dy)
+heading = atan2(dy, dx)
+```
+
+| 名称 | 当前实现 |
+| --- | --- |
+| `pi`、`tau`、`e` | 只读数值常量 |
+| `sin(x)`、`cos(x)`、`tan(x)` | 弧度制三角函数 |
+| `atan2(y, x)` | 根据 y、x 分量求角度；注意参数顺序 |
+| `sqrt(x)` | 非负实数平方根 |
+| `hypot(x, y)` | 两个分量的长度；当前仅接受两个参数 |
+| `floor(x)`、`ceil(x)` | 向下、向上取整 |
+| `radians(x)`、`degrees(x)` | 角度与弧度转换 |
+
+参数及结果必须是有限数值；负数平方根等定义域错误不会伪装成有效输出。完整 `math` 模块、复数、NumPy 和其他数值库没有被加载。A* 路径跟踪使用这些受限函数完成距离与方向计算。
+
+## 9. `pi_lab` 场地教学接口
+
+```python
+from pi_lab import arena, show_path, status
+
+grid = arena.grid
+print(arena.x, arena.y, arena.heading)
+status("正在读取已知地图")
+show_path([[arena.row, arena.col]])
+```
+
+这个模块提供小车场景的**已知地图与理想位姿**，不代表传感器自动建图或定位。没有加载有效小车场景时，读取场地属性或调用显示方法会报错。`pi_lab` 不是可直接安装到真实 Pi 的导航库。
+
+### 动态只读状态
+
+| 属性 | 含义 |
+| --- | --- |
+| `grid` | 二维 0/1 列表；0 可通行，1 障碍 |
+| `rows`、`cols` | 地图行数、列数 |
+| `goal_row`、`goal_col` | 目标格子索引，从 0 开始 |
+| `x`、`y` | 当前位置，单位 cm；x 向右，y 向下 |
+| `heading` | 弧度；0 朝东，正方向在画面中为顺时针 |
+| `row`、`col` | 当前所在格子索引 |
+| `cell_size` | 每格边长，单位 cm |
+
+每次读取 `arena.x` 等属性都会向场地取得当前状态。`saved_x = arena.x` 只是保存那一刻的数值，并不会自动更新变量；持续控制应在循环中重新读取。
+
+每次读取 `arena.grid` 会得到隔离的只读副本，网格本身和内部各行都受保护。对它进行下标赋值、`append`、`pop`、`reverse` 会报错；`g_score`、`parent`、`closed` 等算法状态应另建列表。`arena.x = ...` 一类赋值也不允许，程序不能通过修改位置属性让小车瞬移。
+
+### 路径与状态显示
+
+| 调用 | 当前行为 |
+| --- | --- |
+| `show_path(path)` / `arena.show_path(path)` | 显示 Python 提供的 `[[row, col], ...]` 路径副本 |
+| `status(text)` / `arena.status(text)` | 更新场地的学习状态文字 |
+
+`show_path` 接受最多 10000 个位置，每个位置必须是两个有效整数且在网格内；空列表可以清空路径。它不计算最短路、不保证路径经过的格子可通行，也不产生任何电机输出。`status` 需要字符串，运行器接受最多 1000 个字符，当前场景显示会截取前 180 个字符。
+
+真正的 A* 在 [rover-lessons.js](../dist/rover-lessons.js) 的 Python 源码里使用列表执行。搜索完成后，代码通过 `Robot` 控制 GPIO；场景根据连接后的电机输出更新位置。路径显示、传感器读取和电机控制是分别实现的接口。
+
+编辑障碍或目标会先停止当前程序，随后重新运行时再次取得地图与起点。当前课程没有实现行驶中的动态建图、定位误差估计、地图更新后自动重规划或 SLAM。
+
+## 10. 错误与行号
 
 错误对象导出为 `PythonError`，包含：
 
@@ -425,12 +608,14 @@ while True:
 | 缩进、括号、缺少冒号、未支持语法 | `start(source)` 抛出 `PythonError`，并保存到 `lastError` / `error` |
 | 未定义名称、不支持模块或属性、非法值、除零 | `tick()` 捕获错误，保存错误、写一次日志、触发 `onStop('error')` |
 | I²C 地址缺失或总线对象已关闭 | 运行器产生 `OSError` |
+| 超声波测距回调缺失、接线不符或返回无效距离 | 运行器产生带当前行号的 `OSError` |
+| 修改 arena 只读网格、访问未实现的属性或关闭后的电机 | 运行器给出对应的类型、属性或运行时错误 |
 | 电路 callback 拒绝未实现寄存器等操作 | 普通 JavaScript Error 会被包装成带当前行号的 `RuntimeError` |
 | 电路短路或 GPIO 误接 5V | 由电路诊断处理；界面发现 `result.fault` 后暂停程序，与 Python 语法错误分开显示 |
 
-错误修复后重新运行。程序运行结束或报错都不会由运行器自行清理所有外部电路状态；界面“停止/重新运行/切换课程”会调用电路复位。
+错误修复后重新运行。运行器通过 `onStop(reason)` 通知宿主，单独嵌入解释器时应由宿主处理外部状态。当前界面在小车场景的完成、错误和停止回调中会复位电路并把左右轮速设为 0；普通电路场景的有限程序完成后可以保留末状态供观察。界面的“停止/重新运行/切换课程”会调用电路复位，重新运行小车还会恢复配置的起始位置。
 
-## 9. 长度与规模限制
+## 11. 长度与规模限制
 
 | 项目 | 实现中的限制 |
 | --- | --- |
@@ -439,15 +624,20 @@ while True:
 | 代码块嵌套 | 50 层 |
 | 单个列表字面量 | 最多 1000 项 |
 | 列表 append / 连接 | 最多 10000 项 |
+| arena 网格适配接口 | 最多 10000 格；实际界面项目格式另有限制 |
+| show_path | 最多 10000 个二维格子位置 |
+| status | 运行器最多 1000 字符；当前场景保存前 180 字符 |
 | 字符串连接 / 重复 | 结果最长 100000 个 JavaScript 字符串单元 |
 | 运行器每 tick | 1500 步与约 6ms 双重预算 |
 | 界面日志 | 保留最近 220 条，每条显示文本最多 3000 个字符串单元 |
 
 项目导入对代码使用 100000 字符的较宽校验；超过运行器的 64000 限制时，项目能导入，但开始执行会报错。实际教学程序建议远小于这些限制。
 
-## 10. 迁移到实机与维护参考
+## 12. 迁移到实机与维护参考
 
 将代码导出为 `.py` 只得到当前源码，不包含接线、系统设置或驱动安装。迁移时需要重新检查库版本、I²C 是否启用、器件引脚和供电，并为完整 Python 环境补上适当的生命周期管理。模型中的平均 PWM、位置映射和占位 I²C 数据不能用于证明真实时序、功耗或测量准确性。
+
+小车代码中的 `Motor`、`Robot`、`DistanceSensor` 名称参考 GPIO Zero，但这里只提供前文列出的子集。`pi_lab` 的地图与位姿需要在实机上替换为实际地图和定位来源；不能直接将模拟真值接口视为编码器或 SLAM。真实 CPython 的避障参考与供电说明见 [ROVER_GUIDE.md](ROVER_GUIDE.md) 和 [rover_avoidance.py](../examples/rover_avoidance.py)，该参考使用 `try/finally`，不属于浏览器支持语法。
 
 相关仓库文件：
 
@@ -455,4 +645,6 @@ while True:
 - [电路模型](../dist/simulator.js)：GPIO、电路求值与寄存器范围。
 - [运行器测试](../tests/python.test.mjs)：时序、编号、错误及预算行为。
 - [课程联调测试](../tests/lessons.test.mjs)：Python 回调与真实接线模型共同工作。
+- [小车课程源码](../dist/rover-lessons.js)：差速、避障和 A* 的完整可编辑 Python。
+- [小车场景模型](../dist/rover-world.js)：地图、运动与理想状态来源。
 - [架构与扩展指南](ARCHITECTURE.md)：模块接口、项目格式和扩展步骤。

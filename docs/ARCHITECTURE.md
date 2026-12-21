@@ -13,13 +13,19 @@ Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python �
 | [`dist/app.js`](../dist/app.js) | 状态管理、DOM 交互、接线编辑、运行控制、项目导入导出和本地保存 |
 | [`dist/catalog.js`](../dist/catalog.js) | `PART_CATALOG` 与 `PART_CATEGORIES`；元件分类、检索信息、预设参数和能力标签 |
 | [`dist/extra-components.js`](../dist/extra-components.js) | `WIRING_COMPONENTS`；仅接线模块的尺寸、端点、外观与供电元数据 |
+| [`dist/rover-components.js`](../dist/rover-components.js) | `ROVER_COMPONENTS`；6V 电池、TB6612、直流电机和 HC-SR04 的端子、尺寸、默认属性 |
 | [`dist/simulator.js`](../dist/simulator.js) | `PINS`、`COMPONENTS`、`Circuit`；接线图求值、元件状态、电气诊断、I²C 部分行为 |
 | [`dist/python.js`](../dist/python.js) | `PythonRunner`、`PythonError`、`API_SUPPORTED`；解析 Python 教学子集并调度 callbacks |
 | [`dist/lessons.js`](../dist/lessons.js) | `LESSONS`、`SOURCES`；课程目标、说明、可编辑代码、预接线项目和参考链接 |
+| [`dist/rover-lessons.js`](../dist/rover-lessons.js) | 三门小车课程的代码、硬件接线、地图与初始场景；与原八课组合为 11 课 |
+| [`dist/rover-world.js`](../dist/rover-world.js) | `RoverWorld`、`validateRoverConfig`；理想差速积分、格网碰撞、几何测距、场景只读数据 |
+| [`dist/rover-view.js`](../dist/rover-view.js) | 小车世界的 SVG 展示；不直接设置电机速度或运行 A* |
 | [`tests/circuit.test.mjs`](../tests/circuit.test.mjs) | 电路单元测试 |
 | [`tests/python.test.mjs`](../tests/python.test.mjs) | 运行器独立测试，使用可控的 GPIO callbacks |
 | [`tests/lessons.test.mjs`](../tests/lessons.test.mjs) | 课程代码与电路连接的集成测试 |
 | [`tests/catalog.test.mjs`](../tests/catalog.test.mjs) | 元件目录到模型的实例化约束、RGB 源码联调与仅接线模块的能力边界 |
+| [`tests/rover-world.test.mjs`](../tests/rover-world.test.mjs) | 地图、差速运动、碰撞和测距等世界行为 |
+| [`tests/rover-lessons.test.mjs`](../tests/rover-lessons.test.mjs) | 三门课程的 Python→电路→世界闭环，断线停止、避障和 A* 改图行为 |
 | [`package.json`](../package.json) | ES module 声明与 Node 测试入口，无应用依赖安装步骤 |
 
 `dist/` 当前直接存放可部署源码，文件名虽然叫 dist，但不是需要从另一套源文件生成的构建产物。网页使用本地 CSS、JavaScript 与代码绘制的 SVG，不需要打包器或第三方前端框架。
@@ -39,6 +45,8 @@ flowchart TD
 ```
 
 核心约束是：**课程名称不决定元件动画。**Python 输出必须经过回调进入 `Circuit`，`Circuit` 必须读取当前项目的导线和参数，界面再渲染求值结果。新增案例也应保持这条路径，避免在 UI 中按课程 ID 写死亮灯时间。
+
+小车课程在此基础上形成闭环：`Circuit` 的两个电机 `speed` 推动 `RoverWorld`，世界把几何距离送回 HC-SR04，Python 再通过 `DistanceSensor` 读取。A* 本身是课程中的 Python 源码，宿主只提供已知地图/理想位姿和路径展示，不能绕过电路直接驱动车体。
 
 ### 一次典型运行
 
@@ -178,6 +186,10 @@ flowchart TD
 | `servo` | VCC、GND、SIG | 供电和信号连通后，将输出值映射成示意角度 |
 | `bme280` | VCC、GND、SDA、SCL | 地址响应、ID/状态寄存器 |
 | `oled` | VCC、GND、SDA、SCL | 地址响应和连接状态 |
+| `battery` | P、N | 固定 6V 教学电源；共地、极性、短路和 Pi 电源轨误接检查 |
+| `tb6612` | VCC、VM、GND、STBY；AIN1/2、PWMA、AO1/2；BIN1/2、PWMB、BO1/2 | 两路理想 H 桥，接线/供电/控制决定输出 |
+| `dc_motor` | M1、M2 | 从实际连接的同一驱动通道得到有符号 `speed` |
+| `hc_sr04` | VCC、GND、TRIG、ECHO | ECHO 高态分压验证、GPIO 模式/配对检查和米制读距 |
 | `WIRING_COMPONENTS` 中的类型 | 各模块元数据声明的端子 | 仅接线与供电检查，无设备驱动或总线响应 |
 
 LED 的 A/K 端点 ID 与位置在极性标注更新中保持不变，旧项目 JSON 不需要换线。NPN 的 E/B/C 分别是发射极、基极和集电极；图示从左到右 E–B–C 仅是教学布局，不保证任何实物封装都使用这个顺序。
@@ -191,6 +203,26 @@ LED 的 A/K 端点 ID 与位置在极性标注更新中保持不变，旧项目 
 分类和检索使用目录字段；实例放入项目后，电气计算读取元件的 `type`、`props` 和导线。拖动位置或选择某张卡片本身不会代替接线，也不会绕过 Python→GPIO→电路的执行路径。能力标签 `simulation`、`identification`、`wiring` 用于说明支持范围，不能只根据“可添加到画布”就判定某设备已实现通信协议。
 
 仅接线元数据在 `WIRING_COMPONENTS` 中维护，包含 `capability: 'wiring'`、`visual`、端子/尺寸、`defaults`，以及供电说明 `power: {positive, ground, voltage}`。引擎可以据此辨认供电，仍不会为其生成显示内容、传感器业务数据或 I²C 响应。新增这种模块应同时保留明确的“驱动未实现”状态，不能复用已有 OLED/BME280 的成功状态来充当新器件驱动。
+
+### 4.4 小车场景配置
+
+普通项目仍只需要 `components/wires`；小车项目额外保存 `project.rover`。元件目录目前有 37 张卡片、27 个模型类型，场景配置引用的是实例 ID，不是卡片 ID。
+
+| 字段 | 含义与校验 |
+| --- | --- |
+| `scenario` | `drive`、`avoid`、`path`；决定场景编辑说明，不决定电机运动 |
+| `leftMotorId/rightMotorId/sensorId` | 场景读取的两个电机和测距模块实例 ID；左右电机 ID 必须不同 |
+| `map` | 3～40 行、3～40 列等宽的 `0/1` 字符串；0 为空地、1 为障碍 |
+| `start` | `{row,col,heading}`；格子须为空地，heading 为弧度 |
+| `goal` | `{row,col}`；地图内的空地 |
+| `cellSize` | 每格厘米数，20～100，默认 25 |
+| `maxSpeed` | 归一化轮速 1 对应的 cm/s，1～60，默认 30 |
+| `wheelBase` | 左右轮距厘米数，8～30，默认 16 |
+| `radius` | 圆形车体半径厘米数，4～15，默认 8，且小于半格 |
+
+`validateRoverConfig()` 验证并复制这些参数；世界位置 x/y 使用厘米，heading 使用弧度，地图 row/col 从 0 开始。坐标 x 向右、y 向下，heading=0 朝右，正角在画面中顺时针。元件位置 x/y 仍是电路 SVG 坐标，与小车世界坐标无关。
+
+`map/start/goal` 和接线随项目 JSON 保存；瞬时位姿、走过的轨迹、测距缓存和 Python 变量不作为程序断点存档。没有 `rover` 配置时只运行普通实验台，添加一个电机图形不会自动创建世界。
 
 ## 5. `Circuit` 接口与电路求值
 
@@ -207,17 +239,21 @@ LED 的 A/K 端点 ID 与位置在极性标注更新中保持不变，旧项目 
 | `evaluate()` | 返回元件、针脚、诊断、I²C 设备和故障状态 |
 | `getI2CAddresses()` | 对在线设备地址去重并排序 |
 | `readI2C(address, register, length)` | 读取当前已实现的寄存器；无设备、地址冲突或未实现寄存器会抛 Error |
+| `setDistance(componentId, cm)` | 仅接收已存在的 `hc_sr04`；要求非负有限厘米数，超过 200 截为 200；更新环境缓存，不修改项目 props |
+| `readDistance(triggerBcm, echoBcm)` | 按实际接线找 HC-SR04；要求 TRIG 输出、ECHO 输入及供电/分压有效，返回米；模式错误、缺线、过压或来源不明确时抛 Error |
 
 ### 求值过程
 
 1. 用并查集合并所有导线、同类板载电源轨、处于按下状态的按钮和闭合开关。电位器位置为 0/1 时，分别把 W 与 B/A 端理想短接。
-2. 为电源轨和输出 GPIO 建立理想电压源；为输入上拉/下拉建立简化的 50kΩ 弱拉电阻。
-3. 检查同网不同电压源与电源接地，建立普通电阻、光敏电阻、电位器两段电阻、LED/RGB、二极管和 NPN 的支路关系。
-4. 检查 NPN 是否符合 E 直接共地、B 经电阻驱动、C 连接负载等条件；先求 B–E 支路以估算基极电流，再加入可导通的 C–E 支路。
-5. 对电阻及当前导通支路建立节点方程，用消元法求电位；没有参考电源的孤立网络返回 `null`。LED/RGB、二极管与 B–E 结使用固定压降和 1Ω 数值斜率的分段线性模型，单次结状态求解最多迭代 20 次。
-6. 检查 NPN 集电极电流方向和 `Ic ≤ 10 × Ib` 的教学饱和条件；移除不合条件的开关支路后重新求解，外层最多执行 NPN 数量加 1 次。
-7. 检查求解后的 GPIO 过压，结合电位、连接关系和已支持的 PWM 平均效果生成元件状态。
-8. 生成诊断与 I²C 地址清单，供 UI 和下一次 Python 输入读取使用。
+2. 为电源轨和输出 GPIO 建立理想电压源；为输入上拉/下拉建立简化的 50kΩ 弱拉电阻。检查外置电池的 6V、极性、共地与电源轨误接，只给有效电池建立参考源。
+3. 正确供电的 HC-SR04 向 ECHO 网络加入 5V 高电平接线探针；检查同网不同电压源与电源接地。
+4. 建立普通电阻、光敏电阻与电位器支路。TB6612 检查 VCC/VM/GND、直接控制信号和输出冲突，计算两通道状态，再加入活动 H 桥的理想输出源。它不建立电机线圈或功耗支路。
+5. 建立 LED/RGB、二极管与 NPN 支路。检查 NPN 是否符合 E 直接共地、B 经电阻驱动、C 连接负载等条件；先求 B–E 支路以估算基极电流，再加入可导通的 C–E 支路。
+6. 对电阻及当前导通支路建立节点方程，用消元法求电位；没有参考电源的孤立网络返回 `null`。LED/RGB、二极管与 B–E 结使用固定压降和 1Ω 数值斜率的分段线性模型，单次结状态求解最多迭代 20 次。
+7. 检查 NPN 集电极电流方向和 `Ic ≤ 10 × Ib` 的教学饱和条件；移除不合条件的开关支路后重新求解，外层最多执行 NPN 数量加 1 次。
+8. 检查求解后的 GPIO 过压。HC-SR04 检查 TRIG 配置、ECHO 的外部上下臂电阻路径和实际高态电位；高于 3.3V 设置全局故障，低于 2.31V 或路径/模式错误拒绝读距。
+9. 根据电位、连线和 PWM 平均效果生成元件状态。电机通过 M1/M2 实际网络匹配单一驱动通道；无有效匹配或故障时速度为 0。
+10. 生成诊断与 I²C 地址清单，供 UI 和下一次 Python 输入读取使用；小车器件不加入 I²C 清单。
 
 1Ω LED 斜率用于数值求解，不表示真实 LED 或 GPIO 的短路内阻。LED 峰值电流超过约 20mA 的教学阈值时，模型给出过流诊断并截断该 LED 的显示输出，不能把算出的短路电流当成真实硬件能力。
 
@@ -316,6 +352,35 @@ NPN 诊断会带 `componentId`：
 
 这些 NPN 错误会关闭相应开关，不会仅因这个 code 就设置全局 `fault`。若接线同时造成电源冲突或 GPIO 过压，仍会按原有全局规则暂停。被截断后的 0mA 是显示约定，不是实物自动断电或安全性结论。
 
+### 小车器件状态与错误边界
+
+| 类型 | 主要输出字段 |
+| --- | --- |
+| `battery` | `voltage/connected/on/state/error`，只有当前模型支持的 6V 和实际共地才有效 |
+| `tb6612` | `channels.A/B` 中的 `in1/in2/enable/speed/connected/state/error`，以及 `powered/enabled/logicVoltage/voltage` |
+| `dc_motor` | `speed`（-1～1）、`on/connected/state/error/driverId/channel/voltage`；voltage 是有符号平均教学值 |
+| `hc_sr04` | `distanceCm/echoVoltage/echoVoltages/triggerBcm/echoBcm/triggerBcMs/echoBcMs/powered/connected/error` |
+
+电池、驱动与电机的 `currentMa` 为 `null`，`currentModeled=false`；UI 不应把它格式化成已计算的 0mA。电机 `speed` 与电流、真实 RPM 或转矩无换算关系；`RoverWorld.maxSpeed` 才把它映射为场景中的 cm/s。
+
+有效驱动下通道 `speed=(in1-in2)×enable`；STBY=0 为 `standby`，两个 IN 都低且 enable>0 为 `coast`，enable=0 或两 IN 同为高为 `brake`。这些停止状态速度都为零。方向 PWM 的高态电位仍为 3.3V，不能拿平均电压代替 VIH 检查；STBY 的中间 PWM 值则明确拒绝。
+
+| 诊断组 | 当前处理 |
+| --- | --- |
+| `BATTERY_VOLTAGE/BATTERY_GROUND` | 不提供有效 VM；驱动停止，保留具体供电诊断 |
+| `BATTERY_SHORT/BATTERY_POLARITY/BATTERY_PI_RAIL` | 设置全局 `fault`，抑制运动和正常元件输出 |
+| `DRIVER_VM/DRIVER_GROUND/DRIVER_LOGIC_SUPPLY` | 无效供电，关闭本驱动 |
+| `DRIVER_CONTROL_WIRING/DRIVER_CONTROL_LEVEL/DRIVER_STANDBY_PWM` | 缺少有效直接控制或逻辑不符，关闭受影响通道；STBY 错误影响两路 |
+| `DRIVER_OUTPUT_SHORT/DRIVER_OUTPUT_GPIO` | 驱动输出相连或误接 GPIO，设置全局故障 |
+| `DRIVER_OUTPUT_SOURCE` | 输出端直接并到电源、地或已有源，关闭受影响通道 |
+| `MOTOR_DRIVER_WIRING` | 电机无法匹配同一有效通道的两根实际输出线，速度为 0 |
+| `HC_SR04_SUPPLY/TRIGGER/ECHO_WIRING/ECHO_DIVIDER/ECHO_MODE/ECHO_LEVEL` | 对应供电、控制、外部分压、模式或电平错误；读距抛 Error |
+| `HC_SR04_ECHO_OVERVOLTAGE` | 有电源的 ECHO 到 GPIO 高于 3.3V，设置全局故障并拒绝读距 |
+
+诊断组中的 HC-SR04 简写均带 `HC_SR04_` 前缀。独立 `FIVE_VOLT_GPIO` 和源冲突检查仍然有效。错误状态中的零轮速是教学关闭约定，不能解释成真实电机或主板自带同样的自动保护。
+
+距离环境缓存保存在 `Circuit.distances`；`reset()` 复位 GPIO，不抹去世界环境。`setProject()` 移除项目中已不存在的测距元件缓存。`readDistance()` 每次重新求值，因此运行中拔掉分压或电源不会继续返回上一次的有效距离。
+
 ### I²C 连通判定
 
 I²C 连通判定要求正确的 3.3V 供电、共地、SDA 接物理 3、SCL 接物理 5，而且 GPIO2/3 未配置为数字输出。多个设备地址相同时扫描列表去重，诊断给出冲突，寄存器读取拒绝选取不明确的设备。
@@ -335,6 +400,7 @@ const runner = new PythonRunner({
   readPin: bcm => circuit.readPin(bcm),
   getI2CAddresses: () => circuit.getI2CAddresses(),
   readI2C: (address, register, length) => circuit.readI2C(address, register, length),
+  readDistance: (trigger, echo) => circuit.readDistance(trigger, echo),
   log: message => console.log(message),
   onLine: lineNumber => { /* 更新执行位置 */ },
   onStop: reason => { /* completed / error / stopped / restarted */ }
@@ -365,6 +431,8 @@ const firstFrame = circuit.evaluate();
 
 解释器只调用带 `native` 标记的适配函数，属性访问也由白名单分派。它不使用 `eval` 或 `new Function` 执行源码，也不将 Python 对象映射成可任意访问的浏览器对象。不过这是一套教学运行器，不应扩展成允许执行不受限制系统操作的公共 Python 服务。
 
+小车场景还提供 `getArena: () => world.getArena()`、`showPath: path => world.setPath(path)`、`arenaStatus: text => world.setStatus(text)`。Python `pi_lab.arena` 只读地图、目标、尺寸与动态位姿；`show_path/status` 仅更新展示。`DistanceSensor` 的 callback Error 会转成带行号的 `OSError`。这些回调不包含自动 A*、寻路捷径、定位推断或直接改变小车位置的接口。
+
 ## 7. UI 调度与状态管理
 
 `app.js` 分别维护：
@@ -376,11 +444,19 @@ const firstFrame = circuit.evaluate();
 - `runner/circuit/result`：执行器、电路模型和最近求值结果。
 - `logs/logsDirty/dirty`：日志与界面刷新标记。
 
-动画帧将墙钟增量限制到 0.08 秒，乘速度后调用 tick。画面和日志在脏状态下约每 90ms 集中刷新；日志不会在每次 print 时重建 DOM。暂停后，如果没有新交互，不持续替换 SVG 节点，便于接线和选择。
+动画帧将墙钟增量限制到 0.08 秒，乘速度后调用 `advanceSimulation(dt)`，普通实验直接进入 tick，小车实验先推进世界再 tick。画面和日志在脏状态下约每 90ms 集中刷新；日志不会在每次 print 时重建 DOM。暂停后，如果没有新交互，不持续替换 SVG 节点，便于接线和选择。
 
-“停止”同时停止运行器、清时间和错误、复位 Circuit、释放按钮、清执行高亮并回到 idle。正常程序结束保留最后 GPIO 状态；切换课程或导入项目则先复位旧执行。改源码不会修改已存在 AST，点击重新运行才重新解析。
+“停止”同时停止运行器、清时间和错误、复位 Circuit、释放按钮、清执行高亮并回到 idle。普通元件课程正常结束保留最后 GPIO 状态；小车场景在 `onStop` 中额外 `circuit.reset()` 并将左右轮速归零，正常完成和运行错误同样适用。切换课程或导入项目先复位旧执行。改源码不会修改已存在 AST，点击重新运行才重新解析。
 
 电路编辑与运行可以同时存在：更新导线或参数后 `setProject()` 保留当前 GPIO 配置，因此下一次求值立刻体现接线改变。需要从干净状态验证时点击停止后再运行。
+
+### 世界推进的固定顺序
+
+`advanceSimulation(dt)` 先调用 `circuit.evaluate()`；从 `project.rover.leftMotorId/rightMotorId` 对应的元件读取真实 `speed`，全局故障或元件缺失都传 0。接着调用 `world.step(dt,left,right)`，再通过 `syncRoverSensor()` 把 `world.distanceCm` 送到 `circuit.setDistance(sensorId,cm)`，最后才调用 `runner.tick(dt)`。新的 GPIO 输出影响下一步运动；测距 callback 也会先同步世界距离，再调用电路验证。
+
+世界按 `v=(left+right)×maxSpeed/2`、`omega=(left-right)×maxSpeed/wheelBase` 积分，每步内部再分成不超过 0.02s 的几何子步。当前位置用圆形车体与障碍矩形检测；发生接触时阻止该步位置穿透并记录次数，朝向仍可更新。`sense()` 从车头的五条射线取最近距离，最大 200cm。这些都不是车辆动力学或声学模拟。
+
+世界坐标和 `arena` 字段是理想真值，地图是用户已知的静态格网。Python A* 负责计算路线，world 只存储展示路径；路线可以显示但车辆仍可能因电路断线不动。这条分离是闭环联调的重要约束，也说明本课不含 SLAM。
 
 ## 8. 本地保存、导入与导出
 
@@ -422,6 +498,7 @@ localStorage 键为 `pi-lab-learning-v1`，数据大致为：
 | 导线 ID | 按导入顺序重建为 `wire_0` 等 |
 | 标题 | 转成字符串并截到 80 个单元 |
 | lessonId | 未知 ID 归入 blank 自由实验 |
+| project.rover | 若存在，交给 `validateRoverConfig()` 检查地图、起终点、实例 ID 和几何参数；不保存运行中的真实位置或 Python 状态 |
 
 `Circuit.setProject()` 不执行上述完整校验。开发者直接构造项目时仍需保证 ID、端点、参数和数量合理。模型内部另有 100 元件/400 导线的处理截断，它不是 UI 导入上限，也不应作为扩容承诺。
 
@@ -442,7 +519,7 @@ localStorage 键为 `pi-lab-learning-v1`，数据大致为：
 
 需要出现在元件库的模型，还应在 `PART_CATALOG` 增加稳定唯一的卡片 ID、合法分类、搜索关键词、可保存的 props 和准确的能力标签。只新增颜色或阻值预设时沿用已有 type。纯接线模块则在 `WIRING_COMPONENTS` 定义元数据并标明 `capability: 'wiring'`；不能为了让卡片看起来可用而加入虚假的地址响应。
 
-如果新增电机类设备，还需区分“逻辑开关教学”与“驱动电路/电流模型”；当前理想 GPIO 电源不能验证实际负载能力。
+扩展现有电机类设备时，仍需区分“数字 H 桥/归一化速度教学”与“功率、电流和机械模型”；不能把已实现的轮速动画当作后者。当前理想电源不能验证实际负载能力。
 
 `npn` 是沿用现有接口的例子：它在电路层识别 B/C/E 与两条回路，Python 层继续通过 `LED(17).on()/off()` 或 `GPIO.output()` 设置 BCM GPIO17。不要为了每个物理元件都新增同名 Python 类，也不要把 `LED` 这个适配器类名误当作电路负载类型。
 
@@ -478,6 +555,8 @@ localStorage 键为 `pi-lab-learning-v1`，数据大致为：
 
 第八课的稳定 ID 为 `transistor`，预接线使用 `q1`（`type: 'npn'`）、`rb`（1kΩ 基极电阻）、`r1`（330Ω LED 电阻）和 `led1`。BCM GPIO17 对应 `pi:11`，控制 B；LED 从 3.3V 经电阻接到 C，E 接地。代码仅改变 GPIO 输出，集电极负载状态由同一套电路求值路径得出。
 
+第 9～11 课由 `rover-lessons.js` 提供，稳定 ID 为 `rover_drive/rover_avoid/rover_path`；课程沿用同一驱动/电机/超声波接线，区别在 Python 控制策略和地图。`project.rover` 的电机与传感器 ID 必须与实际实例匹配，不应把场景的速度直接绑定到课程名称或程序变量。
+
 ## 11. 运行与测试
 
 本地网页需要 HTTP 服务，因为浏览器要加载 ES modules。项目根目录运行：
@@ -499,6 +578,7 @@ node --test tests/circuit.test.mjs
 node --test tests/python.test.mjs
 node --test tests/lessons.test.mjs
 node --test tests/catalog.test.mjs
+node --test tests/rover-world.test.mjs tests/rover-lessons.test.mjs
 ```
 
 | 修改内容 | 应重点验证 |
@@ -507,6 +587,7 @@ node --test tests/catalog.test.mjs
 | 词法语法、API、等待、错误处理 | python：行号、分支循环、时钟与暂停、输入等待、编号、预算、模块与属性边界 |
 | 课程代码和接线 | lessons：从源码到回调到电路的整条路径，以及断线、NPN 基极/集电极回路、错误地址行为 |
 | 元件库、预设、仅接线模块 | catalog：目录唯一性和实例化、props/端点契约、RGB Python 联调、电位器数字阈值、供电状态与真实 I²C 响应边界 |
+| 小车器件与场景闭环 | circuit/rover：IN PWM、enable/STBY、独立 VM/共地/断线、ECHO 分压与错误、世界碰撞、Python 避障、A* 改图与无路处理 |
 | app.js / HTML / CSS | 以上适用测试，加浏览器人工验收；Node 测试不覆盖 DOM、拖拽、导入控件或响应式布局 |
 
 浏览器验收可聚焦：运行/暂停/停止、运行中修改代码后重新运行、按住和释放按钮、删除并重接导线、出错后切换课程、导出再导入、刷新恢复草稿，以及缩小窗口后的可操作性。
@@ -518,3 +599,9 @@ LED/NPN 相关界面改动另外核对：A＋/K−标记是否清晰且与端点
 普通 Python、课程和目录联调测试把每 tick 的墙钟预算放宽到 1000ms，避免 Node 并行测试调度造成“还未运行到目标语句就断言”的偶发失败；它们仍保留指令预算及 sleep/等待语义。预算专项测试使用默认构造器，并单独验证生产默认 6ms 与协作让出。不要为通过功能测试而修改网页的生产预算。
 
 目前测试验证教学模型的一致性，不证明真实树莓派上的电气安全、驱动兼容、定时精度或测量准确性。扩展范围时应同时扩展模型、接口、测试和文档，保持这四者一致。
+
+### 场景绑定与独立测距输入
+
+地图校验允许暂时缺少已绑定的元件，以便用户删除元件后仍能保存、重开并撤销。UI 的 `roverBindingError()` 会核对左右绑定是否为现存 `dc_motor`、测距绑定是否为现存 `hc_sr04`；缺失或类型不符时显示 `ROVER_BINDING`，并拒绝运行，运行中删除则停止并复位 GPIO。
+
+每次求值或读距前，`syncRoverSensor()` 给绑定场景的传感器回填世界距离，其余 HC-SR04 回填手动 `props.distanceCm`（0–200cm）。因此移除 `project.rover` 后不会继续使用旧场景缓存，手动距离也可生效。

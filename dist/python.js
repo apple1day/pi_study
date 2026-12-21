@@ -7,10 +7,12 @@
 export const API_SUPPORTED = Object.freeze({
   title: 'Python 教学子集',
   description: '本地解释受支持的 Python 语法并驱动虚拟 GPIO；不启动 Linux，不执行任意 Python 包。',
-  syntax: ['变量与属性赋值', '数字、字符串、列表和布尔值', '四则运算与比较', 'if / elif / else', 'while / for range', 'break / continue / pass', 'print、sleep'],
-  gpiozero: ['LED / PWMLED / Buzzer：on、off、toggle、value', 'Button：is_pressed、wait_for_press、wait_for_release', 'Servo：value（-1 到 1）、min、mid、max'],
+  syntax: ['变量与属性赋值', '数字、字符串、列表和布尔值', '列表 append、pop、reverse', '四则运算与比较', 'if / elif / else', 'while / for range', 'break / continue / pass', 'print、sleep'],
+  gpiozero: ['LED / PWMLED / Buzzer / DigitalOutputDevice：on、off、toggle、value', 'Button：is_pressed、wait_for_press、wait_for_release', 'Servo：value（-1 到 1）、min、mid、max', 'Motor：forward、backward、reverse、stop、value（-1 到 1）、close；enable 为数字使能，PWM 在方向引脚', 'Robot(left=Motor(...), right=Motor(...))：forward、backward、left、right、stop、value、left_motor、right_motor、close', 'DistanceSensor：distance（米）、value（归一化）、in_range、close；默认 max_distance=1，不模拟声波时序或采样队列'],
   gpio: ['BCM / BOARD 编号', 'setup、output、input、cleanup', 'PUD_UP / PUD_DOWN / PUD_OFF', 'PWM：start、ChangeDutyCycle、ChangeFrequency、stop'],
   i2c: ['SMBus(1)', 'read_byte / write_quick（地址探测）', 'read_byte_data / read_i2c_block_data（由元件模型提供的寄存器）'],
+  math: ['pi、tau、e', 'sin、cos、tan、atan2、sqrt、hypot、floor、ceil、radians、degrees'],
+  arena: ['pi_lab.arena：只读动态 grid、rows、cols、goal_row、goal_col、x、y、heading、row、col、cell_size', 'arena.show_path / show_path、arena.status / status；仅显示 Python 提供的路径和文字', 'pi_lab 是模拟器教学真值接口，不是实物树莓派定位、传感器或自动路径规划库'],
   unsupported: ['def / class', '异常捕获 try / except', '回调 when_pressed', '任意 pip 包、文件、网络或操作系统访问', '列表推导式和 f-string'],
 });
 
@@ -282,6 +284,7 @@ export class PythonRunner {
     this.running = false; this.paused = false; this.time = 0; this.line = 1;
     this.lastError = null; this.error = null; this.env = new Map();
     this.pinConfig = new Map(); this.pinValues = new Map(); this.wait = null;
+    this.readonlyLists = new WeakSet();
     this.maxStepsPerTick = 1500; this.maxMillisPerTick = 6; this.stepCount = 0;
   }
   fail(message, category = 'RuntimeError') { throw new PythonError(message, this.line, category); }
@@ -332,6 +335,7 @@ export class PythonRunner {
     try { ast = parse(source); }
     catch (error) { this.lastError = this.error = error; throw error; }
     this.env = new Map(); this.pinConfig.clear(); this.pinValues.clear();
+    this.readonlyLists = new WeakSet();
     this.time = 0; this.line = 1; this.stepCount = 0; this.wait = null;
     this.paused = false; this.gpioMode = null; this.modules = this.makeModules();
     this.makeBuiltins(); this.generator = this.executeBlock(ast);
@@ -394,6 +398,7 @@ export class PythonRunner {
       else {
         const list = yield* this.evaluate(node.target.object); let index = this.integer(yield* this.evaluate(node.target.index), '索引');
         if (!Array.isArray(list)) this.fail('只有列表支持索引赋值。', 'TypeError');
+        this.checkMutableList(list);
         if (index < 0) index += list.length;
         if (index < 0 || index >= list.length) this.fail('列表索引超出范围。', 'IndexError');
         list[index] = value;
@@ -421,8 +426,8 @@ export class PythonRunner {
         if (signal === 'break') break;
       }
     } else if (node.type === 'import' || node.type === 'from') {
-      const module = this.modules[node.module];
-      if (!module) this.fail(`当前模拟器不提供 ${node.module} 模块。支持 gpiozero、RPi.GPIO、time、smbus2。`, 'ImportError');
+      const module = own(this.modules, node.module) ? this.modules[node.module] : null;
+      if (!module) this.fail(`当前模拟器不提供 ${node.module} 模块。支持 gpiozero、RPi.GPIO、time、math、pi_lab、smbus2。`, 'ImportError');
       if (node.type === 'from') for (const item of node.names) this.env.set(item.alias, this.getAttr(module, item.name));
       else if (node.module === 'RPi.GPIO' && node.alias === 'RPi') this.env.set('RPi', moduleObject('RPi', { GPIO: module }));
       else this.env.set(node.alias, module);
@@ -530,20 +535,64 @@ export class PythonRunner {
     if (object?.tag === 'module' || object?.tag === 'bus' || object?.tag === 'pwm') {
       if (own(object.members, name)) return object.members[name];
     } else if (object?.tag === 'device') {
+      if (name === 'closed') return !!object.closed;
+      if (object.closed && name !== 'close') this.fail(`${object.kind} 已关闭。`);
       if (name === 'value') return object.kind === 'Button' ? Number(this.isPressed(object)) : object.value;
       if (name === 'is_pressed' && object.kind === 'Button') return this.isPressed(object);
       if (name === 'is_active') return object.kind === 'Button' ? this.isPressed(object) : Boolean(object.value);
       if (own(object.methods, name)) return object.methods[name];
-    } else if (Array.isArray(object) && name === 'append') return native('append', (args, kwargs) => { const { value } = this.args(args, kwargs, ['value']); this.require(value, 'value'); if (object.length >= 10000) this.fail('列表长度超出上限。'); object.push(value); });
+    } else if (object?.tag === 'motor') {
+      if (name === 'closed') return object.closed;
+      if (name === 'value' || name === 'is_active') { this.checkOpen(object); return name === 'value' ? object.value : object.value !== 0; }
+      if (own(object.methods, name)) return object.methods[name];
+    } else if (object?.tag === 'robot') {
+      if (name === 'closed') return object.closed;
+      if (name === 'left_motor') return object.left;
+      if (name === 'right_motor') return object.right;
+      if (name === 'value' || name === 'is_active') {
+        this.checkOpen(object); this.checkOpen(object.left); this.checkOpen(object.right);
+        return name === 'value' ? [object.left.value, object.right.value] : object.left.value !== 0 || object.right.value !== 0;
+      }
+      if (own(object.methods, name)) return object.methods[name];
+    } else if (object?.tag === 'distance') {
+      if (name === 'closed') return object.closed;
+      if (name === 'max_distance') return object.maxDistance;
+      if (name === 'threshold_distance') return object.threshold;
+      if (['distance', 'value', 'in_range', 'is_active'].includes(name)) {
+        const distance = this.distanceReading(object);
+        return name === 'distance' ? distance : name === 'value' ? distance / object.maxDistance : name === 'in_range' ? distance <= object.threshold : distance > object.threshold;
+      }
+      if (own(object.methods, name)) return object.methods[name];
+    } else if (object?.tag === 'arena') {
+      if (own(object.methods, name)) return object.methods[name];
+      return this.arenaAttribute(name);
+    } else if (Array.isArray(object)) {
+      if (name === 'append') return native('append', (args, kwargs) => {
+        const { value } = this.args(args, kwargs, ['value']); this.require(value, 'value'); this.checkMutableList(object);
+        if (object.length >= 10000) this.fail('列表长度超出上限。'); object.push(value);
+      });
+      if (name === 'pop') return native('pop', (args, kwargs) => {
+        const p = this.args(args, kwargs, ['index'], { index: -1 }); this.checkMutableList(object);
+        let index = this.integer(p.index, '索引'); if (index < 0) index += object.length;
+        if (index < 0 || index >= object.length) this.fail('pop 的列表索引超出范围。', 'IndexError');
+        return object.splice(index, 1)[0];
+      });
+      if (name === 'reverse') return native('reverse', (args, kwargs) => { this.args(args, kwargs, []); this.checkMutableList(object); object.reverse(); });
+    }
     this.fail(`当前教学子集不提供属性 ${name}。`, 'AttributeError');
   }
   setAttr(object, name, value) {
     if (object?.tag === 'device' && name === 'value' && object.kind !== 'Button') { this.setDeviceValue(object, value); return; }
+    if (object?.tag === 'motor' && name === 'value') { this.setMotorValue(object, value); return; }
+    if (object?.tag === 'robot' && name === 'value') { this.setRobotValue(object, value); return; }
     if (name.startsWith('when_')) this.fail('当前版本使用循环读取按钮，暂不支持事件回调。', 'AttributeError');
     this.fail(`属性 ${name} 不可赋值；输出设备支持 value。`, 'AttributeError');
   }
   isPressed(device) { return this.input(device.pin) === device.activeState; }
+  checkMutableList(list) { if (this.readonlyLists.has(list)) this.fail('arena.grid 是只读场景数据；请另建列表保存算法状态。', 'TypeError'); }
+  checkOpen(device) { if (device.closed) this.fail(`${device.kind || device.tag} 已关闭。`); }
   setDeviceValue(device, value) {
+    this.checkOpen(device);
     value = this.number(value, 'value');
     if (device.kind === 'Servo') {
       if (value < -1 || value > 1) this.fail('Servo.value 必须在 -1 到 1 之间。', 'ValueError');
@@ -552,6 +601,155 @@ export class PythonRunner {
       if (value < 0 || value > 1 || (device.kind !== 'PWMLED' && value !== 0 && value !== 1)) this.fail(device.kind === 'PWMLED' ? 'PWMLED.value 必须在 0 到 1 之间。' : '数字输出的 value 必须为 0 或 1。', 'ValueError');
       device.value = value; this.output(device.pin, device.activeHigh ? value : 1 - value);
     }
+  }
+  motorValue(motor, value) {
+    this.checkOpen(motor);
+    const n = this.number(value, 'Motor.value');
+    if (n < -1 || n > 1 || (!motor.pwm && ![-1, 0, 1].includes(n))) this.fail(motor.pwm ? 'Motor.value 必须在 -1 到 1 之间。' : 'pwm=False 时 Motor.value 只能为 -1、0 或 1。', 'ValueError');
+    return n;
+  }
+  setMotorValue(motor, value) {
+    const n = this.motorValue(motor, value);
+    // Break the opposing direction before making the new one. The optional
+    // enable line remains a digital HIGH during ordinary forward/stop calls.
+    if (n > 0) { this.output(motor.backwardPin, 0); this.output(motor.forwardPin, n); }
+    else { this.output(motor.forwardPin, 0); this.output(motor.backwardPin, -n || 0); }
+    motor.value = n;
+  }
+  closeMotor(motor) {
+    if (motor.closed) return;
+    this.setMotorValue(motor, 0);
+    if (motor.enablePin !== null) this.output(motor.enablePin, 0);
+    for (const pin of motor.pins) { this.configure(pin, 'in', 'none'); this.pinValues.delete(pin); }
+    motor.closed = true;
+  }
+  createMotor(args, kwargs) {
+    const p = this.args(args, kwargs, ['forward', 'backward', 'enable', 'pwm'], { enable: null, pwm: true });
+    const forwardPin = this.bcmPin(this.require(p.forward, 'forward')), backwardPin = this.bcmPin(this.require(p.backward, 'backward'));
+    const enablePin = p.enable === null ? null : this.bcmPin(p.enable);
+    if (typeof p.pwm !== 'boolean') this.fail('pwm 应为 True 或 False。', 'TypeError');
+    const pins = [forwardPin, backwardPin, ...(enablePin === null ? [] : [enablePin])];
+    if (new Set(pins).size !== pins.length) this.fail('Motor 的方向与使能引脚必须互不相同。', 'ValueError');
+    const motor = { tag: 'motor', kind: 'Motor', forwardPin, backwardPin, enablePin, pins, pwm: p.pwm, value: 0, closed: false, methods: Object.create(null) };
+    for (const pin of pins) { this.configure(pin, 'out', 'none'); this.output(pin, pin === enablePin ? 1 : 0); }
+    for (const [name, sign] of [['forward', 1], ['backward', -1]]) motor.methods[name] = native(`Motor.${name}`, (a, k) => {
+      const p = this.args(a, k, ['speed'], { speed: 1 }); const speed = this.number(p.speed, 'speed');
+      if (speed < 0 || speed > 1) this.fail('speed 必须在 0 到 1 之间。', 'ValueError');
+      this.setMotorValue(motor, sign * speed);
+    });
+    motor.methods.stop = native('Motor.stop', (a, k) => { this.args(a, k, []); this.setMotorValue(motor, 0); });
+    motor.methods.reverse = native('Motor.reverse', (a, k) => { this.args(a, k, []); this.setMotorValue(motor, -motor.value); });
+    motor.methods.close = native('Motor.close', (a, k) => { this.args(a, k, []); this.closeMotor(motor); });
+    return motor;
+  }
+  setRobotValue(robot, value) {
+    this.checkOpen(robot);
+    if (!Array.isArray(value) || value.length !== 2) this.fail('Robot.value 需要 [左轮速度, 右轮速度] 两个数值。', 'TypeError');
+    // Validate both sides before touching either output.
+    const left = this.motorValue(robot.left, value[0]), right = this.motorValue(robot.right, value[1]);
+    this.setMotorValue(robot.left, left); this.setMotorValue(robot.right, right);
+  }
+  createRobot(args, kwargs) {
+    const p = this.args(args, kwargs, ['left', 'right']);
+    if (p.left?.tag !== 'motor' || p.right?.tag !== 'motor') this.fail('本教学 Robot 需要 left=Motor(...)、right=Motor(...)。', 'TypeError');
+    this.checkOpen(p.left); this.checkOpen(p.right);
+    if (p.left === p.right || p.left.pins.some(pin => p.right.pins.includes(pin))) this.fail('Robot 左右电机必须使用不同的 GPIO。', 'ValueError');
+    const robot = { tag: 'robot', kind: 'Robot', left: p.left, right: p.right, closed: false, methods: Object.create(null) };
+    for (const [name, signs] of [['forward', [1, 1]], ['backward', [-1, -1]], ['left', [-1, 1]], ['right', [1, -1]]]) {
+      robot.methods[name] = native(`Robot.${name}`, (a, k) => {
+        const p = this.args(a, k, ['speed'], { speed: 1 }); const speed = this.number(p.speed, 'speed');
+        if (speed < 0 || speed > 1) this.fail('speed 必须在 0 到 1 之间。', 'ValueError');
+        this.setRobotValue(robot, signs.map(sign => sign * speed));
+      });
+    }
+    robot.methods.stop = native('Robot.stop', (a, k) => { this.args(a, k, []); this.setRobotValue(robot, [0, 0]); });
+    robot.methods.close = native('Robot.close', (a, k) => {
+      this.args(a, k, []); if (robot.closed) return;
+      this.closeMotor(robot.left); this.closeMotor(robot.right); robot.closed = true;
+    });
+    return robot;
+  }
+  distanceReading(sensor) {
+    this.checkOpen(sensor);
+    if (typeof this.callbacks.readDistance !== 'function') this.fail('当前场景没有测距模型；请检查超声波元件与接线。', 'OSError');
+    let distance;
+    try { distance = this.callbacks.readDistance(sensor.trigger, sensor.echo); }
+    catch (error) { this.fail(error?.message || '测距失败，请检查供电、共地、TRIG 和 ECHO 分压接线。', 'OSError'); }
+    if (typeof distance !== 'number' || !Number.isFinite(distance) || distance < 0) this.fail('测距模型没有返回有效的米制距离。', 'OSError');
+    return Math.min(distance, sensor.maxDistance);
+  }
+  createDistanceSensor(args, kwargs) {
+    const p = this.args(args, kwargs, ['echo', 'trigger', 'max_distance', 'threshold_distance'], { max_distance: 1, threshold_distance: 0.3 });
+    const echo = this.bcmPin(this.require(p.echo, 'echo')), trigger = this.bcmPin(this.require(p.trigger, 'trigger'));
+    const maxDistance = this.number(p.max_distance, 'max_distance'), threshold = this.number(p.threshold_distance, 'threshold_distance');
+    if (echo === trigger) this.fail('echo 和 trigger 需要不同 GPIO。', 'ValueError');
+    if (maxDistance <= 0 || threshold <= 0 || threshold >= maxDistance) this.fail('max_distance 必须为正，threshold_distance 必须在 0 与 max_distance 之间。', 'ValueError');
+    const sensor = { tag: 'distance', kind: 'DistanceSensor', echo, trigger, maxDistance, threshold, closed: false, methods: Object.create(null) };
+    this.configure(echo, 'in', 'down'); this.configure(trigger, 'out', 'none'); this.output(trigger, 0);
+    sensor.methods.close = native('DistanceSensor.close', (a, k) => {
+      this.args(a, k, []); if (sensor.closed) return;
+      this.output(trigger, 0); this.configure(trigger, 'in', 'none'); this.configure(echo, 'in', 'none'); this.pinValues.delete(trigger); sensor.closed = true;
+    });
+    return sensor;
+  }
+  arenaState() {
+    if (typeof this.callbacks.getArena !== 'function') this.fail('pi_lab.arena 需要已加载的小车场景；当前没有场景。');
+    let state;
+    try { state = this.callbacks.getArena(); }
+    catch (error) { this.fail(error?.message || '无法读取当前小车场景。'); }
+    if (!state || typeof state !== 'object' || Array.isArray(state)) this.fail('当前没有有效的小车场景。');
+    return state;
+  }
+  arenaDimensions(state) {
+    const rows = state.rows, cols = state.cols;
+    if (!Number.isSafeInteger(rows) || !Number.isSafeInteger(cols) || rows < 1 || cols < 1 || rows * cols > 10000) this.fail('场景网格尺寸无效或超过 10000 格的教学范围。');
+    return { rows, cols };
+  }
+  arenaAttribute(name) {
+    if (!['grid', 'rows', 'cols', 'goal_row', 'goal_col', 'x', 'y', 'heading', 'row', 'col', 'cell_size'].includes(name)) this.fail(`pi_lab.arena 不提供属性 ${name}。`, 'AttributeError');
+    const state = this.arenaState();
+    if (name === 'grid') {
+      const { rows, cols } = this.arenaDimensions(state);
+      if (!Array.isArray(state.grid) || state.grid.length !== rows) this.fail('场景没有有效的二维 0/1 网格。');
+      const grid = state.grid.map(row => {
+        if (!Array.isArray(row) || row.length !== cols || row.some(cell => cell !== 0 && cell !== 1)) this.fail('场景网格必须是等宽的二维 0/1 列表。');
+        const copy = row.slice(); this.readonlyLists.add(copy); return Object.freeze(copy);
+      });
+      this.readonlyLists.add(grid); return Object.freeze(grid);
+    }
+    const value = own(state, name) ? state[name] : undefined;
+    if (typeof value !== 'number' || !Number.isFinite(value)) this.fail(`场景没有有效的 ${name} 数值。`);
+    if (['rows', 'cols', 'goal_row', 'goal_col', 'row', 'col'].includes(name)) {
+      const { rows, cols } = this.arenaDimensions(state);
+      if (name === 'rows' || name === 'cols') return name === 'rows' ? rows : cols;
+      if (!Number.isSafeInteger(value) || value < 0 || value >= (name.endsWith('row') || name === 'row' ? rows : cols)) this.fail(`场景 ${name} 超出网格范围。`);
+    }
+    if (name === 'cell_size' && value <= 0) this.fail('场景 cell_size 必须大于 0 厘米。');
+    return value;
+  }
+  createArena() {
+    const methods = Object.create(null);
+    methods.show_path = native('arena.show_path', (a, k) => {
+      const p = this.args(a, k, ['path']); const path = this.require(p.path, 'path');
+      const { rows, cols } = this.arenaDimensions(this.arenaState());
+      if (!Array.isArray(path) || path.length > 10000) this.fail('show_path 需要不超过 10000 项的 [row, col] 路径列表。', 'TypeError');
+      const copy = path.map(cell => {
+        if (!Array.isArray(cell) || cell.length !== 2) this.fail('路径中的每个位置需要 [row, col]。', 'TypeError');
+        const row = this.integer(cell[0], 'row'), col = this.integer(cell[1], 'col');
+        if (row < 0 || row >= rows || col < 0 || col >= cols) this.fail('路径位置超出场景网格。', 'ValueError');
+        return [row, col];
+      });
+      if (typeof this.callbacks.showPath !== 'function') this.fail('当前场景未提供路径显示。');
+      this.callbacks.showPath(copy);
+    });
+    methods.status = native('arena.status', (a, k) => {
+      const p = this.args(a, k, ['text']); this.arenaState();
+      if (typeof p.text !== 'string') this.fail('status 需要文字字符串。', 'TypeError');
+      if (p.text.length > 1000) this.fail('status 文字最多 1000 个字符。', 'ValueError');
+      if (typeof this.callbacks.arenaStatus !== 'function') this.fail('当前场景未提供状态显示。');
+      this.callbacks.arenaStatus(p.text);
+    });
+    return { tag: 'arena', name: 'pi_lab.arena', methods };
   }
   createDevice(kind, args, kwargs) {
     const button = kind === 'Button', servo = kind === 'Servo';
@@ -582,6 +780,10 @@ export class PythonRunner {
         method('toggle', (a,k) => { noArgs(a,k); this.setDeviceValue(object,object.value ? 0 : 1); });
       }
     }
+    if (kind === 'DigitalOutputDevice') method('close', (a, k) => {
+      noArgs(a, k); if (object.closed) return;
+      this.setDeviceValue(object, 0); this.configure(pin, 'in', 'none'); this.pinValues.delete(pin); object.closed = true;
+    });
     return object;
   }
   makeBuiltins() {
@@ -613,8 +815,24 @@ export class PythonRunner {
   makeModules() {
     const sleep = native('sleep',(a,k)=>{ const p=this.args(a,k,['seconds']); const seconds=this.number(this.require(p.seconds,'seconds'),'sleep 秒数');if(seconds<0)this.fail('sleep 时间不能小于 0。','ValueError');return suspend('sleep',{seconds}); });
     const time = moduleObject('time',{ sleep, time:native('time', (a,k)=>{this.args(a,k,[]); return this.time;}), monotonic:native('monotonic',(a,k)=>{this.args(a,k,[]);return this.time;}) });
+    const mathMembers = Object.assign(Object.create(null), { pi: Math.PI, tau: 2 * Math.PI, e: Math.E });
+    for (const [name, names, calculate] of [
+      ['sin', ['x'], Math.sin], ['cos', ['x'], Math.cos], ['tan', ['x'], Math.tan],
+      ['atan2', ['y', 'x'], Math.atan2], ['sqrt', ['x'], Math.sqrt], ['hypot', ['x', 'y'], Math.hypot],
+      ['floor', ['x'], Math.floor], ['ceil', ['x'], Math.ceil],
+      ['radians', ['x'], x => x * Math.PI / 180], ['degrees', ['x'], x => x * 180 / Math.PI],
+    ]) mathMembers[name] = native(`math.${name}`, (a, k) => {
+      const p = this.args(a, k, names);
+      const value = calculate(...names.map(key => this.number(this.require(p[key], key), key)));
+      if (!Number.isFinite(value)) this.fail(`math.${name} 的参数超出定义域或数值范围。`, Number.isNaN(value) ? 'ValueError' : 'OverflowError');
+      return value;
+    });
+    const arena = this.createArena();
     const zero = Object.create(null);
-    for (const kind of ['LED','PWMLED','Button','Buzzer','Servo']) zero[kind]=native(kind,(a,k)=>this.createDevice(kind,a,k));
+    for (const kind of ['LED','PWMLED','Button','Buzzer','Servo','DigitalOutputDevice']) zero[kind]=native(kind,(a,k)=>this.createDevice(kind,a,k));
+    zero.Motor = native('Motor', (a, k) => this.createMotor(a, k));
+    zero.Robot = native('Robot', (a, k) => this.createRobot(a, k));
+    zero.DistanceSensor = native('DistanceSensor', (a, k) => this.createDistanceSensor(a, k));
     const gpio = { BCM:11, BOARD:10, OUT:0, IN:1, HIGH:1, LOW:0, PUD_OFF:20, PUD_DOWN:21, PUD_UP:22, VERSION:'Pi Lab teaching subset' };
     const gpioPin = v => { if(this.gpioMode===null)this.fail('先调用 GPIO.setmode(GPIO.BCM) 或 GPIO.setmode(GPIO.BOARD)。');return this.bcmPin(v,this.gpioMode===gpio.BOARD); };
     gpio.setmode=native('GPIO.setmode',(a,k)=>{const p=this.args(a,k,['mode']);if(![gpio.BCM,gpio.BOARD].includes(p.mode))this.fail('setmode 需要 GPIO.BCM 或 GPIO.BOARD。','ValueError');if(this.gpioMode!==null&&this.gpioMode!==p.mode)this.fail('切换编号模式前请调用 GPIO.cleanup()。');this.gpioMode=p.mode;});
@@ -639,6 +857,6 @@ export class PythonRunner {
       const read=(address,register,length)=>{const addr=check(address);const reg=this.integer(register,'寄存器');const len=this.integer(length,'读取长度');if(reg<0||reg>255||len<1||len>32)this.fail('寄存器范围 0–255，读取长度范围 1–32。','ValueError');const result=this.callbacks.readI2C?.(addr,reg,len);if(result===undefined||result===null)this.fail('此元件模型未实现该寄存器读取。','OSError');return Array.isArray(result)||ArrayBuffer.isView(result)?Array.from(result):[result];};
       return {tag:'bus',members:{read_byte:native('SMBus.read_byte',(a,k)=>{const p=this.args(a,k,['i2c_addr']);check(this.require(p.i2c_addr,'i2c_addr'));return 0;}),write_quick:native('SMBus.write_quick',(a,k)=>{const p=this.args(a,k,['i2c_addr']);check(this.require(p.i2c_addr,'i2c_addr'));}),read_byte_data:native('SMBus.read_byte_data',(a,k)=>{const p=this.args(a,k,['i2c_addr','register']);return read(this.require(p.i2c_addr,'i2c_addr'),this.require(p.register,'register'),1)[0];}),read_i2c_block_data:native('SMBus.read_i2c_block_data',(a,k)=>{const p=this.args(a,k,['i2c_addr','register','length']);return read(this.require(p.i2c_addr,'i2c_addr'),this.require(p.register,'register'),this.require(p.length,'length'));}),close:native('SMBus.close',(a,k)=>{this.args(a,k,[]);closed=true;})}};
     });
-    return {time,gpiozero:moduleObject('gpiozero',zero),'RPi.GPIO':moduleObject('RPi.GPIO',gpio),smbus2:moduleObject('smbus2',{SMBus}),smbus:moduleObject('smbus',{SMBus})};
+    return {time,math:moduleObject('math',mathMembers),pi_lab:moduleObject('pi_lab',{arena,show_path:arena.methods.show_path,status:arena.methods.status}),gpiozero:moduleObject('gpiozero',zero),'RPi.GPIO':moduleObject('RPi.GPIO',gpio),smbus2:moduleObject('smbus2',{SMBus}),smbus:moduleObject('smbus',{SMBus})};
   }
 }

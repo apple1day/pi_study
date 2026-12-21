@@ -184,3 +184,213 @@ test('help declares limits and simulator source does not use eval', () => {
   assert.ok(API_SUPPORTED.unsupported.includes('def / class'));
   assert.ok(!/\beval\s*\(/.test(source)); assert.ok(!/new\s+Function\s*\(/.test(source));
 });
+
+test('DigitalOutputDevice drives a standby pin, inverts active_low and releases it on close', () => {
+  const f = run('from gpiozero import DigitalOutputDevice\nfrom time import sleep\nstandby = DigitalOutputDevice(27, active_high=False)\nstandby.on()\nsleep(1)\nstandby.toggle()\nprint(standby.value)\nstandby.close()\nprint(standby.closed)');
+  assert.equal(f.outputs.get(27), 0);
+  f.runner.tick(1);
+  assert.deepEqual(f.logs, ['0', 'True']);
+  assert.equal(f.outputs.get(27), 1, 'inactive logical state is HIGH for active-low output');
+  assert.deepEqual(f.configs.get(27), { mode: 'in', pull: 'none' });
+  assert.equal(f.runner.lastError, null);
+});
+
+test('Motor PWM uses the direction pins while enable stays digital and reversal first clears the opposite pin', () => {
+  const levels = new Map(), snapshots = [];
+  const f = run(`from gpiozero import Motor
+from time import sleep
+m = Motor(17, 18, enable=12)
+m.forward(0.4)
+sleep(1)
+m.backward(0.6)
+sleep(1)
+m.stop()
+sleep(1)
+m.close()
+print(m.closed)
+`, { setPin(pin, value) { levels.set(pin, value); snapshots.push(new Map(levels)); } });
+  assert.equal(levels.get(17), 0.4); assert.equal(levels.get(18), 0); assert.equal(levels.get(12), 1);
+  f.runner.tick(1);
+  assert.equal(levels.get(17), 0); assert.equal(levels.get(18), 0.6); assert.equal(levels.get(12), 1);
+  f.runner.tick(1);
+  assert.equal(levels.get(17), 0); assert.equal(levels.get(18), 0); assert.equal(levels.get(12), 1, 'stop preserves the digital enable');
+  f.runner.tick(1);
+  assert.equal(levels.get(12), 0); assert.equal(f.configs.get(12).mode, 'in');
+  assert.ok(snapshots.every(state => !((state.get(17) || 0) > 0 && (state.get(18) || 0) > 0)), 'no intermediate opposing HIGH directions');
+  assert.ok(snapshots.every(state => state.get(12) === undefined || [0, 1].includes(state.get(12))));
+  assert.deepEqual(f.logs, ['True']); assert.equal(f.runner.lastError, null);
+});
+
+test('Motor rejects unsupported construction and invalid speeds before driving an invalid output', () => {
+  for (const [code, line] of [
+    ['m = Motor(17, 18, pwm=False)\nm.forward(0.5)', 3],
+    ['m = Motor(17, 18)\nm.backward(-0.2)', 3],
+    ['m = Motor(17, 18)\nm.value = 2', 3],
+    ['m = Motor(17, 17)', 2],
+    ['m = Motor(17, 18, enable=17)', 2],
+    ['m = Motor(17, 18, initial_value=1)', 2],
+  ]) {
+    const f = run('from gpiozero import Motor\n' + code);
+    assert.ok(f.runner.lastError); assert.equal(f.runner.lastError.line, line);
+    assert.ok([...f.outputs.values()].every(value => value === 0));
+  }
+  const closed = run('from gpiozero import Motor\nm = Motor(17, 18)\nm.close()\nm.forward()');
+  assert.equal(closed.runner.lastError.line, 4);
+  assert.equal(closed.outputs.get(17), 0); assert.equal(closed.outputs.get(18), 0);
+});
+
+test('Robot drives differential turns, exposes its actual Motor objects and closes both wheels', () => {
+  const f = run(`from gpiozero import Motor, Robot
+from time import sleep
+left = Motor(17, 18)
+right = Motor(22, 23)
+robot = Robot(left=left, right=right)
+robot.forward(0.5)
+print(robot.value)
+sleep(1)
+robot.left(0.25)
+print(robot.value)
+sleep(1)
+robot.right(0.75)
+print(robot.value)
+robot.left_motor.value = 0.1
+print(left.value)
+robot.value = [-0.2, -0.3]
+print(robot.value)
+robot.close()
+print(left.closed, right.closed, robot.closed)
+`);
+  assert.equal(f.outputs.get(17), 0.5); assert.equal(f.outputs.get(22), 0.5);
+  f.runner.tick(1);
+  assert.equal(f.outputs.get(18), 0.25); assert.equal(f.outputs.get(22), 0.25);
+  f.runner.tick(1);
+  assert.deepEqual(f.logs, ['[0.5, 0.5]', '[-0.25, 0.25]', '[0.75, -0.75]', '0.1', '[-0.2, -0.3]', 'True True True']);
+  for (const pin of [17, 18, 22, 23]) { assert.equal(f.outputs.get(pin), 0); assert.equal(f.configs.get(pin).mode, 'in'); }
+  assert.equal(f.runner.lastError, null);
+});
+
+test('Robot validates both values before changing either running wheel', () => {
+  const f = run('from gpiozero import Motor, Robot\nr = Robot(left=Motor(17,18), right=Motor(22,23))\nr.forward(0.4)\nr.value = [-0.2, 2]');
+  assert.equal(f.runner.lastError.name, 'ValueError'); assert.equal(f.runner.lastError.line, 4);
+  assert.equal(f.outputs.get(17), 0.4); assert.equal(f.outputs.get(22), 0.4);
+  assert.equal(f.outputs.get(18), 0); assert.equal(f.outputs.get(23), 0);
+});
+
+test('DistanceSensor reads live meters, normalizes, handles threshold boundaries and closes the trigger', () => {
+  let meters = 0.3; const calls = [];
+  const f = run(`from gpiozero import DistanceSensor
+from time import sleep
+sonar = DistanceSensor(echo=24, trigger=25, max_distance=2)
+print(sonar.distance, sonar.value, sonar.in_range)
+sleep(1)
+print(sonar.distance, sonar.value, sonar.in_range)
+sonar.close()
+print(sonar.closed)
+`, { readDistance(trigger, echo) { calls.push([trigger, echo]); return meters; } });
+  assert.deepEqual(f.logs, ['0.3 0.15 True']);
+  assert.deepEqual(f.configs.get(24), { mode: 'in', pull: 'down' });
+  assert.equal(f.outputs.get(25), 0);
+  meters = 1.2; f.runner.tick(1);
+  assert.deepEqual(f.logs, ['0.3 0.15 True', '1.2 0.6 False', 'True']);
+  assert.ok(calls.every(args => args[0] === 25 && args[1] === 24));
+  assert.equal(f.configs.get(25).mode, 'in');
+  const defaultRange = run('from gpiozero import DistanceSensor\ns = DistanceSensor(24,25)\nprint(s.max_distance, s.distance, s.value)', { readDistance: () => 2.5 });
+  assert.deepEqual(defaultRange.logs, ['1 1 1']);
+});
+
+test('DistanceSensor connection failures and invalid callback measurements raise source-line OSError', () => {
+  const code = 'from gpiozero import DistanceSensor\ns = DistanceSensor(24,25)\nprint(s.distance)';
+  for (const value of [undefined, null, NaN, Infinity, -1, '0.4', { distance: 0.4 }]) {
+    const f = run(code, { readDistance: () => value });
+    assert.equal(f.runner.lastError.name, 'OSError'); assert.equal(f.runner.lastError.line, 3);
+  }
+  const f = run(code, { readDistance() { throw new Error('ECHO 分压未连接'); } });
+  assert.equal(f.runner.lastError.name, 'OSError'); assert.match(f.runner.lastError.message, /ECHO/);
+  assert.equal(run(code).runner.lastError.name, 'OSError');
+});
+
+test('list pop and reverse support path reconstruction and keep Python return/index behavior', () => {
+  const f = run('path = [[0,0], [0,1], [1,1]]\nlast = path.pop()\nfirst = path.pop(0)\npath.append(last)\nprint(first, path.reverse(), path)');
+  assert.deepEqual(f.logs, ['[0, 0] None [[1, 1], [0, 1]]']);
+  for (const code of ['x = []\nx.pop()', 'x = [1]\nx.pop(1)', 'x = [1]\nx.pop(-2)']) {
+    const g = run(code); assert.equal(g.runner.lastError.name, 'IndexError'); assert.equal(g.runner.lastError.line, 2);
+  }
+});
+
+test('restricted math performs waypoint calculations and rejects domain errors without exposing Math', () => {
+  const f = run('from math import atan2, pi, sin, cos, sqrt, hypot, floor, ceil\nprint(round(atan2(1,0) / pi, 6), round(sin(pi/2),6), round(cos(pi),6), sqrt(9), hypot(3,4), floor(-0.2), ceil(-0.2))');
+  assert.deepEqual(f.logs, ['0.5 1 -1 3 5 -1 0']);
+  const invalid = run('import math\nprint(math.sqrt(-1))');
+  assert.equal(invalid.runner.lastError.name, 'ValueError'); assert.equal(invalid.runner.lastError.line, 2);
+  assert.equal(run('import math\nmath.random()').runner.lastError.name, 'AttributeError');
+});
+
+function arenaFixture() {
+  return { grid: [[0, 0, 1], [0, 0, 0]], rows: 2, cols: 3, goal_row: 1, goal_col: 2, x: 10, y: 10, heading: 0, row: 0, col: 0, cell_size: 20 };
+}
+
+test('pi_lab exposes dynamic scene fields and forwards only copied path data and bounded status text', () => {
+  const state = arenaFixture(), paths = [], statuses = [];
+  const f = run(`from pi_lab import arena, show_path, status
+from time import sleep
+print(arena.rows, arena.cols, arena.grid[0][2], arena.goal_row, arena.goal_col, arena.cell_size)
+print(arena.x, arena.y, arena.heading, arena.row, arena.col)
+path = [[0,0], [0,1], [1,1], [1,2]]
+show_path(path)
+arena.status("planning")
+print(path[0][0])
+sleep(1)
+print(arena.x, arena.row)
+arena.show_path([])
+status("done")
+`, {
+    getArena: () => state,
+    showPath(path) { paths.push(path.map(cell => [...cell])); if (path.length) path[0][0] = 99; return { unexpected: true }; },
+    arenaStatus(text) { statuses.push(text); return { unexpected: true }; },
+  });
+  assert.deepEqual(f.logs, ['2 3 1 1 2 20', '10 10 0 0 0', '0']);
+  state.x = 30; state.row = 1; f.runner.tick(1);
+  assert.deepEqual(f.logs.slice(-1), ['30 1']);
+  assert.deepEqual(paths, [[[0, 0], [0, 1], [1, 1], [1, 2]], []]);
+  assert.deepEqual(statuses, ['planning', 'done']); assert.equal(f.runner.lastError, null);
+});
+
+test('arena fields and nested grid rows cannot mutate the host scene', () => {
+  for (const statement of ['arena.x = 9', 'arena.grid[0][0] = 1', 'arena.grid.append([0,0,0])', 'arena.grid[0].pop()', 'arena.grid.reverse()']) {
+    const state = arenaFixture(), before = JSON.stringify(state);
+    const f = run('from pi_lab import arena\n' + statement, { getArena: () => state });
+    assert.ok(f.runner.lastError); assert.equal(f.runner.lastError.line, 2);
+    assert.equal(JSON.stringify(state), before);
+  }
+});
+
+test('arena refuses missing scenes, malformed grids and invalid paths instead of fabricating a world', () => {
+  const missing = run('from pi_lab import arena\nprint(arena.row)');
+  assert.equal(missing.runner.lastError.name, 'RuntimeError'); assert.equal(missing.runner.lastError.line, 2);
+  const malformed = run('from pi_lab import arena\nprint(arena.grid)', { getArena: () => ({ rows: 2, cols: 2, grid: [[0, 0]] }) });
+  assert.equal(malformed.runner.lastError.name, 'RuntimeError');
+  let calls = 0;
+  for (const path of ['[[5,0]]', '[[0]]', '[[0,0.5]]', '["cell"]']) {
+    const f = run('from pi_lab import show_path\nshow_path(' + path + ')', { getArena: arenaFixture, showPath: () => calls++ });
+    assert.ok(f.runner.lastError); assert.equal(f.runner.lastError.line, 2);
+  }
+  assert.equal(calls, 0);
+});
+
+test('new modules and device objects do not expose host prototypes or native callbacks', () => {
+  const cases = [
+    'import constructor',
+    'import math\nmath.constructor',
+    'from math import atan2\natan2.call',
+    'from pi_lab import arena\narena.methods',
+    'from pi_lab import arena\narena.grid.constructor',
+    'from gpiozero import Motor\nm = Motor(17,18)\nm.methods',
+    'from gpiozero import Motor, Robot\nr = Robot(left=Motor(17,18),right=Motor(22,23))\nr.left_motor.constructor',
+    'from gpiozero import DistanceSensor\ns = DistanceSensor(24,25)\ns.callbacks',
+  ];
+  for (const code of cases) {
+    const f = run(code, { getArena: arenaFixture });
+    assert.ok(f.runner.lastError, code);
+    assert.ok(['ImportError', 'AttributeError'].includes(f.runner.lastError.name), code);
+  }
+});

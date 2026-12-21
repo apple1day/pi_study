@@ -6,7 +6,7 @@
  * Multiple cards may deliberately share one simulated component type.
  */
 
-import { WIRING_COMPONENTS } from './extra-components.js';
+import { WIRING_COMPONENTS } from './extra-components.js?v=1.2.0';
 
 export const PART_CATEGORIES = Object.freeze([
   { id: 'basic', label: '基础元件' },
@@ -99,6 +99,19 @@ export const PART_CATALOG = Object.freeze([
   part('servo_standard', 'servo', '舵机', 'actuators',
     'VCC、GND、SIG 三端，按程序目标值显示教学角度；真实负载、电流、供电容量和机械限位未模拟。',
     ['舵机', 'servo', '角度', 'PWM', '电机', '执行器'], {}),
+
+  part('battery_6v', 'battery', '6V 电机电池组', 'basic',
+    'P 为正极、N 为负极；给 TB6612 的 VM 独立供电，与树莓派共地。当前模型固定为 6V 教学组合。',
+    ['电池', 'battery', '6V', '独立供电', '小车', '电源'], {voltage:6}),
+  part('tb6612_driver', 'tb6612', 'TB6612 双电机驱动', 'actuators',
+    'VCC 接 3.3V、VM 接独立 6V、GND 共地；STBY 高电平后，方向输入与 PWM 控制两路电机。',
+    ['TB6612', 'TB6612FNG', 'H桥', '电机驱动', '小车', 'STBY', 'PWMA', 'PWMB']),
+  part('dc_motor', 'dc_motor', '直流减速电机', 'actuators',
+    'M1、M2 接驱动器的一对输出。正反转取决于极性；在小车课中，左右轮速共同决定行驶轨迹。',
+    ['直流', 'DC', 'motor', '电机', '减速', '差速', '车轮']),
+  part('hc_sr04', 'hc_sr04', 'HC-SR04 超声波', 'sensors',
+    'VCC 接 5V；TRIG 发送触发，ECHO 经 330Ω/470Ω 分压到 GPIO。小车课从场景读取距离。',
+    ['HC-SR04', 'ultrasonic', '超声波', '测距', '避障', 'TRIG', 'ECHO'], {distanceCm:100}),
 
   ...wiringCards,
 ]);

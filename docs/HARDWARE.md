@@ -1,6 +1,6 @@
 # 树莓派 4B 引脚与元件说明
 
-本文解释实验台采用的硬件编号、元件连接和已经实现的模型。引脚与元件定义以 [dist/simulator.js](../dist/simulator.js) 为准，八个课程的默认接线见 [LESSONS.md](LESSONS.md) 和 [dist/lessons.js](../dist/lessons.js)。
+本文解释实验台采用的硬件编号、元件连接和已经实现的模型。引脚与元件定义以 [dist/simulator.js](../dist/simulator.js) 为准，11 个课程的默认接线见 [LESSONS.md](LESSONS.md)、[dist/lessons.js](../dist/lessons.js) 和 [dist/rover-lessons.js](../dist/rover-lessons.js)。
 
 ## 1. 目标板：Raspberry Pi 4 Model B，4GB RAM
 
@@ -83,15 +83,17 @@ GPIO0、GPIO1 通常用于 HAT 标识 EEPROM，普通入门实验优先使用其
 
 | BCM GPIO／电源 | 物理针脚 | 课程中的用途 |
 | --- | --- | --- |
-| GPIO17 | 11 | 闪灯、按钮控制的 LED、交通红灯、NPN 基极驱动 |
-| GPIO18 | 12 | PWM 呼吸灯、舵机信号 |
-| GPIO27 | 13 | 按钮输入、交通黄灯 |
-| GPIO22 | 15 | 交通绿灯 |
-| GPIO23 | 16 | 蜂鸣器输出 |
+| GPIO17 | 11 | 闪灯、按钮控制的 LED、交通红灯、NPN 基极驱动；小车 AIN1 |
+| GPIO18 | 12 | PWM 呼吸灯、舵机信号；小车 AIN2 |
+| GPIO27 | 13 | 按钮输入、交通黄灯；小车 STBY |
+| GPIO22 | 15 | 交通绿灯；小车 BIN1 |
+| GPIO23 | 16 | 蜂鸣器输出；小车 BIN2 |
+| GPIO25 | 22 | 小车 HC-SR04 TRIG |
+| GPIO24 | 18 | 小车 HC-SR04 ECHO 分压后的输入 |
 | GPIO2 | 3 | BME280 的 SDA |
 | GPIO3 | 5 | BME280 的 SCL |
-| 3.3V | 1 | BME280 模拟供电、NPN 课程的 LED 负载电源 |
-| 5V | 2 | 舵机模拟供电 |
+| 3.3V | 1 | BME280 模拟供电、NPN 课程的 LED 负载电源；小车 VCC、PWMA/PWMB |
+| 5V | 2 | 舵机、HC-SR04 模拟供电 |
 | GND | 6 | LED、舵机、BME280 回地，以及 NPN 发射极 |
 | GND | 9 | 按钮回地 |
 | GND | 14 | 蜂鸣器回地 |
@@ -122,7 +124,7 @@ Pi 4 的 GPIO 使用 3.3V 逻辑，GPIO 输入不耐 5V。排针上的 5V 电源
 
 ## 5. 元件端子与已实现的行为
 
-元件库目前提供 **33 个目录条目、23 种元件类型**：其中 11 种类型具有电路或输入输出教学模型，2 种支持 I²C 识别，10 种只供接线教学。LED 颜色和电阻阻值等预设共用底层类型。存在某个外形或名称，表示有下表所述能力，不代表器件整本数据手册都已实现。分类、搜索、拖入画布的用法与完整清单见 [COMPONENT_LIBRARY.md](COMPONENT_LIBRARY.md)。
+元件库目前提供 **37 个目录条目、27 种元件类型**：其中 15 种类型具有电路或输入输出教学模型，2 种支持 I²C 识别，10 种只供接线教学。LED 颜色和电阻阻值等预设共用底层类型。存在某个外形或名称，表示有下表所述能力，不代表器件整本数据手册都已实现。分类、搜索、拖入画布的用法与完整清单见 [COMPONENT_LIBRARY.md](COMPONENT_LIBRARY.md)。
 
 | 元件类型 | 端子 | 已实现 | 主要边界 |
 | --- | --- | --- | --- |
@@ -139,6 +141,10 @@ Pi 4 的 GPIO 使用 3.3V 逻辑，GPIO 输入不耐 5V。排针上的 5V 电源
 | 电位器 `potentiometer` | A、W、B | 两段电阻、位置变化和分压 | GPIO 仍是数字输入；没有 ADC、接触噪声或实物精度模型 |
 | 光敏电阻 `ldr` | A、B | 教学光照参数改变阻值 | 参数不代表 lux 或某个型号的校准曲线 |
 | 硅二极管 `diode` | A 阳极、K 阴极 | 固定约 0.7V 的正向导通与反向截止 | 不模拟反向击穿、恢复时间、结电容或实物额定功耗 |
+| 外置电池 `battery` | P 正极、N 负极 | 独立 6V 供电、共地/极性/主板电源误接检查 | 本课程固定 6V，不计算容量、内阻、放电或短路电流 |
+| 双路驱动 `tb6612` | VCC、VM、GND、STBY；AIN1/2、PWMA、AO1/2；BIN1/2、PWMB、BO1/2 | 两路方向/PWM、使能、待机与实际输出连接 | 理想 H 桥；没有导通损耗、死区、续流、热保护或电流模型 |
+| 直流电机 `dc_motor` | M1、M2 | 同一驱动通道输出接线、方向和归一化速度 | 不计算真实 RPM、惯性、转矩、反电动势或堵转电流 |
+| 超声波 `hc_sr04` | VCC、GND、TRIG、ECHO | 5V/共地/输入输出模式与电阻分压检查；读取场景距离 | 最大 2m 的几何教学值，无回波脉宽、传播、串扰或误差分布 |
 
 另有以下 10 种**接线教学**类型。它们只提供外形、可连接端子及教学供电检查，不产生程序显示内容、像素变化或 I²C 应答。
 
@@ -188,6 +194,32 @@ NPN 三极管有三个功能端子，它们不能简化成“三个正负脚”�
 该模型面向**发射极接地的 NPN 开关学习**。它使用固定的教学参数显示导通、截止和电流估算，不是可用于设计任意放大器的晶体管模型；不验证真实 β 分布、线性放大区、高频响应、结电容、反向工作、功率或温升。不能从模型中导通成功推断某颗真实器件可以驱动任意电机或继电器。
 
 当前只支持基极的 0/1 数字控制，不支持把 PWM 中间占空比直接当成基极驱动。模型以约 0.7V 的 B/E 压降和约 0.2V 的导通 C/E 压降作教学计算，并检查基极电流是否超过约 5mA、负载是否满足 `Ic ≤ 10 × Ib`。这些是本模型的检查条件，**不是实物电流额定值，也不表示三极管的 β 固定为 10**。条件不满足时模型报错并截断该开关输出。
+
+### 小车：独立电源、H 桥与电机
+
+三门小车课程共用同一套硬件接线，完整项目在 [rover-lessons.js](../dist/rover-lessons.js)，符号尺寸和端点在 [rover-components.js](../dist/rover-components.js)。驱动器上方为 VCC、VM、GND、STBY，左侧为 A 通道控制、右侧为 B 通道控制、下方为电机输出；这是网页布局，不能代替实物模块的丝印和脚序。
+
+| 回路 | 默认连接 |
+| --- | --- |
+| 逻辑电源 | Pi 3.3V（物理 1）→ VCC；PWMA、PWMB 也固定接此 3.3V |
+| 电机电源 | 外置电池 P → VM；N → 驱动 GND；驱动 GND → Pi GND（物理 6） |
+| 待机控制 | GPIO27（物理 13）→ STBY；程序置高才允许驱动 |
+| 左电机 A | GPIO17/18（物理 11/12）→ AIN1/AIN2；AO1/AO2 → 左电机 M1/M2 |
+| 右电机 B | GPIO22/23（物理 15/16）→ BIN1/BIN2；BO1/BO2 → 右电机 M1/M2 |
+
+GPIO Zero 的 `Motor` 使用两个方向输入的 PWM；可选 `enable` 是数字使能。因此本课把 PWMA/PWMB 固定为高，速度来自 AIN/BIN 的占空比。两根电机线交换会反转模型中的正负方向；跨接不同驱动通道、遗漏 VM/共地/STBY/控制线或任一电机线都不能得到正常运动。[Motor 官方接口](https://gpiozero.readthedocs.io/en/stable/api_output.html#motor)、[官方实现](https://gpiozero.readthedocs.io/en/stable/_modules/gpiozero/output_devices.html#Motor)
+
+驱动模型只支持 VCC 直接接 Pi 3.3V、VM 来自有效的外置 6V 电池以及控制端直接接输出 GPIO/3.3V/GND。这比真实器件的可用条件窄，是当前教学边界。Toshiba 手册给出的输入高电平下限为 `0.7×VCC`，所以不能把 VCC=5V 时的 3.3V GPIO 高电平当作保证条件。[TB6612FNG 原厂数据手册](https://toshiba-semicon-storage.com/info/TB6612FNG_datasheet_en_20141001.pdf?did=10660&prodName=TB6612FNG)
+
+`speed` 的 -1～1 表示归一化驱动效果；模型不计算电流，电池、驱动和电机返回 `currentMa=null`、`currentModeled=false`。实际电源、电机额定电压、启动/堵转电流、退耦和热设计仍需单独核对。独立电池 P/N 不能与 Pi 的 3.3V/5V 电源轨并接；“共地”只连接地参考，不表示把两套正电源连在一起。
+
+### HC-SR04：5V 回波与电阻分压
+
+课程中 VCC 接 Pi 5V（物理 2）、GND 共地、TRIG 接 GPIO25（物理 22）。ECHO 经 **330Ω 上臂**接 GPIO24（物理 18），GPIO24 再经 **470Ω 下臂**接 GND。理想高电平为 `5×470/(330+470)=2.9375V`，约 2.94V；这是 GPIO Zero 官方示例的分压接法。[DistanceSensor 官方文档](https://gpiozero.readthedocs.io/en/stable/api_input.html#distancesensor)
+
+本模型把 ECHO 的 5V 高电平作为接线探针，参与实际电阻网络求解。运行器把 ECHO 配置为输入下拉，模型中的 50kΩ 下拉会轻微加载 470Ω，因此界面读数与理想 2.9375V 略有差别。只有存在外部上下臂电阻、输入高电平位于 2.31～3.3V、TRIG 是输出且供电与共地正确，`DistanceSensor.distance` 才能读取。直接 ECHO→GPIO、仅串联一个电阻、分压过高或过低、断线都会报错，不返回假的默认距离。
+
+距离来自小车世界中的几何障碍关系，最大返回 2m；它不包含真实声速、回波等待时间、目标材质、盲区或噪声。`pi_lab.arena` 提供的地图和位姿也是网页内的已知场景信息，并非 HC-SR04 测出了整张地图；A* 课程不是 SLAM。
 
 ### PWM 与舵机的两个数值范围
 
@@ -240,6 +272,14 @@ Pi 4 的标准 GPIO 接口不提供通用模拟电压采样输入。要读取电
 | `SERVO_WIRING` | 舵机缺少满足模型条件的供电、地或信号 | 按三端接线逐项检查 |
 | `I2C_WIRING` | I²C 供电、接地、SDA/SCL 或引脚占用不符合模型 | 核对四条线与 GPIO 配置 |
 | `I2C_ADDRESS_CONFLICT` | 多个模块使用同一地址 | 调整设备地址或连接方案 |
+| `BATTERY_VOLTAGE` / `BATTERY_GROUND` | 外置电池不是支持的 6V，或未共地 | 恢复本课程 6V 参数，连接 N、驱动 GND 和 Pi GND |
+| `BATTERY_SHORT` / `BATTERY_POLARITY` / `BATTERY_PI_RAIL` | 电池短接、P 接地或电池并接 Pi 电源轨 | 纠正 P/N，仅给 VM 提供独立动力电源 |
+| `DRIVER_VM` / `DRIVER_GROUND` / `DRIVER_LOGIC_SUPPLY` | 驱动缺有效动力电源、共地或 3.3V 逻辑电源 | 分别核对 VM、GND、VCC；不能以 Pi 5V 代替本模型的电池 |
+| `DRIVER_CONTROL_WIRING` / `DRIVER_CONTROL_LEVEL` / `DRIVER_STANDBY_PWM` | 控制线未配置、逻辑错误或 STBY 使用中间 PWM | 检查 IN1/2、PWM、STBY 的实际接线与代码 |
+| `DRIVER_OUTPUT_SHORT` / `DRIVER_OUTPUT_GPIO` / `DRIVER_OUTPUT_SOURCE` | 输出互接、输出接 GPIO 或输出并到固定电源 | 只把同一通道 O1/O2 连接到电机 M1/M2 |
+| `MOTOR_DRIVER_WIRING` | 两根电机线缺失或不能匹配同一驱动通道 | 修复 M1/M2；程序变量不会补足缺失导线 |
+| `HC_SR04_SUPPLY` / `HC_SR04_TRIGGER` / `HC_SR04_ECHO_MODE` | 测距供电、触发或回波 GPIO 配置不符 | 核对 5V、共地、TRIG 输出与 ECHO 输入 |
+| `HC_SR04_ECHO_WIRING` / `HC_SR04_ECHO_DIVIDER` / `HC_SR04_ECHO_LEVEL` / `HC_SR04_ECHO_OVERVOLTAGE` | 分压路径、电平过低或回波过压 | 检查 ECHO→330Ω→GPIO→470Ω→GND；错误时读距不会成功 |
 
 电源冲突等全局故障会暂停元件输出，界面会暂停运行以便检查。LED 过流等局部诊断有对应的元件处理。没有诊断只表示未触发已实现的检查，不表示接线已经通过真实硬件的电气、功耗和可靠性验证。
 
@@ -253,7 +293,10 @@ Pi 4 的标准 GPIO 接口不提供通用模拟电压采样输入。要读取电
 | NPN 能控制负载亮灭 | 核对具体器件的 E/B/C 脚序、基极驱动、负载电流、功耗和保护要求 |
 | 舵机角度改变 | 核对电源容量、共地、脉宽范围及机械限位 |
 | I²C 读取芯片 ID | 启用 I²C、确认地址、电平与驱动；测量还需初始化和补偿 |
-| 项目运行完成后保持末状态 | 实机 Python 进程退出时库可能清理引脚，持续控制需要保持进程运行 |
+| 小车按归一化轮速运动 | 核对电源/驱动额定值，实测轮速/轮距与方向，另外处理加速、制动和打滑 |
+| HC-SR04 返回场景距离 | 实测分压，核对目标、距离范围、回波时序与真实测量误差 |
+| A* 按已知地图到达目标 | 提供真实地图与定位/里程计，不能直接使用网页的 `pi_lab` 理想真值 |
+| 普通课程结束保持末状态；小车课程结束复位停止 | 这是当前 UI 的生命周期规则；实机 Python 进程退出时库可能清理引脚，持续控制需要保持进程运行 |
 
 本项目适合学习程序、连接与元件响应之间的关系。实物的精确时间、CPU 性能、内存使用、无线通信、功耗、噪声和测量精度不在当前模型的验证范围内。
 
@@ -263,6 +306,9 @@ Pi 4 的标准 GPIO 接口不提供通用模拟电压采样输入。要读取电
 - [Raspberry Pi 官方硬件与 GPIO 文档](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio)
 - [GPIO Zero 基础教程](https://gpiozero.readthedocs.io/en/stable/recipes.html)
 - [GPIO Zero SPI 与 ADC](https://gpiozero.readthedocs.io/en/stable/api_spi.html)
+- [GPIO Zero Motor](https://gpiozero.readthedocs.io/en/stable/api_output.html#motor)
+- [GPIO Zero DistanceSensor 与 ECHO 分压](https://gpiozero.readthedocs.io/en/stable/api_input.html#distancesensor)
+- [Toshiba TB6612FNG 原厂手册](https://toshiba-semicon-storage.com/info/TB6612FNG_datasheet_en_20141001.pdf?did=10660&prodName=TB6612FNG)
 - [Bosch BME280 数据手册](https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme280-ds002.pdf)
 - [onsemi 2N3904 数据手册](https://www.onsemi.com/pdf/datasheet/2n3904-d.pdf)：具体实物型号的引脚和电气参数参考，不是本模型的完整实现声明。
 - [Wokwi 支持的硬件](https://docs.wokwi.com/getting-started/supported-hardware)
