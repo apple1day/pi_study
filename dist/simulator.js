@@ -1,10 +1,13 @@
 /**
  * Pi Lab: GPIO behaviour and small DC teaching model.
  * This is NOT a BCM2711/ARM, Linux, SPICE, power or RF emulator.
- * Wires and closed buttons form nets. Resistors and piecewise-linear LEDs
- * participate in a bounded DC solve. PWM uses a high-state solve multiplied
+ * Wires and closed buttons form nets. Resistors, piecewise-linear LEDs and
+ * a restricted grounded-emitter NPN switch participate in a bounded DC solve.
+ * PWM uses a high-state solve multiplied
  * by duty cycle, so the displayed voltage/current is a teaching average.
  */
+
+import { WIRING_COMPONENTS } from './extra-components.js';
 
 const pin = (physical, bcm, label, kind, functions = []) => ({ physical, bcm, label, kind, functions });
 export const PINS = Object.freeze([
@@ -33,9 +36,21 @@ export const PINS = Object.freeze([
 const terminal = (id, label, x, y) => ({ id, label, x, y });
 export const COMPONENTS = Object.freeze({
   led: { label: 'LED 发光二极管', description: 'A 为正极，K 为负极；与限流电阻串联。', color: '#ff5968', width: 100, height: 72,
-    terminals: [terminal('A', 'A +', 0, 48), terminal('K', 'K −', 100, 48)], defaults: { color: '#ff5968', vf: 1.9 } },
+    terminals: [terminal('A', '＋ 阳极 A', 0, 48), terminal('K', '− 阴极 K', 100, 48)], defaults: { color: '#ff5968', vf: 1.9 } },
   resistor: { label: '电阻', description: '无正负极。改变阻值，观察 LED 电流和亮度。', color: '#c5a977', width: 100, height: 72,
     terminals: [terminal('A', 'A', 0, 36), terminal('B', 'B', 100, 36)], defaults: { ohms: 330 } },
+  npn: { label: 'NPN 三极管', description: '通用低侧数字开关教学模型：E 接 GND，B 经限流电阻接控制脚，C 接负载。E/B/C 的位置是模拟端子约定，不是实物通用脚序。', color: '#9faaba', width: 128, height: 130,
+    terminals: [terminal('E', 'E 发射极', 16, 112), terminal('B', 'B 基极', 64, 112), terminal('C', 'C 集电极', 112, 112)], defaults: {} },
+  rgb_led: { label: 'RGB LED（共阴）', description: 'R/G/B 为三个阳极，各自串联独立限流电阻；K 为共阴极。颜色与亮度为教学混色。', color: '#f29acc', width: 150, height: 110,
+    terminals: [terminal('R', 'R 红 +', 15, 94), terminal('G', 'G 绿 +', 55, 94), terminal('B', 'B 蓝 +', 95, 94), terminal('K', 'K 共阴 −', 135, 94)], defaults: { vfR: 1.9, vfG: 2.1, vfB: 2.8 } },
+  switch: { label: '保持开关', description: 'A/B 无正负；切换后保持闭合或断开，直接改变导线连接。', color: '#93a6ae', width: 100, height: 76,
+    terminals: [terminal('A', 'A', 0, 50), terminal('B', 'B', 100, 50)], defaults: { closed: false } },
+  potentiometer: { label: '电位器', description: 'A/B 为电阻两端，W 为滑动端。位置 0 靠 B，位置 1 靠 A；不是 Pi 的模拟输入接口。', color: '#68acbc', width: 120, height: 100,
+    terminals: [terminal('A', 'A', 0, 65), terminal('W', 'W 滑动端', 60, 100), terminal('B', 'B', 120, 65)], defaults: { ohms: 10000, position: 0.5 } },
+  ldr: { label: '光敏电阻', description: '两端无正负。光照滑杆从暗到亮，教学电阻值从 100kΩ 降到 1kΩ。', color: '#d4ae75', width: 100, height: 80,
+    terminals: [terminal('A', 'A', 0, 55), terminal('B', 'B', 100, 55)], defaults: { light: 0.5 } },
+  diode: { label: '二极管', description: 'A 阳极、K 阴极；固定 0.7V 正向压降的简化模型，不预测反向击穿或真实额定电流。', color: '#a7abb8', width: 100, height: 72,
+    terminals: [terminal('A', '＋ 阳极 A', 0, 40), terminal('K', '− 阴极 K', 100, 40)], defaults: {} },
   button: { label: '按钮', description: '按住时 A、B 接通；松开时断开。', color: '#a9b5c8', width: 100, height: 72,
     terminals: [terminal('A', 'A', 0, 48), terminal('B', 'B', 100, 48)], defaults: { pressed: false } },
   buzzer: { label: '有源蜂鸣器模块', description: '逻辑教学模型：P 高、N 接地时响。实物应按模块电流选驱动。', color: '#c3a8ff', width: 100, height: 72,
@@ -48,6 +63,7 @@ export const COMPONENTS = Object.freeze({
   oled: { label: 'SSD1306 OLED', description: 'I²C 地址默认 0x3C。此版本支持接线识别与地址扫描。', color: '#77c9ef', width: 150, height: 100,
     terminals: [terminal('VCC', '3V3', 0, 20), terminal('GND', 'GND', 0, 70), terminal('SDA', 'SDA', 150, 20), terminal('SCL', 'SCL', 150, 70)],
     defaults: { address: 0x3c, text: 'I2C OLED\n等待扫描' } },
+  ...WIRING_COMPONENTS,
 });
 
 const pinByBcm = new Map(PINS.filter(p => p.bcm !== null).map(p => [p.bcm, p]));
@@ -140,6 +156,34 @@ function solveNetwork(nodes, edges, sources, weak) {
   return values;
 }
 
+// Fixed-drop, piecewise-linear junctions. This deliberately does not model
+// transistor gain, charge storage, avalanche, temperature or switching time.
+function solveJunctions(nodes, passive, junctions, sources, weak) {
+  let active = new Set(junctions.map(e => e.id));
+  if (!junctions.length) return { values: solveNetwork(nodes, passive, sources, weak), active };
+  let values;
+  for (let iter = 0; iter < 20; iter++) {
+    values = solveNetwork(nodes, [...passive, ...junctions.filter(e => active.has(e.id))], sources, weak);
+    const next = new Set(active);
+    for (const e of junctions) {
+      const a = values.get(e.a), b = values.get(e.b);
+      if (a === null || b === null) { next.delete(e.id); continue; }
+      const over = a - b - e.drop;
+      if (active.has(e.id) && over < -EPS) next.delete(e.id);
+      if (!active.has(e.id) && over > EPS) next.add(e.id);
+    }
+    if (next.size === active.size && [...next].every(x => active.has(x))) return { values, active };
+    active = next;
+  }
+  values = solveNetwork(nodes, [...passive, ...junctions.filter(e => active.has(e.id))], sources, weak);
+  return { values, active };
+}
+
+function branchCurrentMa(edge, values) {
+  const a = values.get(edge.a), b = values.get(edge.b);
+  return a === null || a === undefined || b === null || b === undefined ? 0 : (a - b - edge.drop) / edge.resistance * 1000;
+}
+
 export class Circuit {
   constructor(project = { components: [], wires: [] }) {
     this.project = project;
@@ -202,7 +246,15 @@ export class Circuit {
       }
       nets.union(w.from, w.to);
     }
-    for (const c of knownComponents) if (c.type === 'button' && propsOf(c).pressed) nets.union(`${c.id}:A`, `${c.id}:B`);
+    for (const c of knownComponents) {
+      const p = propsOf(c);
+      if ((c.type === 'button' && p.pressed) || (c.type === 'switch' && p.closed)) nets.union(`${c.id}:A`, `${c.id}:B`);
+      if (c.type === 'potentiometer') {
+        const position = clamp(validNumber(p.position, 0.5));
+        if (position === 0) nets.union(`${c.id}:W`, `${c.id}:B`);
+        if (position === 1) nets.union(`${c.id}:W`, `${c.id}:A`);
+      }
+    }
     const net = endpoint => nets.find(endpoint);
     const nodeSet = new Set(endpoints.map(net));
     const sourceList = new Map(), strong = new Map(), weak = new Map(), duties = new Map();
@@ -239,32 +291,111 @@ export class Circuit {
       duties.set(root, Math.min(...list.map(s => s.duty)));
     }
     const resistors = [];
-    for (const c of knownComponents) if (c.type === 'resistor') {
-      const r = validNumber(propsOf(c).ohms, 330);
-      if (r <= 0) diagnostic('error', 'INVALID_RESISTANCE', '电阻值必须大于 0 Ω。', c.id);
-      resistors.push({ a: net(`${c.id}:A`), b: net(`${c.id}:B`), resistance: Math.max(0.01, r), drop: 0, id: c.id });
+    for (const c of knownComponents) {
+      const p = propsOf(c);
+      if (c.type === 'resistor' || c.type === 'ldr') {
+        const r = c.type === 'ldr' ? 1000 + 99000 * (1 - clamp(validNumber(p.light, 0.5))) : validNumber(p.ohms, 330);
+        if (r <= 0) diagnostic('error', 'INVALID_RESISTANCE', '电阻值必须大于 0 Ω。', c.id);
+        resistors.push({ a: net(`${c.id}:A`), b: net(`${c.id}:B`), resistance: Math.max(0.01, r), drop: 0, id: c.id, kind: c.type });
+      }
+      if (c.type === 'potentiometer') {
+        const r = validNumber(p.ohms, 10000), position = clamp(validNumber(p.position, 0.5));
+        if (r <= 0) diagnostic('error', 'INVALID_RESISTANCE', '电位器总阻值必须大于 0 Ω。', c.id);
+        resistors.push({ a: net(`${c.id}:A`), b: net(`${c.id}:W`), resistance: Math.max(0.01, r * (1 - position)), drop: 0, id: `${c.id}:aw`, kind: c.type });
+        resistors.push({ a: net(`${c.id}:W`), b: net(`${c.id}:B`), resistance: Math.max(0.01, r * position), drop: 0, id: `${c.id}:wb`, kind: c.type });
+      }
     }
-    const baseValues = solveNetwork(nodeSet, resistors, strong, weak);
+    const wired = endpoint => wires.some(w => w.from === endpoint || w.to === endpoint);
     const ledEdges = knownComponents.filter(c => c.type === 'led').map(c => ({
       a: net(`${c.id}:A`), b: net(`${c.id}:K`), resistance: 1, drop: clamp(validNumber(propsOf(c).vf, 1.9), 1, 3.5), id: c.id,
     }));
-    let active = new Set(ledEdges.map(e => e.id)), values = baseValues;
-    for (let iter = 0; iter < 20; iter++) {
-      values = solveNetwork(nodeSet, [...resistors, ...ledEdges.filter(e => active.has(e.id))], strong, weak);
-      const next = new Set(active);
-      for (const e of ledEdges) {
-        const a = values.get(e.a), b = values.get(e.b);
-        if (a === null || b === null) { next.delete(e.id); continue; }
-        const over = a - b - e.drop;
-        if (active.has(e.id) && over < -EPS) next.delete(e.id);
-        if (!active.has(e.id) && over > EPS) next.add(e.id);
+    const rgbErrors = new Map();
+    for (const c of knownComponents.filter(c => c.type === 'rgb_led')) {
+      const p = propsOf(c), errors = {};
+      const channels = ['R', 'G', 'B'];
+      const limiters = Object.fromEntries(channels.map(ch => [ch, resistors.filter(e => e.kind === 'resistor' && e.a !== e.b && (e.a === net(`${c.id}:${ch}`) || e.b === net(`${c.id}:${ch}`)))]));
+      for (const ch of channels) {
+        if (wired(`${c.id}:${ch}`)) {
+          const directlyDriven = PINS.some(p => p.kind !== 'gnd' && net(`pi:${p.physical}`) === net(`${c.id}:${ch}`));
+          const sharedLimiter = channels.some(other => other !== ch && wired(`${c.id}:${other}`) && (net(`${c.id}:${other}`) === net(`${c.id}:${ch}`) || limiters[ch].some(r => limiters[other].some(s => r.id === s.id))));
+          if (!limiters[ch].length || directlyDriven || sharedLimiter) errors[ch] = `${ch} 阳极需要自己的串联限流电阻，不能共用阴极电阻或旁路电阻。`;
+        }
+        if (!errors[ch]) ledEdges.push({ a: net(`${c.id}:${ch}`), b: net(`${c.id}:K`), resistance: 1, drop: clamp(validNumber(p[`vf${ch}`], ch === 'R' ? 1.9 : ch === 'G' ? 2.1 : 2.8), 1, 3.5), id: `${c.id}:${ch}`, componentId: c.id, channel: ch });
       }
-      if (next.size === active.size && [...next].every(x => active.has(x))) break;
-      active = next;
+      if (Object.keys(errors).length) diagnostic('error', 'RGB_CHANNEL_LIMIT', Object.values(errors).join(' '), c.id);
+      rgbErrors.set(c.id, errors);
     }
+    const diodeEdges = knownComponents.filter(c => c.type === 'diode').map(c => ({ a: net(`${c.id}:A`), b: net(`${c.id}:K`), resistance: 1, drop: 0.7, id: c.id }));
+    const resistorGroups = connectedGroups(nodeSet, resistors);
+    const resistorGroupByNode = new Map();
+    for (const group of resistorGroups) for (const n of group) resistorGroupByNode.set(n, group);
+    const loadGroupByNode = new Map();
+    for (const group of connectedGroups(nodeSet, [...resistors, ...ledEdges, ...diodeEdges])) for (const n of group) loadGroupByNode.set(n, group);
+    const transistors = new Map();
+    const npnIssue = (t, severity, code, message) => {
+      diagnostic(severity, code, `${t.id}：${message}`, t.id);
+      if (severity === 'error') { t.error = message; t.switchOn = false; }
+    };
+    for (const c of knownComponents.filter(c => c.type === 'npn')) {
+      const b = net(`${c.id}:B`), e = net(`${c.id}:E`), collector = net(`${c.id}:C`);
+      const refs = (resistorGroupByNode.get(b) || []).flatMap(n => sourceList.get(n) || []);
+      const t = {
+        id: c.id, b, e, collector, error: null, switchOn: false, baseCurrentMa: 0, collectorCurrentMa: 0,
+        baseWired: wired(`${c.id}:B`), emitterGrounded: e === net('pi:6'),
+        collectorWired: wired(`${c.id}:C`) && (loadGroupByNode.get(collector) || []).some(n => sourceList.get(n)?.some(s => s.voltage > 0)),
+        hasBaseReference: refs.length > 0,
+        be: { a: b, b: e, resistance: 1, drop: 0.7, id: `${c.id}:be` },
+        ce: { a: collector, b: e, resistance: 1, drop: 0.2, id: `${c.id}:ce` },
+      };
+      transistors.set(c.id, t);
+      if (!t.emitterGrounded) npnIssue(t, wired(`${c.id}:E`) ? 'error' : 'info', 'NPN_EMITTER_GROUND', '本模型只支持 E 直接接 GND 的低侧开关；请核对 E/B/C，而不是按实物外观猜脚序。');
+      if (!t.baseWired || !t.hasBaseReference) npnIssue(t, 'info', 'NPN_BASE_OPEN', '基极控制回路未接通，或控制 GPIO 尚未配置。');
+      if (!t.collectorWired) npnIssue(t, 'info', 'NPN_COLLECTOR_OPEN', '集电极应通过带限流的负载连接电源。');
+      if (b === e || b === collector || e === collector) npnIssue(t, 'error', 'NPN_TERMINAL_SHORT', 'E、B、C 有端子被直接短接；三端应分别连接地、基极电阻和负载。');
+      // A resistor elsewhere in the circuit does not count: a voltage source
+      // directly on the B net bypasses the required base limiting resistor.
+      if (PINS.some(p => p.kind !== 'gnd' && net(`pi:${p.physical}`) === b)) npnIssue(t, 'error', 'NPN_BASE_LIMIT', '基极直接连接了 GPIO 或电源；请在控制脚与 B 之间串联基极电阻（课程使用 1kΩ）。');
+      if (refs.some(s => s.pin.kind === 'gpio' && s.duty > 0 && s.duty < 1)) npnIssue(t, 'error', 'NPN_PWM_UNSUPPORTED', '此 NPN 模型只支持 0/1 数字开关，基极 PWM 的中间占空比尚未建模。');
+      if ((sourceList.get(collector) || []).some(s => s.voltage > 0)) npnIssue(t, 'error', 'NPN_COLLECTOR_SHORT', '集电极直接连接电源或高电平输出，会在导通时短路；请通过负载与合适的限流连接。');
+      t.baseEligible = !t.error && t.emitterGrounded && t.baseWired && t.hasBaseReference;
+    }
+    const baseJunctions = () => [...transistors.values()].filter(t => t.baseEligible && !t.error).map(t => t.be);
+    const baseDrive = transistors.size ? solveJunctions(nodeSet, resistors, [...baseJunctions(), ...diodeEdges], strong, weak) : null;
+    for (const t of transistors.values()) {
+      if (!t.baseEligible) continue;
+      t.baseCurrentMa = baseDrive.active.has(t.be.id) ? Math.max(0, branchCurrentMa(t.be, baseDrive.values)) : 0;
+      if (t.baseCurrentMa > 5.01) {
+        npnIssue(t, 'error', 'NPN_BASE_OVERCURRENT', '基极电流超过 5mA 教学检查值，模型已截断；请增大基极电阻。这不是实物器件的额定值。');
+        t.baseCurrentMa = 0;
+      } else t.switchOn = t.collectorWired && t.baseCurrentMa > 0.000001;
+    }
+    const switchBranches = () => [...transistors.values()].filter(t => t.switchOn && !t.error).map(t => t.ce);
+    let solved;
+    // A conservative saturated-switch check prevents an arbitrarily weak base
+    // current from lighting a large load as though a full amplifier were modeled.
+    // Ic <= 10*Ib is only this teaching model's check, NOT a transistor beta.
+    for (let pass = 0; pass <= transistors.size; pass++) {
+      solved = solveJunctions(nodeSet, [...resistors, ...switchBranches()], [...ledEdges, ...diodeEdges, ...baseJunctions()], strong, weak);
+      let invalidated = false;
+      for (const t of transistors.values()) {
+        if (!t.switchOn || t.error) continue;
+        t.baseCurrentMa = solved.active.has(t.be.id) ? Math.max(0, branchCurrentMa(t.be, solved.values)) : 0;
+        const collectorCurrentMa = branchCurrentMa(t.ce, solved.values);
+        if (collectorCurrentMa < -0.001) {
+          npnIssue(t, 'error', 'NPN_COLLECTOR_POLARITY', '集电极回路极性不符合本模型的低侧开关条件。'); invalidated = true;
+        } else if (collectorCurrentMa > 10 * t.baseCurrentMa + 0.001) {
+          npnIssue(t, 'error', 'NPN_BASE_DRIVE', '基极驱动不足以通过本模型的饱和开关检查（Ic ≤ 10×Ib）；输出已截断，请检查基极电阻和负载。'); invalidated = true;
+        } else t.collectorCurrentMa = Math.max(0, collectorCurrentMa);
+      }
+      if (!invalidated) break;
+    }
+    const { values, active } = solved;
+    // Keep the LED's open-circuit/polarity checks meaningful when its return
+    // path includes an enabled transistor instead of a direct ground wire.
+    const baseValues = solveJunctions(nodeSet, [...resistors, ...switchBranches()], [...baseJunctions(), ...diodeEdges], strong, weak).values;
     // Sources reachable through resistors establish the duty of a load.
     const dutyByNode = new Map();
-    for (const group of connectedGroups(nodeSet, resistors)) {
+    for (const group of resistorGroups) {
       const candidates = group.filter(n => duties.has(n) && (strong.get(n) || 0) > 0).map(n => duties.get(n));
       const d = candidates.length ? Math.min(...candidates) : 1;
       for (const n of group) dutyByNode.set(n, d);
@@ -285,6 +416,22 @@ export class Circuit {
     for (const c of knownComponents) {
       const p = propsOf(c);
       const out = { on: false, brightness: 0, currentMa: 0, voltage: null, connected: false, error: null };
+      if (c.type === 'npn') {
+        const t = transistors.get(c.id);
+        const vb = voltage(`${c.id}:B`), ve = voltage(`${c.id}:E`), vc = voltage(`${c.id}:C`);
+        out.connected = t.emitterGrounded && t.baseWired && t.hasBaseReference && t.collectorWired && !t.error;
+        out.state = t.error || boardFault ? 'error' : !out.connected ? 'unwired' : t.switchOn ? 'on' : 'off';
+        out.on = out.state === 'on';
+        out.error = t.error;
+        out.baseCurrentMa = !t.error && !boardFault ? t.baseCurrentMa : 0;
+        out.collectorCurrentMa = out.on ? t.collectorCurrentMa : 0;
+        out.currentMa = out.collectorCurrentMa;
+        out.currentValid = !t.error && !boardFault;
+        out.vbe = vb !== null && ve !== null ? vb - ve : null;
+        out.vce = vc !== null && ve !== null ? vc - ve : null;
+        out.voltage = out.vce;
+        out.brightness = out.on ? 1 : 0;
+      }
       if (c.type === 'led') {
         const edge = ledEdges.find(e => e.id === c.id);
         const va = voltage(`${c.id}:A`), vk = voltage(`${c.id}:K`);
@@ -309,16 +456,76 @@ export class Circuit {
           diagnostic('warning', 'LED_REVERSED', `${c.id}：${out.error}`, c.id);
         } else if (!out.connected) diagnostic('info', 'OPEN_CIRCUIT', `${c.id} 的回路尚未闭合。`, c.id);
       }
-      if (c.type === 'resistor') {
+      if (c.type === 'rgb_led') {
+        out.channels = {};
+        const issues = { ...rgbErrors.get(c.id) };
+        for (const ch of ['R', 'G', 'B']) {
+          const edge = ledEdges.find(e => e.id === `${c.id}:${ch}`);
+          const a = net(`${c.id}:${ch}`), k = net(`${c.id}:K`);
+          const va = values.get(a), vk = values.get(k);
+          const channel = { on: false, brightness: 0, currentMa: 0, connected: baseValues.get(a) !== null && baseValues.get(k) !== null, error: issues[ch] || null };
+          const peak = edge && active.has(edge.id) ? Math.max(0, branchCurrentMa(edge, values)) : 0;
+          if (peak > 20.1) {
+            channel.error = issues[ch] = `${ch} 通道超过 20mA 教学限值，模型已截断，请增大该通道电阻。`;
+            diagnostic('error', `RGB_${ch}_OVERCURRENT`, channel.error, c.id);
+          }
+          if (!channel.error && !boardFault) {
+            const duty = dutyByNode.get(a) ?? 1;
+            channel.currentMa = peak * duty; channel.brightness = clamp(peak / 8) * duty;
+            channel.on = channel.currentMa > 0.005;
+          }
+          channel.currentValid = !channel.error && !boardFault;
+          channel.voltage = va !== null && vk !== null ? va - vk : null;
+          out.channels[ch] = channel;
+        }
+        out.currentMa = Object.values(out.channels).reduce((sum, ch) => sum + ch.currentMa, 0);
+        out.brightness = Math.max(...Object.values(out.channels).map(ch => ch.brightness));
+        out.on = Object.values(out.channels).some(ch => ch.on);
+        out.connected = Object.values(out.channels).some(ch => ch.connected);
+        out.error = Object.values(issues).join(' ') || null;
+        out.currentValid = !out.error && !boardFault;
+        out.color = out.brightness > 0 ? '#' + ['R', 'G', 'B'].map(ch => Math.round(out.channels[ch].brightness / out.brightness * 255).toString(16).padStart(2, '0')).join('') : '#303640';
+      }
+      if (c.type === 'diode') {
+        const edge = diodeEdges.find(e => e.id === c.id);
+        const va = voltage(`${c.id}:A`), vk = voltage(`${c.id}:K`);
+        const peak = active.has(c.id) ? Math.max(0, branchCurrentMa(edge, values)) : 0;
+        out.voltage = va !== null && vk !== null ? va - vk : null;
+        out.connected = wired(`${c.id}:A`) && wired(`${c.id}:K`) && out.voltage !== null;
+        out.reverseBiased = out.voltage !== null && out.voltage < -0.1;
+        out.currentMa = boardFault ? 0 : peak * (dutyByNode.get(edge.a) ?? 1);
+        out.on = out.currentMa > .005;
+        out.brightness = out.on ? 1 : 0;
+        if (peak > 20.1) {
+          out.error = '二极管超过 20mA 教学检查值，已截断显示；请检查限流。这不是实物额定电流或损坏预测。';
+          out.on = false; out.brightness = 0; out.currentMa = 0; out.currentValid = false;
+          diagnostic('error', 'DIODE_OVERCURRENT', `${c.id}：${out.error}`, c.id);
+        } else if (out.reverseBiased) diagnostic('info', 'DIODE_REVERSE_BIASED', `${c.id} 处于反向偏置，本模型截止；不模拟反向击穿。`, c.id);
+      }
+      if (c.type === 'resistor' || c.type === 'ldr') {
         const va = voltage(`${c.id}:A`), vb = voltage(`${c.id}:B`);
+        const resistance = resistors.find(r => r.id === c.id).resistance;
         out.connected = va !== null && vb !== null;
         out.voltage = out.connected ? Math.abs(va - vb) : null;
-        out.currentMa = out.connected && !boardFault ? out.voltage / Math.max(0.01, validNumber(p.ohms, 330)) * 1000 * Math.min(dutyByNode.get(net(`${c.id}:A`)) ?? 1, dutyByNode.get(net(`${c.id}:B`)) ?? 1) : 0;
-        out.ohms = validNumber(p.ohms, 330);
+        out.currentMa = out.connected && !boardFault ? out.voltage / resistance * 1000 * Math.min(dutyByNode.get(net(`${c.id}:A`)) ?? 1, dutyByNode.get(net(`${c.id}:B`)) ?? 1) : 0;
+        out.ohms = resistance;
+        if (c.type === 'ldr') { out.light = clamp(validNumber(p.light, 0.5)); out.resistance = resistance; }
       }
-      if (c.type === 'button') {
-        out.pressed = !!p.pressed;
-        out.on = out.pressed;
+      if (c.type === 'potentiometer') {
+        const position = clamp(validNumber(p.position, 0.5)), resistance = Math.max(.01, validNumber(p.ohms, 10000));
+        const va = voltage(`${c.id}:A`), vw = voltage(`${c.id}:W`), vb = voltage(`${c.id}:B`);
+        out.position = position; out.ohms = resistance;
+        out.resistanceAW = resistance * (1 - position); out.resistanceWB = resistance * position;
+        out.wiperVoltage = boardFault ? null : vw;
+        out.voltage = va !== null && vb !== null ? Math.abs(va - vb) : null;
+        out.connected = wired(`${c.id}:A`) && wired(`${c.id}:B`) && out.voltage !== null;
+        const aw = resistors.find(r => r.id === `${c.id}:aw`), wb = resistors.find(r => r.id === `${c.id}:wb`);
+        out.currentMa = boardFault ? 0 : Math.max(Math.abs(branchCurrentMa(aw, values)), Math.abs(branchCurrentMa(wb, values)));
+      }
+      if (c.type === 'button' || c.type === 'switch') {
+        if (c.type === 'button') out.pressed = !!p.pressed;
+        else out.closed = !!p.closed;
+        out.on = c.type === 'button' ? out.pressed : out.closed;
         out.connected = wires.some(w => w.from?.startsWith(`${c.id}:`) || w.to?.startsWith(`${c.id}:`));
         out.voltage = voltage(`${c.id}:A`);
       }
@@ -353,6 +560,23 @@ export class Circuit {
           out.temperature = validNumber(p.temperature, 24); out.humidity = clamp(validNumber(p.humidity, 48), 0, 100); out.pressure = validNumber(p.pressure, 1013);
         } else out.text = out.on ? String(p.text || 'I2C OLED\n0x3C 已连接') : '';
         if (!out.connected) diagnostic('info', 'I2C_WIRING', `${c.id}：需 3.3V、GND、SDA 接物理3、SCL 接物理5；GPIO2/3 不应配置为数字输出。`, c.id);
+      }
+      if (COMPONENTS[c.type].capability === 'wiring') {
+        const power = COMPONENTS[c.type].power;
+        const positive = power ? voltage(`${c.id}:${power.positive}`) : null;
+        const ground = power ? voltage(`${c.id}:${power.ground}`) : null;
+        out.wiringOnly = true;
+        out.supplyVoltage = positive !== null && ground !== null ? positive - ground : null;
+        out.powered = !boardFault && !!power && same(`${c.id}:${power.ground}`, 'pi:6') && out.supplyVoltage !== null && Math.abs(out.supplyVoltage - power.voltage) <= .25;
+        // "connected" here is supply connectivity only. Never set on or add
+        // this module to I2C: no device commands or display behaviour exist.
+        out.connected = out.powered; out.on = false;
+        out.state = 'wiring-only';
+        diagnostic('info', 'WIRING_ONLY', `${c.id} 仅供接线与供电练习；驱动、总线响应和显示/灯光功能未实现。`, c.id);
+        if (out.supplyVoltage !== null && Math.abs(out.supplyVoltage - power.voltage) > .25) {
+          out.error = `供电应为 ${power.voltage}V，当前模型读数为 ${out.supplyVoltage.toFixed(2)}V。`;
+          diagnostic('warning', 'WIRING_SUPPLY', `${c.id}：${out.error}`, c.id);
+        }
       }
       if (boardFault && c.type !== 'button') out.error = out.error || '接线故障：修正红色诊断后恢复。';
       outputs[c.id] = out;

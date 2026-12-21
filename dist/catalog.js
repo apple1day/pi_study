@@ -1,0 +1,104 @@
+/**
+ * Searchable presets for the component picker.
+ *
+ * `id` identifies a catalogue card; `type` identifies a Circuit component.
+ * Create an instance with a fresh id and a copy of defaults + card.props.
+ * Multiple cards may deliberately share one simulated component type.
+ */
+
+import { WIRING_COMPONENTS } from './extra-components.js';
+
+export const PART_CATEGORIES = Object.freeze([
+  { id: 'basic', label: '基础元件' },
+  { id: 'lighting', label: 'LED 与灯光' },
+  { id: 'sensors', label: '传感与输入' },
+  { id: 'displays', label: '显示模块' },
+  { id: 'actuators', label: '执行器' },
+]);
+
+const part = (id, type, name, category, description, keywords, props = {}, capability = 'simulation') => ({
+  id, type, name, category, description, keywords, props, capability,
+});
+
+const wiringCards = [
+  ['sh1107_oled', 'displays', ['OLED', 'SH1107', 'I2C', 'I²C', '屏幕', '显示器', 'SDA', 'SCL']],
+  ['lcd1602_parallel', 'displays', ['LCD', '1602', '16x2', '字符屏', '并口', 'RS', 'RW', 'HD44780']],
+  ['lcd1602_i2c', 'displays', ['LCD', '1602', '16x2', '字符屏', 'I2C', 'I²C', '转接板']],
+  ['lcd2004_parallel', 'displays', ['LCD', '2004', '20x4', '字符屏', '并口', 'RS', 'RW', 'HD44780']],
+  ['lcd2004_i2c', 'displays', ['LCD', '2004', '20x4', '字符屏', 'I2C', 'I²C', '转接板']],
+  ['ili9341_tft', 'displays', ['ILI9341', 'TFT', 'SPI', '彩屏', 'MOSI', 'MISO', 'SCK', '片选']],
+  ['max7219_matrix', 'displays', ['MAX7219', 'LED', 'matrix', '8x8', '点阵', 'DIN', 'CLK']],
+  ['ws2812_pixel', 'lighting', ['WS2812', 'WS2812B', 'NeoPixel', 'RGB', '可寻址', '单灯', 'DIN', 'DOUT']],
+  ['ws2812_ring', 'lighting', ['WS2812', 'WS2812B', 'NeoPixel', 'RGB', '可寻址', '灯环', '16', 'ring']],
+  ['ws2812_strip', 'lighting', ['WS2812', 'WS2812B', 'NeoPixel', 'RGB', '可寻址', '灯条', '8', 'strip']],
+].map(([type, category, keywords]) => {
+  const meta = WIRING_COMPONENTS[type];
+  return part(type, type, meta.label, category, meta.description, keywords, {}, 'wiring');
+});
+
+export const PART_CATALOG = Object.freeze([
+  part('led_red', 'led', '红色 LED', 'lighting',
+    'A 为阳极、K 为阴极；串联限流电阻后观察数字开关与 PWM 亮度。预设压降 1.9V 是教学参数。',
+    ['LED', 'red', '红灯', '发光二极管', '阳极', '阴极', 'PWM'], { color: '#ff5968', vf: 1.9 }),
+  part('led_yellow', 'led', '黄色 LED', 'lighting',
+    '用于指示灯或交通灯练习。与红色 LED 使用同一模型，颜色和教学压降预设不同。',
+    ['LED', 'yellow', '黄灯', '发光二极管', '交通灯'], { color: '#ffc857', vf: 2.0 }),
+  part('led_green', 'led', '绿色 LED', 'lighting',
+    '可通过独立 GPIO 控制或组成交通灯；保留串联限流电阻。教学压降为 2.1V。',
+    ['LED', 'green', '绿灯', '发光二极管', '交通灯'], { color: '#63df9a', vf: 2.1 }),
+  part('led_blue', 'led', '蓝色 LED', 'lighting',
+    '用于比较不同教学正向压降下的电流与亮度。预设 2.8V，不代表所有真实蓝色 LED。',
+    ['LED', 'blue', '蓝灯', '发光二极管', 'PWM'], { color: '#69b9ff', vf: 2.8 }),
+  part('led_white', 'led', '白色 LED', 'lighting',
+    '白色指示灯预设，支持 GPIO 开关与平均 PWM 亮度；教学压降 2.8V。',
+    ['LED', 'white', '白灯', '发光二极管', 'PWM'], { color: '#f2f5ff', vf: 2.8 }),
+  part('rgb_common_cathode', 'rgb_led', 'RGB LED（共阴极）', 'lighting',
+    'R、G、B 是三个阳极，K 是公共阴极。三色必须各串联一只限流电阻，可用三个 GPIO 分别控制。',
+    ['RGB', 'LED', '三色', '共阴', '混色', 'PWM'], { vfR: 1.9, vfG: 2.1, vfB: 2.8 }),
+
+  ...[
+    ['100', '100Ω', 100],
+    ['220', '220Ω', 220],
+    ['330', '330Ω', 330],
+    ['1k', '1kΩ', 1000],
+    ['4k7', '4.7kΩ', 4700],
+    ['10k', '10kΩ', 10000],
+    ['47k', '47kΩ', 47000],
+  ].map(([suffix, label, ohms]) => part(`resistor_${suffix}`, 'resistor', `${label} 电阻`, 'basic',
+    `无极性的电阻预设，初始阻值为 ${label}。接入实际串联或分压路径后参与教学直流计算；可在属性中改值。`,
+    ['电阻', 'resistor', label, String(ohms), suffix, '限流', '分压'], { ohms })),
+  part('diode_silicon', 'diode', '硅二极管（教学模型）', 'basic',
+    'A 阳极、K 阴极，学习正向导通与反向截止。使用固定约 0.7V 压降，不模拟反向击穿或高频特性。',
+    ['二极管', 'diode', '硅', '整流', '阳极', '阴极'], {}),
+  part('npn_switch', 'npn', 'NPN 三极管', 'basic',
+    'E 接地、B 经基极电阻接 GPIO、C 接负载。支持低侧数字开关，E/B/C 的图上顺序不是实物通用脚序。',
+    ['NPN', '三极管', '晶体管', 'transistor', 'E', 'B', 'C', '基极', '低侧开关'], {}),
+
+  part('button_6mm', 'button', '6mm 轻触按钮', 'sensors',
+    '教学图简化成 A、B 两个逻辑端，按住接通、松开断开。6mm 表示目录外形类别；实际按钮脚位按器件核对。',
+    ['按钮', 'button', '6mm', '轻触', '按键', '输入', '上拉'], { pressed: false }),
+  part('slide_switch', 'switch', '拨动开关（两端）', 'sensors',
+    'A、B 两端保持闭合或断开，可用来学习持续输入；当前不是三端单刀双掷模型。',
+    ['开关', 'switch', 'slide', '拨动', '保持', '输入'], { closed: false }),
+  part('potentiometer_10k', 'potentiometer', '10kΩ 电位器', 'sensors',
+    'A、B 为电阻两端，W 为滑动端。调节位置改变两段电阻与分压；Pi GPIO 只作数字判断，不具备 ADC 读数。',
+    ['电位器', 'potentiometer', '10k', '10000', '旋钮', '分压', '模拟'], { ohms: 10000, position: 0.5 }),
+  part('ldr_light', 'ldr', '光敏电阻', 'sensors',
+    '改变教学光照参数，观察 A、B 间的电阻变化。无极性，需搭配电阻形成分压；不是实际照度测量。',
+    ['LDR', '光敏', '光照', '电阻', 'photoresistor', '分压'], { light: 0.5 }),
+  part('bme280_i2c', 'bme280', 'BME280（I²C 识别）', 'sensors',
+    '支持接线、0x76 地址探测及芯片 ID 读取；未实现真实温湿度测量、初始化和补偿流程。',
+    ['BME280', 'I2C', 'I²C', '传感器', '温度', '湿度', '气压', '0x76', '芯片ID'], { address: 0x76 }, 'identification'),
+
+  part('ssd1306_oled', 'oled', 'SSD1306 OLED（地址识别）', 'displays',
+    '接入 3.3V、GND、SDA、SCL 后可探测默认地址 0x3C；当前没有屏幕绘图、字体或帧缓冲驱动。',
+    ['SSD1306', 'OLED', 'I2C', 'I²C', '屏幕', '显示器', '0x3C'], { address: 0x3c }, 'identification'),
+  part('active_buzzer', 'buzzer', '有源蜂鸣器模块', 'actuators',
+    'P 正端、N 负端，学习 GPIO 开关与节奏。界面显示响/静音状态，不播放音频或验证真实驱动电流。',
+    ['蜂鸣器', 'buzzer', '有源', '声音', '报警'], {}),
+  part('servo_standard', 'servo', '舵机', 'actuators',
+    'VCC、GND、SIG 三端，按程序目标值显示教学角度；真实负载、电流、供电容量和机械限位未模拟。',
+    ['舵机', 'servo', '角度', 'PWM', '电机', '执行器'], {}),
+
+  ...wiringCards,
+]);

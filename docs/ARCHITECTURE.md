@@ -11,12 +11,15 @@ Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python �
 | [`dist/index.html`](../dist/index.html) | 页面结构、工具栏、编辑器、SVG 图层、控制台、对话框 |
 | [`dist/styles.css`](../dist/styles.css) | 布局、响应式适配、代码和元件视觉样式 |
 | [`dist/app.js`](../dist/app.js) | 状态管理、DOM 交互、接线编辑、运行控制、项目导入导出和本地保存 |
+| [`dist/catalog.js`](../dist/catalog.js) | `PART_CATALOG` 与 `PART_CATEGORIES`；元件分类、检索信息、预设参数和能力标签 |
+| [`dist/extra-components.js`](../dist/extra-components.js) | `WIRING_COMPONENTS`；仅接线模块的尺寸、端点、外观与供电元数据 |
 | [`dist/simulator.js`](../dist/simulator.js) | `PINS`、`COMPONENTS`、`Circuit`；接线图求值、元件状态、电气诊断、I²C 部分行为 |
 | [`dist/python.js`](../dist/python.js) | `PythonRunner`、`PythonError`、`API_SUPPORTED`；解析 Python 教学子集并调度 callbacks |
 | [`dist/lessons.js`](../dist/lessons.js) | `LESSONS`、`SOURCES`；课程目标、说明、可编辑代码、预接线项目和参考链接 |
 | [`tests/circuit.test.mjs`](../tests/circuit.test.mjs) | 电路单元测试 |
 | [`tests/python.test.mjs`](../tests/python.test.mjs) | 运行器独立测试，使用可控的 GPIO callbacks |
-| [`tests/lessons.test.mjs`](../tests/lessons.test.mjs) | 七课代码与电路连接的集成测试 |
+| [`tests/lessons.test.mjs`](../tests/lessons.test.mjs) | 课程代码与电路连接的集成测试 |
+| [`tests/catalog.test.mjs`](../tests/catalog.test.mjs) | 元件目录到模型的实例化约束、RGB 源码联调与仅接线模块的能力边界 |
 | [`package.json`](../package.json) | ES module 声明与 Node 测试入口，无应用依赖安装步骤 |
 
 `dist/` 当前直接存放可部署源码，文件名虽然叫 dist，但不是需要从另一套源文件生成的构建产物。网页使用本地 CSS、JavaScript 与代码绘制的 SVG，不需要打包器或第三方前端框架。
@@ -58,6 +61,7 @@ flowchart TD
 | `configurePin(17, 'out')` | JavaScript 回调同样使用 BCM GPIO17 |
 | `led1:A` | 元件 ID 为 `led1` 的 A 端子 |
 | `r1:B` | 元件 ID 为 `r1` 的 B 端子 |
+| `q1:B` | NPN 元件 `q1` 的基极；不是 BCM 编号或电阻 B 端的别名 |
 
 `PINS` 数组按物理针脚 1–40 排列，每项结构为：
 
@@ -138,6 +142,8 @@ flowchart TD
 
 `version` 当前输出固定为 1；导入没有实现按输入版本分支的迁移逻辑，不要把它当成自动兼容未知格式的保证。
 
+由元件库添加的实例还可带 `catalogId`，用于保留“绿色 LED”“10kΩ 电阻”等卡片名称。它必须引用一个与实例 `type` 相同的目录项；无效值在导入时丢弃。电气计算仍以已经保存的 `type`、`props`、导线为准，不在每次求值时重新套用卡片预设，因此修改阻值后保存不会被原始目录值覆盖。
+
 ### 4.2 元件元数据
 
 `COMPONENTS[type]` 描述元件的名称、说明、颜色、尺寸、端子和默认参数：
@@ -159,13 +165,32 @@ flowchart TD
 
 | 类型 | 端子 | 当前行为 |
 | --- | --- | --- |
-| `led` | A、K | 简化二极管、限流、平均电流与亮度 |
+| `led` | A、K | 左 A＋为阳极、右 K−为阴极；简化二极管、限流、平均电流与亮度 |
+| `rgb_led` | R、G、B、K | 三条 LED 支路共阴，各自计算电流与 PWM 平均亮度 |
 | `resistor` | A、B | 电阻网络求值 |
+| `switch` | A、B | `closed=true` 时合并两端网络；状态保持到下一次切换 |
+| `potentiometer` | A、W、B | 总阻值 `ohms` 与滑动位置 `position` 决定两段电阻 |
+| `ldr` | A、B | 光照教学参数 `light` 转为电阻并参与节点求值 |
+| `diode` | A、K | 固定约 0.7V 正向压降的单向支路与教学过流检查 |
+| `npn` | E、B、C | E 共地、B 经外部电阻控制、C 连接负载的低侧数字开关 |
 | `button` | A、B | `pressed=true` 时合并两端网络 |
 | `buzzer` | P、N | 电压条件对应开关状态；无音频输出 |
 | `servo` | VCC、GND、SIG | 供电和信号连通后，将输出值映射成示意角度 |
 | `bme280` | VCC、GND、SDA、SCL | 地址响应、ID/状态寄存器 |
 | `oled` | VCC、GND、SDA、SCL | 地址响应和连接状态 |
+| `WIRING_COMPONENTS` 中的类型 | 各模块元数据声明的端子 | 仅接线与供电检查，无设备驱动或总线响应 |
+
+LED 的 A/K 端点 ID 与位置在极性标注更新中保持不变，旧项目 JSON 不需要换线。NPN 的 E/B/C 分别是发射极、基极和集电极；图示从左到右 E–B–C 仅是教学布局，不保证任何实物封装都使用这个顺序。
+
+`npn` 的尺寸为 128×130，端点相对坐标分别是 E `(16,112)`、B `(64,112)`、C `(112,112)`。它的 `defaults` 是空对象，项目中写成 `{id: 'q1', type: 'npn', x, y, props: {}}` 即可；没有可配置的增益、型号或额定电流属性。导入会按通用规则过滤未声明的 props，不会把用户填写的 `beta` 等字段变成模型参数。
+
+### 4.3 元件目录与模型类型
+
+元件目录中的卡片不是新的物理模型。`PART_CATALOG` 每项包含 `{id, type, name, category, description, keywords, props, capability}`：`id` 标识一个可选择的预设，`type` 选择 `COMPONENTS` 中的模型，`props` 覆盖其默认参数。同一个 `type` 可以有不同颜色、阻值等多张卡片。
+
+分类和检索使用目录字段；实例放入项目后，电气计算读取元件的 `type`、`props` 和导线。拖动位置或选择某张卡片本身不会代替接线，也不会绕过 Python→GPIO→电路的执行路径。能力标签 `simulation`、`identification`、`wiring` 用于说明支持范围，不能只根据“可添加到画布”就判定某设备已实现通信协议。
+
+仅接线元数据在 `WIRING_COMPONENTS` 中维护，包含 `capability: 'wiring'`、`visual`、端子/尺寸、`defaults`，以及供电说明 `power: {positive, ground, voltage}`。引擎可以据此辨认供电，仍不会为其生成显示内容、传感器业务数据或 I²C 响应。新增这种模块应同时保留明确的“驱动未实现”状态，不能复用已有 OLED/BME280 的成功状态来充当新器件驱动。
 
 ## 5. `Circuit` 接口与电路求值
 
@@ -185,17 +210,20 @@ flowchart TD
 
 ### 求值过程
 
-1. 用并查集合并所有导线、同类板载电源轨和处于按下状态的按钮端子。
+1. 用并查集合并所有导线、同类板载电源轨、处于按下状态的按钮和闭合开关。电位器位置为 0/1 时，分别把 W 与 B/A 端理想短接。
 2. 为电源轨和输出 GPIO 建立理想电压源；为输入上拉/下拉建立简化的 50kΩ 弱拉电阻。
-3. 检查同网不同电压源、电源接地和 GPIO 误接 5V。
-4. 对电阻网络建立线性方程，用消元法求节点电位；没有参考电源的孤立网络返回 `null`。
-5. LED 使用正向压降与 1Ω 数值斜率组成分段线性模型，最多迭代 20 次决定导通集合。
-6. 结合电位、连接关系和 PWM 占空比生成每个元件的状态。
-7. 生成诊断与 I²C 地址清单，供 UI 和下一次 Python 输入读取使用。
+3. 检查同网不同电压源与电源接地，建立普通电阻、光敏电阻、电位器两段电阻、LED/RGB、二极管和 NPN 的支路关系。
+4. 检查 NPN 是否符合 E 直接共地、B 经电阻驱动、C 连接负载等条件；先求 B–E 支路以估算基极电流，再加入可导通的 C–E 支路。
+5. 对电阻及当前导通支路建立节点方程，用消元法求电位；没有参考电源的孤立网络返回 `null`。LED/RGB、二极管与 B–E 结使用固定压降和 1Ω 数值斜率的分段线性模型，单次结状态求解最多迭代 20 次。
+6. 检查 NPN 集电极电流方向和 `Ic ≤ 10 × Ib` 的教学饱和条件；移除不合条件的开关支路后重新求解，外层最多执行 NPN 数量加 1 次。
+7. 检查求解后的 GPIO 过压，结合电位、连接关系和已支持的 PWM 平均效果生成元件状态。
+8. 生成诊断与 I²C 地址清单，供 UI 和下一次 Python 输入读取使用。
 
 1Ω LED 斜率用于数值求解，不表示真实 LED 或 GPIO 的短路内阻。LED 峰值电流超过约 20mA 的教学阈值时，模型给出过流诊断并截断该 LED 的显示输出，不能把算出的短路电流当成真实硬件能力。
 
 PWM 采用高电平时的电路解乘以占空比的平均效果。没有逐个 PWM 边沿，也没有源阻抗、温度、电容瞬态或电源限流模型。数字输入以原始节点电压约 1.65V 为门限；悬空输入当前返回低电平并保留未定义电压状态，不应据此推断真实悬空引脚稳定为低。
+
+NPN 只支持 0/1 基极控制，中间 PWM 值会被拒绝。模型固定 B–E 压降为 0.7V、C–E 压降为 0.2V，支路数值斜率均为 1Ω。基极过流阈值实现为 `Ib > 5.01mA`，饱和检查实现为 `Ic > 10 × Ib + 0.001mA` 时截断；小余量用于计算比较。这些是教学检查值，并不是实物晶体管 β、最大额定值或精度保证。
 
 ### evaluate 返回值
 
@@ -231,6 +259,64 @@ PWM 采用高电平时的电路解乘以占空比的平均效果。没有逐个 
 上面的数字仅为字段形状示例，不是一组必须同时出现的精确计算结果。UI 应读取返回值，不另行猜测电流或连接状态。
 
 诊断为 `{severity, code, message, componentId?}`，severity 是 `info/warning/error`。`POWER_SHORT`、`SOURCE_CONFLICT` 和 `FIVE_VOLT_GPIO` 等会设置全局 `fault`；界面据此暂停运行。某个元件的错误诊断不一定设置全局 fault，例如 LED 过流首先截断该 LED 的输出。
+
+### RGB、可变电阻与二极管状态
+
+| 类型 | 主要新增状态 |
+| --- | --- |
+| `rgb_led` | `channels.R/G/B` 各含 `on`、`brightness`、`currentMa`、`currentValid`、`connected`、`voltage`、`error`；顶层 `currentMa` 为三通道之和，`color` 为归一化混色的 `#rrggbb` |
+| `switch` | `closed` 与 `on` 表示开关触点是否闭合，不表示已经存在负载电流 |
+| `potentiometer` | `position`、`ohms`、`resistanceAW`、`resistanceWB`、`wiperVoltage`；总端电压为 `voltage` |
+| `ldr` | `light`、`resistance`、`ohms`；另有通用电压与电流字段 |
+| `diode` | `reverseBiased`、`on`、`currentMa`、`voltage`；过流时 `currentValid=false` |
+
+电位器默认 10kΩ、位置 0.5，按 `R_AW=(1−position)R`、`R_WB=position×R` 构成两支路；中间位置的数值支路最低电阻为 0.01Ω，端点位置另做网络合并。光敏电阻按 `R=1000+99000×(1−light)Ω` 转换，`position`/`light` 在引擎内约束为 0–1。这些计算直接参与其他元件的电位和 GPIO 数字输入结果，没有隐藏 ADC 接口。
+
+RGB 通道要求阳极侧各有独立的普通 `resistor` 元件。直接驱动、共用阴极电阻或可识别的共用限流路径会产生 `RGB_CHANNEL_LIMIT`，关闭受影响通道；超出约 20mA 的通道分别报告 `RGB_R_OVERCURRENT`、`RGB_G_OVERCURRENT`、`RGB_B_OVERCURRENT`。其他无错通道仍可工作，UI 应同时读取每通道状态与顶层错误。
+
+普通二极管固定压降为 0.7V；`DIODE_REVERSE_BIASED` 为反向偏置 info，`DIODE_OVERCURRENT` 为超过约 20mA 后的显示截断。二极管与 LED/RGB 的过流状态不会把电源物理断开，不能由显示的 0mA 推断其他支路已经无电流。
+
+### 仅接线模块的状态约定
+
+`WIRING_COMPONENTS` 合并进 `COMPONENTS` 后能使用同样的实例、端点、保存和拖动流程。模型返回 `wiringOnly=true`、`state='wiring-only'`，并一直保持 `on=false`、`brightness=0`；这些状态必须在 UI 中按接线能力解释。
+
+`supplyVoltage` 是正电源端与地端的电压差；在公共地连接正确、没有全局 fault 且读数处于元数据目标电压 ±0.25V 时，`powered=true`。其 `connected` 等于 `powered`，**仅说明供电连接，不代表数据线正确、驱动完成或器件已响应**。所有这类模块都会给出 `WIRING_ONLY` info；已能测得电压但超出容差时再给出 `WIRING_SUPPLY` warning。
+
+仅接线模块不加入 `i2c` 数组，也没有命令、帧缓冲或 NeoPixel 数据解码器。`visual`、`rows`、`cols`、`pixels` 只用于静态外观，不得用于伪造程序驱动的显示结果。
+
+### NPN 状态与诊断
+
+`components.q1` 除通用字段外返回：
+
+| 字段 | 含义 |
+| --- | --- |
+| `state` | `on`：开关支路启用；`off`：接线成立但截止；`unwired`：必要回路未完成或控制脚未配置；`error`：器件错误或全局电路故障 |
+| `on` / `brightness` | `state === 'on'` 时分别为 true / 1，否则 false / 0；这里表示开关状态，不保证一定有负载电流 |
+| `connected` | E 共地、B 有线且经电阻网络找到电源参考、C 经负载网络找到正电源，并且没有器件自身错误 |
+| `baseCurrentMa` | B–E 支路估算电流；器件错误或全局 fault 时显示 0 |
+| `collectorCurrentMa` / `currentMa` | 导通时的 C–E 支路估算电流，否则 0 |
+| `currentValid` | 器件错误或全局 fault 时为 false；不表示已经验证实物电流能力 |
+| `vbe` / `vce` | B–E / C–E 电压差，无法确定时为 null；通用 `voltage` 等于 `vce` |
+| `error` | 器件自身错误文字；仅有全局 fault 时可能仍为 null，应同时读 `state` 和全局结果 |
+
+NPN 诊断会带 `componentId`：
+
+| code | 条件及影响 |
+| --- | --- |
+| `NPN_EMITTER_GROUND` | E 未连线时是 info；E 已连线却没有直接共地时是 error |
+| `NPN_BASE_OPEN` | B 断线，或电阻网络找不到配置输出/电源参考；info |
+| `NPN_COLLECTOR_OPEN` | C 未通过电阻/LED 负载网络连接正电源；info |
+| `NPN_TERMINAL_SHORT` | B/C/E 任意两个端子同网；error |
+| `NPN_BASE_LIMIT` | B 直接与非 GND 主板针脚同网，绕过外部基极电阻；error |
+| `NPN_PWM_UNSUPPORTED` | 基极电阻网络中存在占空比介于 0 与 1 的 GPIO 输出；error |
+| `NPN_COLLECTOR_SHORT` | C 直接连接正电源或高电平输出；error |
+| `NPN_BASE_OVERCURRENT` | 基极电流超过教学阈值；error |
+| `NPN_COLLECTOR_POLARITY` | 启用开关后出现超出数值容差的反向集电极电流；error |
+| `NPN_BASE_DRIVE` | 基极电流不足以通过当前集电极负载的教学饱和检查；error |
+
+这些 NPN 错误会关闭相应开关，不会仅因这个 code 就设置全局 `fault`。若接线同时造成电源冲突或 GPIO 过压，仍会按原有全局规则暂停。被截断后的 0mA 是显示约定，不是实物自动断电或安全性结论。
+
+### I²C 连通判定
 
 I²C 连通判定要求正确的 3.3V 供电、共地、SDA 接物理 3、SCL 接物理 5，而且 GPIO2/3 未配置为数字输出。多个设备地址相同时扫描列表去重，诊断给出冲突，寄存器读取拒绝选取不明确的设备。
 
@@ -328,8 +414,9 @@ localStorage 键为 `pi-lab-learning-v1`，数据大致为：
 | 元件与导线 | 最多 60 个元件、180 根导线 |
 | 元件 ID | 1–60 个英文字母、数字、下划线或连字符，唯一，不能是 `pi` |
 | 元件类型 | 必须是 COMPONENTS 自有的已知类型 |
+| catalogId | 仅保留目录中存在且 type 相符的预设 ID；不参与电气求值 |
 | 元件 props | 只保留 defaults 已声明的键与字符串、数字、布尔标量；字符串截到 300 个单元 |
-| 参数范围 | 颜色只接受六位十六进制；ohms 限 1–1000000；vf 限 1–3.2；按钮 pressed 强制恢复 false |
+| 参数范围 | 颜色只接受六位十六进制；ohms 限 1–1000000；vf 限 1–3.2；position/light 限 0–1；closed 转成布尔；按钮 pressed 强制恢复 false |
 | 坐标 | 规范到当前画布与元件尺寸所允许的范围 |
 | 导线端点 | 必须都存在，且不能连接同一个端点 |
 | 导线 ID | 按导入顺序重建为 `wire_0` 等 |
@@ -353,7 +440,11 @@ localStorage 键为 `pi-lab-learning-v1`，数据大致为：
 7. **增加验证。**至少覆盖正确接线、断线、错误电源/参数、Python 调用与元件响应。已有元件回归测试也要通过。
 8. **更新用户文档。**说明哪些构造参数、方法和寄存器已实现。接受但不生效的参数应明确标出，避免形成完整驱动兼容的印象。
 
+需要出现在元件库的模型，还应在 `PART_CATALOG` 增加稳定唯一的卡片 ID、合法分类、搜索关键词、可保存的 props 和准确的能力标签。只新增颜色或阻值预设时沿用已有 type。纯接线模块则在 `WIRING_COMPONENTS` 定义元数据并标明 `capability: 'wiring'`；不能为了让卡片看起来可用而加入虚假的地址响应。
+
 如果新增电机类设备，还需区分“逻辑开关教学”与“驱动电路/电流模型”；当前理想 GPIO 电源不能验证实际负载能力。
+
+`npn` 是沿用现有接口的例子：它在电路层识别 B/C/E 与两条回路，Python 层继续通过 `LED(17).on()/off()` 或 `GPIO.output()` 设置 BCM GPIO17。不要为了每个物理元件都新增同名 Python 类，也不要把 `LED` 这个适配器类名误当作电路负载类型。
 
 ## 10. 如何新增一门课程
 
@@ -385,6 +476,8 @@ localStorage 键为 `pi-lab-learning-v1`，数据大致为：
 - 如果已有用户草稿，更新课程默认值不会自动覆盖该草稿；用户需选择“恢复初始”才载入新默认内容。
 - 新课程应在 `lessons.test.mjs` 中连通 PythonRunner 和 Circuit，验证源码修改、交互输入或断线能改变结果。
 
+第八课的稳定 ID 为 `transistor`，预接线使用 `q1`（`type: 'npn'`）、`rb`（1kΩ 基极电阻）、`r1`（330Ω LED 电阻）和 `led1`。BCM GPIO17 对应 `pi:11`，控制 B；LED 从 3.3V 经电阻接到 C，E 接地。代码仅改变 GPIO 输出，集电极负载状态由同一套电路求值路径得出。
+
 ## 11. 运行与测试
 
 本地网页需要 HTTP 服务，因为浏览器要加载 ES modules。项目根目录运行：
@@ -405,15 +498,23 @@ npm test
 node --test tests/circuit.test.mjs
 node --test tests/python.test.mjs
 node --test tests/lessons.test.mjs
+node --test tests/catalog.test.mjs
 ```
 
 | 修改内容 | 应重点验证 |
 | --- | --- |
-| 引脚映射、求解、电流、元件行为 | circuit：40 针、LED 正反接/断路/电阻、PWM、按钮、短路、5V、舵机、I²C |
+| 引脚映射、求解、电流、元件行为 | circuit：40 针、LED 正反接/断路/电阻、NPN 导通/截止与异常接线、PWM、按钮、短路、5V、舵机、I²C |
 | 词法语法、API、等待、错误处理 | python：行号、分支循环、时钟与暂停、输入等待、编号、预算、模块与属性边界 |
-| 课程代码和接线 | lessons：从源码到回调到电路的整条路径，以及断线/错误地址行为 |
+| 课程代码和接线 | lessons：从源码到回调到电路的整条路径，以及断线、NPN 基极/集电极回路、错误地址行为 |
+| 元件库、预设、仅接线模块 | catalog：目录唯一性和实例化、props/端点契约、RGB Python 联调、电位器数字阈值、供电状态与真实 I²C 响应边界 |
 | app.js / HTML / CSS | 以上适用测试，加浏览器人工验收；Node 测试不覆盖 DOM、拖拽、导入控件或响应式布局 |
 
 浏览器验收可聚焦：运行/暂停/停止、运行中修改代码后重新运行、按住和释放按钮、删除并重接导线、出错后切换课程、导出再导入、刷新恢复草稿，以及缩小窗口后的可操作性。
+
+LED/NPN 相关界面改动另外核对：A＋/K−标记是否清晰且与端点对应；E/B/C 标签与连线命中区是否一致；选中 NPN 后显示的状态、电流与电压是否直接来自 `Circuit.evaluate()`；导出导入后的 `npn` 类型和接线是否保留。
+
+元件库界面另核对分类、中文/英文搜索、点击添加、拖入位置、引脚直接接线和 Esc 取消，以及新实例参数不会修改目录预设。仅接线模块的供电提示必须与“驱动未实现”同时保留。
+
+普通 Python、课程和目录联调测试把每 tick 的墙钟预算放宽到 1000ms，避免 Node 并行测试调度造成“还未运行到目标语句就断言”的偶发失败；它们仍保留指令预算及 sleep/等待语义。预算专项测试使用默认构造器，并单独验证生产默认 6ms 与协作让出。不要为通过功能测试而修改网页的生产预算。
 
 目前测试验证教学模型的一致性，不证明真实树莓派上的电气安全、驱动兼容、定时精度或测量准确性。扩展范围时应同时扩展模型、接口、测试和文档，保持这四者一致。

@@ -22,6 +22,9 @@ function openLesson(id, codeTransform = code => code) {
     onLine: line => lines.push(line),
     onStop: reason => stopped.push(reason),
   });
+  // These are source-to-circuit behavior tests, not wall-clock budget tests.
+  // Allow for parallel test-process scheduling while preserving sleep/yield.
+  runner.maxMillisPerTick = 1000;
   runner.start(codeTransform(lesson.code));
   runner.tick(0);
   assert.equal(runner.lastError, null, `lesson ${id} starts without runtime error`);
@@ -172,6 +175,7 @@ test('I2C lesson: editing the source device address produces a clear missing-dev
     getI2CAddresses: () => circuit.getI2CAddresses(),
     readI2C: (...args) => circuit.readI2C(...args),
   });
+  runner.maxMillisPerTick = 1000;
   runner.start(lesson.code.replace('read_byte_data(0x76,', 'read_byte_data(0x77,'));
   runner.tick(0);
   assert.equal(runner.running, false);
@@ -188,5 +192,52 @@ test('buzzer lesson: Python on/off changes GPIO23 and the connected buzzer state
   assert.equal(lab.state().components.buzzer1.on, false);
   lab.runner.tick(1.001);
   assert.equal(lab.state().components.buzzer1.on, true);
+  assert.equal(lab.runner.lastError, null);
+});
+
+test('transistor lesson: Python base drive switches the separately supplied LED load', () => {
+  const lab = openLesson('transistor');
+  const initial = lab.state();
+  assert.equal(initial.pins[11].level, 1, 'GPIO17 supplies the base drive');
+  near(initial.pins[1].voltage, 3.3);
+  assert.equal(initial.components.q1.on, true);
+  assert.equal(initial.components.led1.on, true);
+  assert.ok(initial.components.q1.baseCurrentMa > 0);
+  assert.ok(initial.components.q1.collectorCurrentMa > 2);
+  assert.ok(initial.components.led1.currentMa > 2);
+
+  lab.runner.tick(1.001);
+  assert.equal(lab.state().pins[11].level, 0);
+  assert.equal(lab.state().components.q1.on, false);
+  assert.equal(lab.state().components.led1.on, false);
+  near(lab.state().pins[1].voltage, 3.3, 1e-6);
+
+  lab.runner.tick(1.001);
+  assert.equal(lab.state().components.q1.on, true);
+  assert.equal(lab.state().components.led1.on, true);
+  assert.ok(lab.logs.includes('GPIO17 = HIGH'));
+  assert.ok(lab.logs.includes('GPIO17 = LOW'));
+  assert.equal(lab.runner.lastError, null);
+});
+
+test('transistor lesson: an open base wire prevents the load responding to live GPIO code', () => {
+  const lab = openLesson('transistor');
+  assert.equal(lab.state().components.led1.on, true);
+  const baseWire = lab.project.wires.find(w => w.from === 'rb:B' && w.to === 'q1:B');
+  assert.ok(baseWire);
+  lab.project.wires = lab.project.wires.filter(w => w.id !== baseWire.id);
+  lab.circuit.setProject(lab.project);
+  assert.equal(lab.state().pins[11].level, 1, 'the Python-controlled GPIO is still HIGH');
+  assert.equal(lab.state().components.q1.on, false);
+  assert.equal(lab.state().components.led1.on, false);
+  lab.runner.tick(1.001);
+  lab.runner.tick(1.001);
+  assert.equal(lab.state().pins[11].level, 1, 'the script continues its next HIGH phase');
+  assert.equal(lab.state().components.led1.on, false);
+
+  lab.project.wires.push(baseWire);
+  lab.circuit.setProject(lab.project);
+  assert.equal(lab.state().components.q1.on, true);
+  assert.equal(lab.state().components.led1.on, true);
   assert.equal(lab.runner.lastError, null);
 });

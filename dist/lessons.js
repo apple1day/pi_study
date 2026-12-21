@@ -57,16 +57,16 @@ export const LESSONS = [
     concept: 'GPIO 输出 · BCM 编号 · 限流电阻',
     goals: [
       '找到物理针脚 11，对应代码中的 GPIO17。',
-      '理解 LED 的 A（阳极）和 K（阴极）方向。',
+      '认清图中 LED 左脚 A（＋阳极）和右脚 K（−阴极）。',
       '修改等待时间，观察闪烁节奏如何变化。',
     ],
     steps: [
-      '先检查接线：GPIO17（物理 11）经 330Ω 电阻连接 LED 的 A，K 回到 GND（物理 6）。',
+      '先检查接线：GPIO17（物理 11）经 330Ω 电阻连接 LED 左脚 A（＋阳极），右脚 K（−阴极）回到 GND（物理 6）。',
       '点击运行，观察 LED 每隔半秒切换一次状态。',
       '将两个 sleep(0.5) 改成 sleep(1)，重新运行，比较节奏。',
       '暂停后删除 LED 到 GND 的连线，再运行，观察断路后的变化；完成后可重新载入示例。',
     ],
-    explanation: 'LED(17) 使用 BCM 编号，表示 GPIO17，而不是第 17 根针脚。on() 将输出设为高电平，off() 设为低电平。电阻与 LED 串联，用来限制电流；只有完整回路且极性正确时，LED 才能亮。',
+    explanation: 'LED(17) 使用 BCM 编号，表示 GPIO17，而不是第 17 根针脚。图中 LED 左脚 A 为阳极（＋），右脚 K 为阴极（−）；这是本实验台固定绘制方向，实物仍按器件标记确认。on() 将输出设为高电平，off() 设为低电平。电阻与 LED 串联，用来限制电流；只有完整回路且极性正确时，LED 才能亮。',
     realWorld: '真实树莓派的 GPIO 使用 3.3V 逻辑。接线前先断电，确认 LED 极性并保留合适的串联限流电阻。本例 330Ω 适合演示低电流指示灯；具体元件仍应查额定参数。',
     code: `from gpiozero import LED
 from time import sleep
@@ -327,6 +327,58 @@ while True:
       ],
     },
   },
+  {
+    id: 'transistor',
+    title: 'NPN 三极管开关',
+    subtitle: '分清 E、B、C，让 GPIO 控制负载回路',
+    level: '进阶',
+    minutes: 12,
+    concept: '基极驱动 · 低侧开关 · 两条电流路径',
+    goals: [
+      '认识 E 发射极、B 基极、C 集电极各自的作用。',
+      '区分 GPIO 基极驱动路径和 LED 负载路径。',
+      '观察 GPIO 高低电平如何通过三极管控制 LED。',
+    ],
+    steps: [
+      '检查控制路径：GPIO17（物理 11）经 rb 的 1kΩ 电阻接 B，E 接物理 6 的 GND。',
+      '检查负载路径：物理 1 的 3.3V 经 r1 的 330Ω 电阻接 LED 左脚 A（＋阳极）；右脚 K（−阴极）接 C。',
+      '运行程序，观察 GPIO17 高电平时三极管导通、LED 亮；低电平时截止、LED 灭，每段持续 1 秒。',
+      '删除 rb 到 B 的控制线，观察 GPIO17 仍可变高，但 LED 不再点亮；恢复连线后重新运行。',
+    ],
+    explanation: 'B 是控制端，C 接负载的低电位一侧，E 在本课接地。基极经限流电阻得到驱动后，模型允许负载电流从 C 流向 E；撤去驱动时负载回路断开。代码中的 LED(17) 在这里仅作为 GPIO 数字输出接口，变量 base_drive 控制三极管基极，并不表示基极是一颗 LED。E/B/C 是三种功能端子，不是三个正负极。',
+    realWorld: '本模型从左到右绘制 E、B、C，仅用于教学布局；实际三极管的引脚顺序取决于具体型号、封装和观察方向，应查对应厂商数据手册。基极电阻和 LED 限流电阻都要保留。当前为低侧开关模型，不验证放大区增益、功耗、温升或真实开关速度；驱动其他负载需要另行核对器件和保护电路。',
+    code: `from gpiozero import LED
+from time import sleep
+
+# 借用 LED 的数字输出接口，GPIO17 经 1kΩ 电阻驱动 B
+# GPIO17 = 物理针脚 11；负载从 3.3V 电源取电
+base_drive = LED(17)
+
+while True:
+    base_drive.on()
+    print("GPIO17 = HIGH")
+    sleep(1)
+    base_drive.off()
+    print("GPIO17 = LOW")
+    sleep(1)
+`,
+    project: {
+      components: [
+        component('r1', 'resistor', 650, 150, { ohms: 330 }),
+        component('led1', 'led', 850, 150, { color: '#ff6478', vf: 1.9 }),
+        component('q1', 'npn', 840, 330, {}),
+        component('rb', 'resistor', 760, 520, { ohms: 1000 }),
+      ],
+      wires: [
+        wire('w1', 'pi:11', 'rb:A', SIGNAL),
+        wire('w2', 'rb:B', 'q1:B', DATA),
+        wire('w3', 'q1:E', 'pi:6', GROUND),
+        wire('w4', 'pi:1', 'r1:A', POWER),
+        wire('w5', 'r1:B', 'led1:A', '#ff9a70'),
+        wire('w6', 'led1:K', 'q1:C', '#e8b268'),
+      ],
+    },
+  },
 ];
 
 export const SOURCES = [
@@ -335,5 +387,6 @@ export const SOURCES = [
   { title: 'GPIO Zero 基础示例与 BCM 编号', url: 'https://gpiozero.readthedocs.io/en/stable/recipes.html' },
   { title: 'GPIO Zero 外接 SPI ADC', url: 'https://gpiozero.readthedocs.io/en/stable/api_spi.html' },
   { title: 'Bosch BME280 数据手册', url: 'https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme280-ds002.pdf' },
+  { title: 'onsemi 2N3904 数据手册（实物型号参考）', url: 'https://www.onsemi.com/pdf/datasheet/2n3904-d.pdf' },
   { title: 'Wokwi 支持的硬件', url: 'https://docs.wokwi.com/getting-started/supported-hardware' },
 ];

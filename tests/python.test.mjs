@@ -20,7 +20,11 @@ function fixture(extra = {}) {
 }
 
 function run(code, extra = {}) {
-  const f = fixture(extra); f.runner.start(code); f.runner.tick(0); return f;
+  const f = fixture(extra);
+  // Functional assertions should not depend on how the host schedules parallel
+  // Node test files. Budget-specific tests use fixture() and keep the default.
+  f.runner.maxMillisPerTick = 1000;
+  f.runner.start(code); f.runner.tick(0); return f;
 }
 
 test('LED blink executes source and sleeps between pin changes', () => {

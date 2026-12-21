@@ -1,0 +1,23 @@
+// Original SVG miniatures for the searchable component library.
+export function partIcon(type, props = {}, meta = {}) {
+  const color = /^#[0-9a-f]{6}$/i.test(props.color || '') ? props.color : '#e85c65';
+  let body = '';
+  const leads = '<path d="M8 36H28M62 36H82" stroke="#8b9b93" stroke-width="3" fill="none"/>';
+  if (type === 'led' || type === 'rgb_led') body = `<path d="M36 38V57M53 38V52" stroke="#93a59a" stroke-width="3"/><path d="M28 40V23a17 17 0 0 1 34 0v17z" fill="${type === 'rgb_led' ? '#b6b9e8' : color}" stroke="#ffffff99" stroke-width="2"/><path d="M34 22q1-10 9-10" stroke="white" stroke-width="3" opacity=".65" fill="none"/>${type === 'rgb_led' ? '<circle cx="36" cy="31" r="4" fill="#e45b6a"/><circle cx="46" cy="31" r="4" fill="#52b978"/><circle cx="56" cy="31" r="4" fill="#568bd8"/>' : ''}`;
+  else if (type === 'resistor') body = `${leads}<rect x="25" y="26" width="40" height="20" rx="6" fill="#dfc99e"/><path d="M33 26v20M43 26v20M53 26v20" stroke="#925b38" stroke-width="4"/>`;
+  else if (type === 'diode') body = `${leads}<rect x="26" y="27" width="38" height="18" rx="4" fill="#b3714a"/><path d="M57 27v18" stroke="#303d38" stroke-width="5"/>`;
+  else if (type === 'button') body = `${leads}<rect x="24" y="15" width="42" height="40" rx="5" fill="#bdcbc2" stroke="#829b8a"/><circle cx="45" cy="35" r="14" fill="#4aa878" stroke="#d3eedc" stroke-width="3"/>`;
+  else if (type === 'switch') body = `${leads}<rect x="22" y="19" width="46" height="34" rx="4" fill="#6b8274"/><rect x="28" y="25" width="34" height="22" rx="3" fill="#253c2f"/><rect x="30" y="23" width="15" height="26" rx="3" fill="#c2d1c7"/>`;
+  else if (type === 'npn') body = '<path d="M31 34L23 57M45 34V59M59 34L67 57" stroke="#8fa299" stroke-width="3"/><path d="M22 38V22Q22 5 45 5Q68 5 68 22V38z" fill="#3a5143"/><text x="45" y="30" fill="#f2f8f4" font-size="13" text-anchor="middle">NPN</text>';
+  else if (type === 'potentiometer') body = '<path d="M28 42v16M45 42v18M62 42v16" stroke="#899b90" stroke-width="3"/><circle cx="45" cy="29" r="24" fill="#4c7ca1"/><circle cx="45" cy="29" r="15" fill="#d1d9d1"/><path d="M45 15v15" stroke="#405c49" stroke-width="4"/>';
+  else if (type === 'ldr') body = '<path d="M33 40v17M57 40v17" stroke="#8d9e91" stroke-width="3"/><circle cx="45" cy="28" r="22" fill="#d3b976"/><path d="M31 18h22v6H34v6h22v6H34" stroke="#96614f" stroke-width="3" fill="none"/>';
+  else if (type === 'servo') body = '<rect x="18" y="25" width="54" height="30" rx="4" fill="#598eb6"/><rect x="29" y="18" width="32" height="17" rx="3" fill="#79a7ca"/><rect x="40" y="5" width="10" height="41" rx="5" fill="#e8e5cc"/><circle cx="45" cy="25" r="5" fill="#9ba99b"/>';
+  else if (type === 'buzzer') body = '<ellipse cx="45" cy="37" rx="26" ry="21" fill="#2a3b31"/><ellipse cx="45" cy="28" rx="26" ry="20" fill="#4d6354"/><circle cx="45" cy="27" r="5" fill="#15271c"/><text x="27" y="32" fill="#cad8cc" font-size="14">+</text>';
+  else if (type === 'bme280') body = '<rect x="15" y="10" width="60" height="44" rx="5" fill="#4b7ba6"/><rect x="33" y="19" width="24" height="22" rx="3" fill="#c2cdcb"/><circle cx="45" cy="30" r="4" fill="#748784"/><path d="M20 49h50" stroke="#d7cc85" stroke-width="4"/>';
+  else if (meta.visual === 'matrix') body = '<rect x="20" y="8" width="50" height="50" rx="4" fill="#253b31"/>' + Array.from({length:25},(_,i)=>`<circle cx="${27+i%5*9}" cy="${15+Math.floor(i/5)*9}" r="2.7" fill="#8ca99a"/>`).join('');
+  else if (meta.visual === 'neopixel' && type.includes('ring')) body = '<circle cx="45" cy="32" r="22" fill="none" stroke="#354b3e" stroke-width="12"/>' + Array.from({length:10},(_,i)=>`<circle cx="${45+22*Math.cos(i*Math.PI/5)}" cy="${32+22*Math.sin(i*Math.PI/5)}" r="3.5" fill="#d7ded5"/>`).join('');
+  else if (meta.visual === 'strip') body = '<rect x="5" y="20" width="80" height="23" rx="4" fill="#d5ddd5"/>' + [16,35,54,73].map(x=>`<rect x="${x-5}" y="26" width="10" height="11" fill="#f7faf5" stroke="#889e8e"/>`).join('');
+  else if (meta.visual === 'neopixel') body = '<rect x="23" y="11" width="44" height="44" rx="7" fill="#d6ded6" stroke="#899e8e"/><circle cx="45" cy="33" r="14" fill="#f5f6ea"/><rect x="39" y="27" width="12" height="12" fill="#c0c5df"/>';
+  else { const lcd=meta.visual==='lcd'; body=`<rect x="8" y="10" width="74" height="46" rx="5" fill="${lcd?'#527c42':'#47739a'}"/><rect x="16" y="17" width="58" height="30" rx="2" fill="${lcd?'#b1c883':'#1b303a'}"/><path d="M21 24h38M21 31h27M21 38h34" stroke="${lcd?'#678154':'#648f9a'}" opacity=".8" stroke-width="2"/>`; }
+  return `<svg viewBox="0 0 90 64" aria-hidden="true" focusable="false">${body}</svg>`;
+}

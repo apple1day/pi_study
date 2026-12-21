@@ -15,6 +15,9 @@
 | `dist/app.js` | SVG 绘制、交互、代码编辑、项目保存、运行调度 |
 | `dist/simulator.js` | 针脚、元件定义、电路求值、诊断与 I²C 模型 |
 | `dist/python.js` | 教学语法、解释执行、GPIO 适配与协作调度 |
+| `dist/catalog.js` | 搜索、分类与元件预设目录 |
+| `dist/extra-components.js` | 仅接线教学的显示 / 灯光元件定义 |
+| `dist/part-icons.js` | 原创 SVG 元件缩略图 |
 | `dist/lessons.js` | 课程文字、代码、初始元件与导线、参考资料 |
 | `tests/` | 电路模型、运行器、实际课程代码的联调测试 |
 

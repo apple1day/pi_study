@@ -77,7 +77,7 @@ led.on()
 
 | BCM GPIO | 物理针脚 | 课程用途 |
 | --- | --- | --- |
-| 17 | 11 | LED |
+| 17 | 11 | LED、NPN 基极控制 |
 | 27 | 13 | 按钮、交通灯 |
 | 22 | 15 | 交通灯 |
 | 18 | 12 | PWM LED、舵机信号 |
@@ -117,6 +117,8 @@ buzzer = Buzzer(23)
 
 蜂鸣器在界面中显示“响/静音”的逻辑状态，不调用浏览器音频设备。LED 是否亮还取决于接线、极性和电阻，读取 `led.value == 1` 只说明程序请求了激活，不证明电路闭合。
 
+画布中的 LED 采用固定教学方向：**左端 A＋是阳极，右端 K−是阴极**。这些标记对应端点 `led1:A` / `led1:K`，拖动元件不会交换它们。这里的左右属于网页图示约定；实物 LED 的左右取决于摆放方向，不能把图中的左右位置直接当作任意实物的引脚顺序。
+
 **可运行示例：闪烁 LED。**使用“第一颗闪烁的 LED”课程接线：物理 11 经 330Ω 电阻连接 LED 的 A，K 接物理 6 GND。
 
 ```python
@@ -145,6 +147,59 @@ for step in range(11):
     print("占空比", led.value)
     sleep(0.1)
 ```
+
+#### 用已有 GPIO 接口控制 NPN 三极管
+
+NPN 元件属于电路模型，**没有新增 Python 的 `NPN` 或 `Transistor` 类**。在三极管课程中，GPIO17 经 1kΩ 基极电阻连接 B，程序仍然只输出数字高低电平。`LED(17)` 在这里用作已实现的数字 GPIO 输出适配器；变量名 `base` 表示这个 GPIO 接到了三极管基极，并不表示 GPIO 直接给负载 LED 供电。
+
+使用第八课三极管的预接线，以下代码可以直接运行：
+
+```python
+from gpiozero import LED
+from time import sleep
+
+base = LED(17)  # GPIO17（物理11）经1kΩ电阻连接NPN的B
+
+while True:
+    base.on()
+    sleep(1)
+    base.off()
+    sleep(1)
+```
+
+也可以使用 `RPi.GPIO` 的 `GPIO.output(17, GPIO.HIGH)` 和 `GPIO.output(17, GPIO.LOW)` 实现同样的基极控制。亮灯结果仍取决于 B、C、E 的接线和负载回路，读取 `base.value` 只表示 GPIO 的控制值。当前三极管模型限定为低侧数字开关；基极使用中间 PWM 值会报 `NPN_PWM_UNSUPPORTED` 并关断。不要用它验证模拟放大、增益、PWM 开关速度或实际负载驱动能力。具体连接和诊断见 [模拟范围](SIMULATION_LIMITS.md)。
+
+#### 共阴 RGB LED：分别控制三个通道
+
+RGB 元件把 R、G、B 三个 LED 通道的阴极合并到 K。将 K 接 GND，R/G/B 各自串联一只限流电阻，再连接对应 GPIO；不要用一只公共电阻代替三个通道的限流。以下示例使用 BCM17/27/22，即物理 11/13/15：
+
+```python
+from gpiozero import PWMLED
+from time import sleep
+
+red = PWMLED(17)
+green = PWMLED(27)
+blue = PWMLED(22)
+
+while True:
+    red.value = 1
+    green.value = 0
+    blue.value = 0
+    sleep(1)
+
+    red.value = 0
+    green.value = 0.5
+    blue.value = 1
+    sleep(1)
+```
+
+这仍是三个已实现的 `PWMLED` 对象。只需开关颜色时，也可以使用三个 `LED` 对象的 `on()`/`off()`。当前运行器没有 `RGBLED` 类，也没有自动把三个 Python 变量绑定到一颗 RGB 元件；通道是否发光取决于真实的模拟接线与电流。画面的混色与 PWM 平均亮度是教学效果，不是色度、频谱或光功率测量。
+
+#### 电位器、光敏电阻与仅接线模块
+
+电位器和光敏电阻由电路模型计算电阻及节点电压，没有对应的新 Python 设备类。Raspberry Pi 4 的标准 GPIO 没有内建通用 ADC，本运行器也没有 `analogRead()` 一类模拟量读取接口。把滑动端或分压中点接到 GPIO 后，`GPIO.input()` / `Button` 一类接口只能得到模型阈值判断后的数字状态，不能返回连续的电压或光照测量值。需要模拟量采样的实物方案应另接 ADC；当前模型没有实现外接 ADC 的转换协议和读取接口。
+
+元件库中标为“仅接线”的显示屏、NeoPixel 等模块用于认识引脚和连接，未提供显示驱动、像素写入或相应总线响应。添加它们不会自动启用 `neopixel`、显示库、`spidev` 或其他 Python 包；现有导入白名单及不支持 API 的报错规则保持不变。支持的 I²C 地址识别仍以 BME280/SSD1306 等已实现模型为准，不能靠导线完整就推断一个仅接线模块会响应扫描。
 
 ### 4.2 Button
 
