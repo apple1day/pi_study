@@ -47,7 +47,7 @@ const trafficProject = { components: [], wires: [] };
   );
 });
 
-import { ROVER_LESSONS } from './rover-lessons.js?v=1.2.0';
+import { ROVER_LESSONS } from './rover-lessons.js?v=1.3.0';
 
 const CORE_LESSONS = [
   {

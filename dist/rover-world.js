@@ -1,3 +1,5 @@
+import { validateRoverControls } from './rover-controls.js?v=1.3.0';
+
 /** A small, deterministic differential-drive teaching world. Distances are centimetres. */
 const TAU = Math.PI * 2;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -26,7 +28,7 @@ export function validateRoverConfig(raw) {
   if (radius >= cellSize / 2) throw new Error('小车半径必须小于半个格子。');
   for (const key of ['leftMotorId', 'rightMotorId', 'sensorId']) if (!identifier(raw[key])) throw new Error(`小车元件标识 ${key} 无效。`);
   if (raw.leftMotorId === raw.rightMotorId) throw new Error('左右电机必须是两个不同元件。');
-  return {scenario:raw.scenario, leftMotorId:raw.leftMotorId, rightMotorId:raw.rightMotorId, sensorId:raw.sensorId, map:[...map], start:{...start, heading:angle(heading)}, goal, cellSize, maxSpeed:number('maxSpeed', 1, 60, 30), wheelBase:number('wheelBase', 8, 30, 16), radius};
+  return {scenario:raw.scenario, leftMotorId:raw.leftMotorId, rightMotorId:raw.rightMotorId, sensorId:raw.sensorId, map:[...map], start:{...start, heading:angle(heading)}, goal, cellSize, maxSpeed:number('maxSpeed', 1, 60, 30), wheelBase:number('wheelBase', 8, 30, 16), radius, controls:validateRoverControls(raw.controls)};
 }
 
 export class RoverWorld {

@@ -20,12 +20,16 @@ Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python �
 | [`dist/rover-lessons.js`](../dist/rover-lessons.js) | 三门小车课程的代码、硬件接线、地图与初始场景；与原八课组合为 11 课 |
 | [`dist/rover-world.js`](../dist/rover-world.js) | `RoverWorld`、`validateRoverConfig`；理想差速积分、格网碰撞、几何测距、场景只读数据 |
 | [`dist/rover-view.js`](../dist/rover-view.js) | 小车世界的 SVG 展示；不直接设置电机速度或运行 A* |
+| [`dist/rover-controls.js`](../dist/rover-controls.js) | 试车参数默认值与校验、方向命令和可执行 Python 短程序生成；不直接推进世界 |
+| [`dist/rover-wiring.js`](../dist/rover-wiring.js) | 从当前导线网络生成分组接线学习模型与 SVG，映射 BCM / 物理针和端子 |
 | [`tests/circuit.test.mjs`](../tests/circuit.test.mjs) | 电路单元测试 |
 | [`tests/python.test.mjs`](../tests/python.test.mjs) | 运行器独立测试，使用可控的 GPIO callbacks |
 | [`tests/lessons.test.mjs`](../tests/lessons.test.mjs) | 课程代码与电路连接的集成测试 |
 | [`tests/catalog.test.mjs`](../tests/catalog.test.mjs) | 元件目录到模型的实例化约束、RGB 源码联调与仅接线模块的能力边界 |
 | [`tests/rover-world.test.mjs`](../tests/rover-world.test.mjs) | 地图、差速运动、碰撞和测距等世界行为 |
 | [`tests/rover-lessons.test.mjs`](../tests/rover-lessons.test.mjs) | 三门课程的 Python→电路→世界闭环，断线停止、避障和 A* 改图行为 |
+| [`tests/rover-controls.test.mjs`](../tests/rover-controls.test.mjs) | 试车代码经运行器、电路和世界执行后的方向、停止、断线和引脚修改 |
+| [`tests/rover-wiring.test.mjs`](../tests/rover-wiring.test.mjs) | 接线学习模型的真实连通、断线、反接、BCM 映射与 SVG 文本处理 |
 | [`package.json`](../package.json) | ES module 声明与 Node 测试入口，无应用依赖安装步骤 |
 
 `dist/` 当前直接存放可部署源码，文件名虽然叫 dist，但不是需要从另一套源文件生成的构建产物。网页使用本地 CSS、JavaScript 与代码绘制的 SVG，不需要打包器或第三方前端框架。
@@ -219,10 +223,24 @@ LED 的 A/K 端点 ID 与位置在极性标注更新中保持不变，旧项目 
 | `maxSpeed` | 归一化轮速 1 对应的 cm/s，1～60，默认 30 |
 | `wheelBase` | 左右轮距厘米数，8～30，默认 16 |
 | `radius` | 圆形车体半径厘米数，4～15，默认 8，且小于半格 |
+| `controls` | 可选试车设置；旧项目缺省时补齐默认值，具体字段见下表 |
 
 `validateRoverConfig()` 验证并复制这些参数；世界位置 x/y 使用厘米，heading 使用弧度，地图 row/col 从 0 开始。坐标 x 向右、y 向下，heading=0 朝右，正角在画面中顺时针。元件位置 x/y 仍是电路 SVG 坐标，与小车世界坐标无关。
 
 `map/start/goal` 和接线随项目 JSON 保存；瞬时位姿、走过的轨迹、测距缓存和 Python 变量不作为程序断点存档。没有 `rover` 配置时只运行普通实验台，添加一个电机图形不会自动创建世界。
+
+`controls` 由 `validateRoverControls()` 校验并复制，不接收代码字符串或任意可执行表达式：
+
+| 字段 | 默认值 | 范围与作用 |
+| --- | ---: | --- |
+| `leftForward` / `leftBackward` | 17 / 18 | 左电机 `Motor` 的两个 BCM 引脚 |
+| `rightForward` / `rightBackward` | 22 / 23 | 右电机 `Motor` 的两个 BCM 引脚 |
+| `standby` | 27 | `DigitalOutputDevice` 控制 STBY 的 BCM 引脚 |
+| `speed` | 40 | 常规方向动作的百分比，0–100 |
+| `duration` | 1 | 单次动作的仿真秒数，0.1–10 |
+| `leftSpeed` / `rightSpeed` | 40 / 40 | 自定义左右速度百分比，−100–100 |
+
+五个 BCM 字段须为 0–27 内的不同整数。设置改变的是生成代码使用的 GPIO，不改变项目导线或编辑器里的任意原程序。UI 以 −180–180° 展示初始朝向，保存到 `start.heading` 时换算为弧度；车体参数经原世界校验后应用并复位。
 
 ## 5. `Circuit` 接口与电路求值
 
@@ -458,6 +476,14 @@ const firstFrame = circuit.evaluate();
 
 世界坐标和 `arena` 字段是理想真值，地图是用户已知的静态格网。Python A* 负责计算路线，world 只存储展示路径；路线可以显示但车辆仍可能因电路断线不动。这条分离是闭环联调的重要约束，也说明本课不含 SLAM。
 
+### 接线详图与试车命令
+
+`roverWiringModel(project, result, controls)` 根据项目端点和当前导线构建连接关系，把期望连接与实际路径一起提供给 UI。`roverWiringSVG()` 只负责按分组渲染；端点的 `data-wiring-endpoint` 交给已有电路编辑入口，并明确重置待接状态，从所点端子开始新线；关联导线交给已有选择/删除流程。详图不是第二套电路求值器，也不能替代 `Circuit` 的电压、故障和驱动判定。
+
+`roverCommand(action, settings)` 返回动作名称、左右归一化命令以及完整 Python 源码。UI 使用同一个 `PythonRunner` 启动短程序，停止已有控制但保留当前世界位姿；原编辑器源码仍单独保存。接下来的推进顺序与普通小车程序相同，因而 VM、STBY、方向线和 M1/M2 都能影响试车结果。完成、停止或出错时沿用小车 GPIO 复位逻辑。
+
+显式“写入编辑器”把生成文本放入编辑器，并保留最近一次替换前文本供“撤回原代码”恢复；备份只在当前会话使用，刷新或切换课程会清空。这不是完整代码版本管理。普通项目撤销/重做仍恢复电路及小车配置，不能据此自动恢复任意编辑器历史。修改控制参数会停止当前动作并保留位姿，包括输入不合法值的情况；应用车体参数则停止控制并重新配置世界。试车控制与原程序运行互斥。
+
 ## 8. 本地保存、导入与导出
 
 ### 保存内容
@@ -498,11 +524,11 @@ localStorage 键为 `pi-lab-learning-v1`，数据大致为：
 | 导线 ID | 按导入顺序重建为 `wire_0` 等 |
 | 标题 | 转成字符串并截到 80 个单元 |
 | lessonId | 未知 ID 归入 blank 自由实验 |
-| project.rover | 若存在，交给 `validateRoverConfig()` 检查地图、起终点、实例 ID 和几何参数；不保存运行中的真实位置或 Python 状态 |
+| project.rover | 若存在，交给 `validateRoverConfig()` 检查地图、起终点、实例 ID、几何参数及试车 controls；缺省 controls 使用默认值；不保存运行中的真实位置或 Python 状态 |
 
 `Circuit.setProject()` 不执行上述完整校验。开发者直接构造项目时仍需保证 ID、端点、参数和数量合理。模型内部另有 100 元件/400 导线的处理截断，它不是 UI 导入上限，也不应作为扩容承诺。
 
-代码编辑与电路撤销是分开的：项目历史保存 components/wires 的快照；代码使用编辑器文本状态。新增 UI 行为时不要假设撤销一次可以同时恢复代码和电路。
+代码编辑与电路撤销是分开的：项目历史保存 components/wires 和可选 rover 配置的快照；代码使用编辑器文本状态。试车写入有单独的撤回入口。新增 UI 行为时不要假设撤销一次可以同时恢复代码和电路。
 
 ## 9. 如何新增一个元件
 

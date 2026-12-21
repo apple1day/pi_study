@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#12251e">
   <title>Pi Lab · 树莓派 4B 元件实验台</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23168663'/%3E%3Cpath d='M18 45V20h14a8 8 0 0 1 0 16H18m26-16v25' fill='none' stroke='white' stroke-width='6'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./styles.css?v=1.2.0">
+  <link rel="stylesheet" href="./styles.css?v=1.3.0">
 </head>
 <body>
   <header class="topbar">
@@ -33,11 +33,38 @@
           <div id="pinoutPanel" class="pinout-panel" hidden></div>
           <section id="roverPanel" class="rover-panel" hidden aria-label="小车模拟场景">
             <div class="rover-heading"><div><span class="rover-kicker">ROBOTICS LAB</span><strong id="roverTitle">小车场景</strong></div><button id="roverReset" class="button small">复位位置</button></div>
+            <div class="rover-workspace-tabs" role="tablist" aria-label="小车学习视图"><button id="roverDriveTab" data-rover-pane="drive" class="active" role="tab" aria-selected="true" aria-controls="roverDrivePane">试车控制</button><button id="roverWiringTab" data-rover-pane="wiring" role="tab" aria-selected="false" aria-controls="roverWiringPane">接线详图</button><span>先看连接，再改变运动</span></div>
+            <div id="roverDrivePane" role="tabpanel" aria-labelledby="roverDriveTab">
             <div class="rover-tools" aria-label="场景编辑"><button data-rover-mode="observe" class="active">观察</button><button data-rover-mode="goal">设置终点</button><button data-rover-mode="obstacle">编辑障碍</button><span id="roverEditHint">运行后观察距离和轮速</span></div>
             <div class="rover-map-wrap"><svg id="roverSvg" role="group" aria-label="小车、障碍物、规划路线与实际轨迹" viewBox="-4 -4 308 208"></svg></div>
             <div class="rover-legend"><span><i class="planned"></i>规划路线</span><span><i class="travelled"></i>实际轨迹</span><span><i class="sonar"></i>前方测距</span><span id="roverPathCount">尚未规划</span></div>
             <div class="rover-telemetry"><div><span>前方距离</span><strong id="roverDistance">—</strong></div><div><span>左轮 / 右轮</span><strong id="roverWheels">0% / 0%</strong></div><div><span>位置 x / y</span><strong id="roverPosition">—</strong></div><div><span>碰撞接触</span><strong id="roverCollisions">0 次</strong></div></div>
             <p id="roverStatus" class="rover-status" role="status">点击运行，观察程序控制小车。</p><p id="roverScope" class="rover-scope"></p>
+            <section class="rover-controls" aria-label="小车试车控制">
+              <div class="rover-control-heading"><h3>改变方向，观察两只电机</h3><span>从当前位置试车 · 到时自动停止</span></div>
+              <form id="roverControlForm" novalidate>
+                <div class="rover-control-grid">
+                  <div class="rover-direction-pad" aria-label="小车运动方向"><button type="button" class="direction-forward" data-rover-command="forward">前进</button><button type="button" class="direction-left" data-rover-command="left">左转</button><button type="button" class="direction-stop" data-rover-command="stop">停止</button><button type="button" class="direction-right" data-rover-command="right">右转</button><button type="button" class="direction-backward" data-rover-command="backward">后退</button></div>
+                  <div class="rover-motion-fields"><label>动作速度（%）<input id="roverSpeedInput" data-rover-control="speed" type="number" min="0" max="100" step="5" value="40"></label><label>动作时长（秒）<input id="roverDurationInput" data-rover-control="duration" type="number" min="0.1" max="10" step="0.1" value="1"></label><label>左轮（−100～100%）<input id="roverLeftInput" data-rover-control="leftSpeed" type="number" min="-100" max="100" step="5" value="40"></label><label>右轮（−100～100%）<input id="roverRightInput" data-rover-control="rightSpeed" type="number" min="-100" max="100" step="5" value="40"></label><button type="button" data-rover-command="custom" class="button small rover-custom-run">按左右轮速试车</button></div>
+                </div>
+                <p id="roverControlError" class="rover-form-error" role="alert" hidden></p>
+                <p id="roverCommandSummary" class="rover-control-note">左转：左轮反转、右轮正转。轮速正值前进，负值后退。</p>
+                <details class="rover-settings"><summary>GPIO 接线设置</summary><p>这里使用 BCM 编号。修改后，请到接线详图核对并重新接线；它只影响试车与生成代码。</p><div class="rover-pin-fields"><label>左轮 AIN1<input id="roverLeftForwardInput" data-rover-control="leftForward" type="number" min="0" max="27" step="1" value="17"><small data-control-physical="leftForward"></small></label><label>左轮 AIN2<input id="roverLeftBackwardInput" data-rover-control="leftBackward" type="number" min="0" max="27" step="1" value="18"><small data-control-physical="leftBackward"></small></label><label>右轮 BIN1<input id="roverRightForwardInput" data-rover-control="rightForward" type="number" min="0" max="27" step="1" value="22"><small data-control-physical="rightForward"></small></label><label>右轮 BIN2<input id="roverRightBackwardInput" data-rover-control="rightBackward" type="number" min="0" max="27" step="1" value="23"><small data-control-physical="rightBackward"></small></label><label>驱动 STBY<input id="roverStandbyInput" data-rover-control="standby" type="number" min="0" max="27" step="1" value="27"><small data-control-physical="standby"></small></label></div><p class="rover-control-note">五个 GPIO 不能重复。GPIO0 / GPIO1 常用于 HAT 标识；测距课程还会使用 GPIO24 / GPIO25，请避免冲突。</p></details>
+              </form>
+              <details class="rover-settings" id="roverCodeDetails"><summary>查看对应 Python 操作</summary><div class="rover-code-actions"><label>预览动作<select id="roverPreviewAction"><option value="forward">前进</option><option value="backward">后退</option><option value="left">左转</option><option value="right">右转</option><option value="custom">自定义轮速</option><option value="stop">停止</option></select></label><button id="roverWriteCode" class="button small">写入编辑器</button><button id="roverRestoreCode" class="button small" disabled>撤回原代码</button></div><pre id="roverCodePreview" tabindex="0"></pre><p class="rover-control-note">方向按钮运行这段短程序，保持右侧 main.py 不变。写入编辑器后，点击“运行”会从场景起点执行；可撤回本次写入前的代码。</p></details>
+              <details class="rover-settings"><summary>车体与场景参数</summary><form id="roverPhysicsForm"><div class="rover-physics-fields"><label>满速（cm/s）<input id="roverMaxSpeedInput" type="number" min="1" max="60" step="1" value="30" required></label><label>左右轮距（cm）<input id="roverWheelBaseInput" type="number" min="8" max="30" step="0.5" value="16" required></label><label>车身半径（cm）<input id="roverRadiusInput" type="number" min="4" max="15" step="0.5" value="8" required></label><label>起始朝向（°）<input id="roverHeadingInput" type="number" min="-180" max="180" step="1" value="0" required></label></div><p class="rover-control-note">0° 向右、90° 向下、−90° 向上。轮距越小，同样轮速差转向越快。应用会停止运行并复位到起点。</p><p id="roverPhysicsError" class="rover-form-error" role="alert" hidden></p><button type="submit" class="button small" id="roverApplyPhysics">应用并复位</button></form></details>
+            </section>
+            </div>
+            <section id="roverWiringPane" class="rover-wiring-pane" role="tabpanel" aria-labelledby="roverWiringTab" hidden>
+              <div class="rover-wiring-intro"><div><h3>树莓派如何控制两只电机</h3><p>GPIO 提供控制信号，TB6612 用独立电源驱动电机。点击端子可以进入实际接线编辑。</p></div><button id="roverEditCircuit" class="button small">编辑实际接线</button></div>
+              <div id="roverWiringGroups" class="rover-wiring-groups" aria-label="接线分组"></div>
+              <p id="roverWiringSummary" class="rover-control-note"></p>
+              <div class="rover-wiring-figure"><svg id="roverWiringSvg" viewBox="0 0 1000 600" role="group" aria-label="树莓派、电机驱动器和左右电机的分组接线详图"></svg></div>
+              <div class="rover-wiring-key"><span><i></i>已按约定接通</span><span><i class="missing"></i>需要核对 / 重接</span><span>教学端子布局，以实物模块丝印为准</span></div>
+              <div id="roverWiringDetail" class="rover-wiring-detail" aria-live="polite"></div>
+              <div class="rover-wiring-table-wrap"><table class="rover-wiring-table"><thead><tr><th>状态</th><th>端点与物理针号</th><th>作用 / 对应代码</th><th>操作</th></tr></thead><tbody id="roverWiringRows"></tbody></table></div>
+              <p class="rover-control-note">点击“定位导线”可选中现有连线并删除重接；点击起点端子，再点击目标端子完成连接，Esc 取消。接线详图按试车的 GPIO 设置核对连接，右侧 Python 程序仍以编辑器内容为准。</p>
+            </section>
           </section>
           <div class="bench-status"><span id="runStatus" class="run-status">就绪</span><span id="elapsed">仿真时间 0.00 s</span><span id="projectCounts">0 个元件 · 0 根导线</span><span class="electrical-note">3.3 V 逻辑</span></div>
         </div>
@@ -50,6 +77,6 @@
   <dialog id="infoDialog"><div class="dialog-header"><div><span class="eyebrow" id="dialogEyebrow">PI LAB</span><h2 id="dialogTitle">实验指南</h2></div><button id="closeDialog" aria-label="关闭">×</button></div><div id="dialogBody"></div></dialog>
   <div id="toast" role="status" hidden></div>
   <noscript>此实验台需要浏览器启用 JavaScript。</noscript>
-  <script type="module" src="./app.js?v=1.2.0"></script>
+  <script type="module" src="./app.js?v=1.3.0"></script>
 </body>
 </html>
