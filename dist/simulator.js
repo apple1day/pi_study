@@ -7,7 +7,7 @@
  * by duty cycle, so the displayed voltage/current is a teaching average.
  */
 
-import { WIRING_COMPONENTS } from './extra-components.js';
+import { WIRING_COMPONENTS } from './extra-components.js?v=1.1.1';
 
 const pin = (physical, bcm, label, kind, functions = []) => ({ physical, bcm, label, kind, functions });
 export const PINS = Object.freeze([

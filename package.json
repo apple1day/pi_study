@@ -1,6 +1,6 @@
 {
   "name": "pi4-learning-lab",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "树莓派 4B GPIO、元件接线与 Python 教学模拟器",
   "type": "module",

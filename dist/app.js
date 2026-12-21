@@ -1,8 +1,8 @@
-import { Circuit, PINS, COMPONENTS } from './simulator.js';
-import { PythonRunner, API_SUPPORTED } from './python.js';
-import { LESSONS, SOURCES } from './lessons.js';
-import { PART_CATALOG, PART_CATEGORIES } from './catalog.js';
-import { partIcon } from './part-icons.js';
+import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.1.1';
+import { PythonRunner, API_SUPPORTED } from './python.js?v=1.1.1';
+import { LESSONS, SOURCES } from './lessons.js?v=1.1.1';
+import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.1.1';
+import { partIcon } from './part-icons.js?v=1.1.1';
 
 const $ = id => document.getElementById(id);
 const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
