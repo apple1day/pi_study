@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#12251e">
   <title>Pi Lab · 树莓派 4B 元件实验台</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23168663'/%3E%3Cpath d='M18 45V20h14a8 8 0 0 1 0 16H18m26-16v25' fill='none' stroke='white' stroke-width='6'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./styles.css?v=1.3.0">
+  <link rel="stylesheet" href="./styles.css?v=1.4.0">
 </head>
 <body>
   <header class="topbar">
@@ -22,13 +22,13 @@
       <div class="side-tabs" role="tablist" aria-label="实验导航"><button class="active" id="lessonsTab" role="tab" aria-selected="true">实验课程</button><button id="partsTab" role="tab" aria-selected="false">元件库</button></div>
       <nav id="lessonList" class="lesson-list" aria-label="课程"></nav>
       <section id="partsList" class="parts-panel" hidden aria-label="元件库"><div class="catalog-controls"><label class="catalog-search"><span>⌕</span><input id="partSearch" type="search" placeholder="搜索名称、型号或引脚" aria-label="搜索元件"></label><select id="partCategory" aria-label="元件分类"></select><div class="catalog-caption"><span id="partCount"></span><span>拖入画布 · 或点击添加</span></div></div><div id="partCatalogCards" class="part-catalog"></div></section>
-      <div class="side-bottom"><div class="progress-caption"><span>我的学习进度</span><span id="progressText">0 / 11</span></div><div class="progress-track"><span id="progressBar"></span></div><p>完成后手动标记，保存在此浏览器。</p><button id="newProjectBtn" class="new-project">＋ 空白实验</button></div>
+      <div class="side-bottom"><div class="progress-caption"><span>我的学习进度</span><span id="progressText">0 / 18</span></div><div class="progress-track"><span id="progressBar"></span></div><p>完成后手动标记，保存在此浏览器。</p><button id="newProjectBtn" class="new-project">＋ 空白实验</button></div>
     </aside>
     <main>
       <section class="lesson-header"><div><div class="eyebrow" id="lessonMeta">实验课程 · GPIO 输出</div><h1 id="lessonTitle">点亮第一颗 LED</h1><p id="lessonSubtitle">认识 GPIO，把程序和电路连接起来。</p></div><div class="lesson-header-actions"><button id="lessonGuideBtn" class="button subtle">实验指南</button><button id="completeBtn" class="button">标记学会</button></div></section>
       <section class="lab" aria-label="树莓派模拟实验台">
         <div class="lab-main">
-          <div class="bench-toolbar"><div class="view-tabs"><button id="circuitTab" class="active">电路实验台</button><button id="pinoutTab">40 针引脚图</button><button id="roverTab" hidden>小车场景</button></div><div class="tool-actions"><button id="openPartsBtn" class="add-parts-button" title="打开可拖拽元件库">＋ 元件</button><button id="selectTool" class="icon-button active" title="选择和拖动元件" aria-label="选择工具">选</button><button id="wireTool" class="icon-button" title="依次点击两个接线端子" aria-label="接线工具">线</button><span class="tool-divider"></span><button id="undoBtn" class="icon-button" title="撤销接线或元件修改" aria-label="撤销">撤</button><button id="redoBtn" class="icon-button" title="重做" aria-label="重做">复</button><button id="resetBtn" class="text-tool">重置本课</button></div></div>
+          <div class="bench-toolbar"><div class="view-tabs"><button id="circuitTab" class="active">电路实验台</button><button id="pinoutTab">40 针引脚图</button><button id="roverTab" hidden>小车场景</button><button id="practiceTab" hidden>应用场景</button></div><div class="tool-actions"><button id="openPartsBtn" class="add-parts-button" title="打开可拖拽元件库">＋ 元件</button><button id="selectTool" class="icon-button active" title="选择和拖动元件" aria-label="选择工具">选</button><button id="wireTool" class="icon-button" title="依次点击两个接线端子" aria-label="接线工具">线</button><span class="tool-divider"></span><button id="undoBtn" class="icon-button" title="撤销接线或元件修改" aria-label="撤销">撤</button><button id="redoBtn" class="icon-button" title="重做" aria-label="重做">复</button><button id="resetBtn" class="text-tool">重置本课</button></div></div>
           <div id="canvasWrap" class="canvas-wrap"><div class="canvas-topnote"><span class="model-label">GPIO 教学模拟</span><span>点击端子接线 · 拖动元件调整位置</span></div><svg id="circuitSvg" viewBox="0 0 1100 650" role="group" aria-label="树莓派4B和元器件电路接线图"><defs><pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#cad4d3"/></pattern><filter id="boardShadow"><feDropShadow dx="0" dy="8" stdDeviation="9" flood-opacity=".16"/></filter><filter id="glow"><feGaussianBlur stdDeviation="5"/></filter></defs><rect width="1100" height="650" fill="url(#grid)"/><g id="boardLayer"></g><g id="wireLayer"></g><g id="componentLayer"></g><g id="terminalLayer"></g><g id="pendingLayer"></g></svg><div class="canvas-bottomnote"><span id="wireHint">点击引脚开始接线 · Esc 取消</span><div class="wire-colors" aria-label="导线颜色"><button data-color="#e8953c" class="selected" style="--wire-color:#e8953c" aria-label="橙色导线"></button><button data-color="#cf5a68" style="--wire-color:#cf5a68" aria-label="红色导线"></button><button data-color="#4b8bb7" style="--wire-color:#4b8bb7" aria-label="蓝色导线"></button><button data-color="#247f66" style="--wire-color:#247f66" aria-label="绿色导线"></button><button data-color="#526171" style="--wire-color:#526171" aria-label="灰色导线"></button></div></div><div id="pinTooltip" class="pin-tooltip" hidden></div><div class="drop-prompt">松开放置元件</div></div>
           <div id="pinoutPanel" class="pinout-panel" hidden></div>
           <section id="roverPanel" class="rover-panel" hidden aria-label="小车模拟场景">
@@ -66,6 +66,45 @@
               <p class="rover-control-note">点击“定位导线”可选中现有连线并删除重接；点击起点端子，再点击目标端子完成连接，Esc 取消。接线详图按试车的 GPIO 设置核对连接，右侧 Python 程序仍以编辑器内容为准。</p>
             </section>
           </section>
+          <section id="practicePanel" class="practice-panel" hidden aria-label="生活应用与机械场景">
+            <div class="practice-heading"><div><span class="rover-kicker">MAKE IT MOVE · MAKE IT WORK</span><h2 id="practiceTitle">应用场景</h2></div><button id="practiceEditCircuit" class="button small">编辑实际接线</button></div>
+            <div class="practice-tabs" role="tablist" aria-label="应用学习视图"><button id="practiceObserveTab" data-practice-pane="observe" role="tab" aria-selected="true" aria-controls="practiceObservePane" class="active">演示与控制</button><button id="practiceWiringTab" data-practice-pane="wiring" role="tab" aria-selected="false" aria-controls="practiceWiringPane">接线详图</button><span>改变输入，观察程序与机构响应</span></div>
+            <div id="practiceObservePane" role="tabpanel" aria-labelledby="practiceObserveTab">
+              <div class="practice-figure"><svg id="practiceSvg" viewBox="0 0 840 360" role="img" aria-label="由电路实际输出驱动的应用场景"></svg></div>
+              <div id="practiceTelemetry" class="practice-telemetry"></div>
+              <p id="practiceStatus" class="practice-status" role="status"></p><p id="practiceScope" class="practice-scope"></p>
+              <section id="practiceInputs" class="practice-inputs" aria-label="改变场景输入"></section>
+              <section id="mechanismControls" class="mechanism-controls" aria-label="机械动作与参数">
+                <div class="practice-section-heading"><h3>调整参数，试动机构</h3><span>试动保持 main.py 原样</span></div>
+                <form id="mechanismControlForm" novalidate>
+                  <div class="mechanism-fields">
+                    <label><span id="mechanismTargetLabel">目标角度（°）</span><input id="mechanismTargetAngle" data-mechanism-control="targetAngle" type="number" min="0" max="180" step="1" value="90"></label>
+                    <label data-mechanism-dual><span>俯仰目标（°）</span><input id="mechanismSecondAngle" data-mechanism-control="secondAngle" type="number" min="0" max="180" step="1" value="90"></label>
+                    <label>单程时长（秒）<input id="mechanismMoveSeconds" data-mechanism-control="moveSeconds" type="number" min="0.1" max="5" step="0.1" value="1"></label>
+                    <label>到位停留（秒）<input id="mechanismHoldSeconds" data-mechanism-control="holdSeconds" type="number" min="0" max="5" step="0.1" value="0.5"></label>
+                  </div>
+                  <div class="mechanism-actions"><button type="button" data-mechanism-command="open">张开</button><button type="button" data-mechanism-command="close">闭合</button><button type="button" data-mechanism-command="target" class="primary">到目标角度</button><button type="button" data-mechanism-command="cycle">开合演示</button><button type="button" data-mechanism-command="stop" class="stop">停止输出</button></div>
+                  <p id="mechanismError" class="rover-form-error" role="alert" hidden></p>
+                  <p id="mechanismCommandSummary" class="practice-note"></p>
+                  <details class="practice-settings"><summary>开合范围与 GPIO</summary><p>试动使用 BCM 编号。修改 GPIO 后需重接信号线；本表参数只作用于试动和生成的代码。</p><div class="mechanism-fields">
+                    <label><span id="mechanismOpenLabel">张开角度（°）</span><input id="mechanismOpenAngle" data-mechanism-control="openAngle" type="number" min="0" max="180" step="1" value="120"></label>
+                    <label><span id="mechanismClosedLabel">闭合角度（°）</span><input id="mechanismClosedAngle" data-mechanism-control="closedAngle" type="number" min="0" max="180" step="1" value="30"></label>
+                    <label>主轴 GPIO<input id="mechanismPin" data-mechanism-control="pin" type="number" min="0" max="27" step="1" value="18"><small data-mechanism-physical="pin"></small></label>
+                    <label data-mechanism-dual>俯仰 GPIO<input id="mechanismSecondPin" data-mechanism-control="secondPin" type="number" min="0" max="27" step="1" value="19"><small data-mechanism-physical="secondPin"></small></label>
+                  </div></details>
+                  <details class="practice-settings" id="mechanismObjectSettings"><summary>物块与开口尺寸</summary><div class="mechanism-fields"><label>物块宽度<input id="mechanismObjectWidth" data-mechanism-control="objectWidth" type="number" min="5" max="100" step="1" value="30"></label><label>最大开口<input id="mechanismMaxGap" data-mechanism-control="maxGap" type="number" min="20" max="120" step="1" value="70"></label><label class="practice-check"><input id="mechanismObjectPresent" data-mechanism-control="objectPresent" type="checkbox" checked>显示参照物块</label></div><p>使用场景尺寸单位。物块仅帮助观察几何接触，不会阻挡舵机，不模拟夹紧力或抓取成功。</p></details>
+                </form>
+                <details class="practice-settings" id="mechanismCodeDetails"><summary>查看对应 Python 操作</summary><div class="practice-code-actions"><label>预览动作<select id="mechanismPreviewAction"><option value="open">张开</option><option value="close">闭合</option><option value="target">到目标角度</option><option value="cycle">开合演示</option></select></label><button id="mechanismWriteCode" class="button small">写入编辑器</button><button id="mechanismRestoreCode" class="button small" disabled>撤回原代码</button></div><pre id="mechanismCodePreview" tabindex="0"></pre><p class="practice-note">动作按钮执行这段 Python，并通过真实接线驱动舵机。完成后保持最后输出；“停止输出”释放 GPIO。写入编辑器会替换 main.py，可撤回。</p></details>
+              </section>
+            </div>
+            <section id="practiceWiringPane" class="practice-wiring-pane" role="tabpanel" aria-labelledby="practiceWiringTab" hidden>
+              <h3>树莓派 → 舵机 → 机械动作</h3><p class="practice-note">树莓派提供 3.3V 控制信号，独立 5V 电源给舵机供电。两路电源共享 GND；外接 5V 正极不接 Pi 电源针。</p>
+              <div class="practice-wiring-figure"><svg id="practiceWiringSvg" viewBox="0 0 840 330" role="group" aria-label="树莓派与舵机的信号、独立供电和共地接线"></svg></div>
+              <p id="practiceWiringSummary" class="practice-note"></p>
+              <div class="rover-wiring-table-wrap"><table class="rover-wiring-table"><thead><tr><th>状态</th><th>实际端点与物理针号</th><th>作用 / 对应代码</th><th>编辑</th></tr></thead><tbody id="practiceWiringRows"></tbody></table></div>
+              <p class="practice-note">接线详图按照试动 GPIO 参数核对实际导线。点击端子进入接线编辑，再点击目标端子完成连线；点击“定位导线”可选中并删除已有连线。按钮、传感器等完整连接见“电路实验台”和底部“接线表”。</p>
+            </section>
+          </section>
           <div class="bench-status"><span id="runStatus" class="run-status">就绪</span><span id="elapsed">仿真时间 0.00 s</span><span id="projectCounts">0 个元件 · 0 根导线</span><span class="electrical-note">3.3 V 逻辑</span></div>
         </div>
         <section class="code-pane" aria-label="Python代码编辑器"><div class="code-toolbar"><div class="file-tab"><span class="python-dot">Py</span> main.py</div><button id="downloadCodeBtn" title="下载 Python 代码">下载 .py</button></div><div class="code-info"><span>Python 教学子集</span><button id="apiHelpBtn">支持的语法</button></div><div class="editor"><pre id="lineNumbers" class="line-numbers" aria-hidden="true"></pre><div class="code-area"><pre id="codePaint" aria-hidden="true"></pre><textarea id="codeEditor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Python代码" wrap="off"></textarea></div></div><div class="execution-bar"><button id="runBtn" class="run-button"><span>▶</span> 运行</button><button id="stopBtn" class="button small" title="停止并复位GPIO">停止</button><button id="stepBtn" class="button small" title="暂停时推进0.1秒仿真">步进</button><label class="speed-control"><span>速度</span><select id="speedSelect" aria-label="仿真速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label></div><div class="editor-note"><span>BCM 编号：GPIO17 = 物理第 11 针</span><kbd>Ctrl / ⌘ + Enter</kbd></div></section>
@@ -77,6 +116,6 @@
   <dialog id="infoDialog"><div class="dialog-header"><div><span class="eyebrow" id="dialogEyebrow">PI LAB</span><h2 id="dialogTitle">实验指南</h2></div><button id="closeDialog" aria-label="关闭">×</button></div><div id="dialogBody"></div></dialog>
   <div id="toast" role="status" hidden></div>
   <noscript>此实验台需要浏览器启用 JavaScript。</noscript>
-  <script type="module" src="./app.js?v=1.3.0"></script>
+  <script type="module" src="./app.js?v=1.4.0"></script>
 </body>
 </html>

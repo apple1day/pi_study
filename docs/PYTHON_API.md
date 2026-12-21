@@ -265,7 +265,7 @@ servo = Servo(18, initial_value=0)
 
 `min_pulse_width`、`max_pulse_width` 和 `frame_width` 可以被接收，但没有用于生成 PWM 时序或校准角度。`value=None`、`detach()`、`AngularServo` 没有实现。虽然对象有通用 `is_active` 属性，它只是 `value` 的布尔结果，不适合判断舵机是否接线或供电；在中位 `value=0` 时会是 `False`。
 
-电路模型要求舵机 VCC 有 5V、GND 共地、SIG 连接到已配置为输出的 GPIO。没有供电或缺少地线时不会按正常连接显示。
+电路模型要求舵机 VCC 供电在 4.5–5.5V、GND 与 Pi 共地、SIG 网络恰有一个已配置为输出的 GPIO，并且没有全局电气故障；课程默认使用 5V。没有供电、缺少地线、未配置输出或供电错误时不按正常驱动显示。这个范围是模型约定，实物按其规格确认。
 
 **可运行示例：三个位置。**使用舵机课程接线：VCC 接物理 2，GND 接物理 6，SIG 接物理 12。
 
@@ -282,6 +282,10 @@ servo.max()
 ```
 
 这只是位置教学映射，不模拟机械负载、堵转、供电电流和真实脉宽抖动。
+
+第 12–15 课沿用相同 `Servo` 接口，用独立 5V 电源供电，机械场景读取电路角度。教学角度可转换为 `servo.value = angle / 90 - 1`；夹爪默认 30° 闭合、120° 打开，道闸默认 0° / 90°，云台第二轴为 `Servo(19)`。缓慢动作由 Python 插值与 `sleep` 组成，不是新增的真实速度 API。
+
+机械试动参数生成普通可读 Python，再通过原运行器和电路执行；不会给 `Servo` 增加夹力、抓取成功或摄像头能力。正常完成有限程序会保留末次输出，点击页面停止则清除 GPIO。场景保留最后姿态并标记未驱动只是显示约定，不能推断实物断电后的姿态。操作与具体接线见 [MECHANISMS_AND_SCENARIOS.md](MECHANISMS_AND_SCENARIOS.md)。
 
 ### 4.4 DigitalOutputDevice
 
@@ -386,7 +390,7 @@ print(sonar.distance)
 
 模型回调必须给出有效的非负米制距离。缺少测距模型、供电错误、TRIG/ECHO 接线错误或不安全的分压都会导致明确的 `OSError`，不会拿固定假距离继续驾驶。小车场景由场地几何提供距离；普通电路场景下 HC-SR04 使用手动教学距离参数。
 
-第九至十一课的精确接线、独立电源与 ECHO 分压见 [ROVER_GUIDE.md](ROVER_GUIDE.md)。
+第九至十一课的精确接线、独立电源与 ECHO 分压见 [ROVER_GUIDE.md](ROVER_GUIDE.md)。第 14 课道闸复用 `DistanceSensor`，独立传感器的距离来自可调 `props.distanceCm`；默认 30cm / 45cm 双阈值分别对应 `0.30` / `0.45` 米。它没有读取真实车辆或物体。
 
 ## 5. `RPi.GPIO` 教学接口
 

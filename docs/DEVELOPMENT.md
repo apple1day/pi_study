@@ -18,13 +18,18 @@
 | `dist/catalog.js` | 搜索、分类与元件预设目录 |
 | `dist/extra-components.js` | 仅接线教学的显示 / 灯光元件定义 |
 | `dist/part-icons.js` | 原创 SVG 元件缩略图 |
-| `dist/lessons.js` | 组合基础课程与小车课程、参考资料 |
+| `dist/lessons.js` | 组合基础八课、小车三课、实用七课与参考资料 |
 | `dist/rover-components.js` | 小车四类元件的端子、默认值与范围 |
 | `dist/rover-lessons.js` | 三个小车案例的代码、接线与地图 |
 | `dist/rover-world.js` | 地图校验、差速积分、碰撞和射线测距；不负责规划 |
 | `dist/rover-view.js` | 场景 SVG 绘制；不改变位置或替代码规划 |
 | `dist/rover-controls.js` | 试车设置校验、方向命令和可执行 Python 预览生成 |
 | `dist/rover-wiring.js` | 基于当前导线的分组接线学习模型、BCM 映射与详图 SVG |
+| `dist/mechanism-components.js` | 独立 5V 电源定义、P/N 与模型范围 |
+| `dist/mechanism-world.js` | 机构配置校验与舵机角度到几何姿态的映射；不模拟夹持力 |
+| `dist/mechanism-controls.js` | 机械试动 Python 生成，从当前姿态插值到参数目标 |
+| `dist/practical-lessons.js` | 夹爪、按钮、道闸、云台、夜灯、门磁、RGB 七课与输入描述 |
+| `dist/practice-view.js` | 应用场景与机械接线 SVG，按当前导线生成连通与定位数据 |
 | `examples/rover_avoidance.py` | 实机 CPython 参考，带退出清理，不由浏览器执行 |
 | `tests/` | 电路模型、运行器、实际课程代码的联调测试 |
 
@@ -57,7 +62,7 @@ npm test
 
 ### 添加课程
 
-基础课程在 `lessons.js` 的 `CORE_LESSONS` 中增加，小车课程在 `rover-lessons.js` 的 `ROVER_LESSONS` 中增加唯一 `id`、标题、教学文字、`code` 和 `project`。优先复用已实现元件与 Python API。接线使用物理端点，代码使用对应的 BCM 编号。为课程添加能验证行为的联调测试，例如断开关键导线后不应继续显示成功。
+基础课程在 `lessons.js` 的 `CORE_LESSONS` 中增加，小车课程在 `rover-lessons.js` 的 `ROVER_LESSONS`、机械及实用场景在 `practical-lessons.js` 的 `PRACTICAL_LESSONS` 中增加唯一 `id`、标题、教学文字、`code` 和 `project`。优先复用已实现元件与 Python API。接线使用物理端点，代码使用对应的 BCM 编号。为课程添加能验证行为的联调测试，例如断开关键导线后不应继续显示成功。
 
 ### 添加元件
 
@@ -72,6 +77,14 @@ npm test
 方向按钮通过 `rover-controls.js` 生成 Python，再由原运行器配置 GPIO；不要在按钮事件中直接给 `RoverWorld.step()` 填入期望轮速。电路断线、STBY、VM 和电机极性必须继续影响结果。新增可视化参数时，同步设置校验、项目导入、草稿、撤销与说明，并保持原编辑器代码与试车代码的边界。
 
 `rover-wiring.js` 根据当前导线网络展示连通关系，接线编辑仍交给 `app.js` 的真实端点流程。新增教学分组时验证断线、改 GPIO 和通过中间端点连接的路径，不能只按预设课程返回固定的“已连接”。SVG 中的动态文本与属性须转义，不能把导入项目内容当作标记执行。
+
+### 扩展机械与常见场景
+
+机械控制从 `mechanism-controls.js` 生成 Python，运行器输出 GPIO，`Circuit` 求值后 `MechanismWorld` 再读取 Servo 状态。按钮事件不能直接把目标角度写进世界，供电与信号错误必须影响驱动。物块是几何示意，不添加假夹力、假抓取成功或物体检测回调。
+
+参数变化需要同时考虑校验、当前试动停止、源码预览、草稿、导入和撤销。右侧原源码只在显式写入时替换，撤回保留写入前文本。双轴表单拒绝重复 GPIO，但运行器不具有真实 GPIO Zero 的完整资源占用检查；不要把没有异常当作符合真实库行为。
+
+常见场景通过实际元件输入驱动源码：按钮为瞬时按住，门磁为保持开关，HC-SR04 用教学距离，LDR 只改变阻值。只有新增并验证了对应模型与接口，才能宣称支持 ADC、lux、磁场、音频或图像。
 
 ### 修改项目格式
 
@@ -89,7 +102,7 @@ npm test
 
 v1.1.1 针对一次实际发布问题增加资源版本：生产浏览器已加载新 `app.js`，但仍使用旧 `styles.css`，导致新元件目录和极性标注缺少相应样式。网页代码更新与样式更新必须作为同一版本交付。
 
-`index.html` 中的样式和入口脚本使用 `styles.css?v=1.3.0`、`app.js?v=1.3.0`；模块之间的相对导入也携带同一版本，例如 `./catalog.js?v=1.3.0`。查询参数改变资源请求 URL，让新发布与旧版缓存地址分开。它不是项目 JSON 格式版本，也不会修改浏览器中的实验草稿。
+`index.html` 中的样式和入口脚本使用 `styles.css?v=1.4.0`、`app.js?v=1.4.0`；模块之间的相对导入也携带同一版本，例如 `./catalog.js?v=1.4.0`。查询参数改变资源请求 URL，让新发布与旧版缓存地址分开。它不是项目 JSON 格式版本，也不会修改浏览器中的实验草稿。
 
 后续发布涉及资源变更时，按以下顺序处理：
 
@@ -106,7 +119,7 @@ v1.1.1 已在生产浏览器确认加载版本化样式，元件目录、分类�
 
 ### 已有 Sites 网页
 
-GitHub 仓库提交与已发布的 Sites 网页是独立的发布过程。GitHub main 更新本身不会自动更新既有网页。v1.3.0 沿用独立的静态发布流程同步同一套源码；以后也应把对应提交的 `dist/` 部署到目标站点，并记录版本。
+GitHub 仓库提交与已发布的 Sites 网页是独立的发布过程。GitHub main 更新本身不会自动更新既有网页。v1.4.0 沿用独立的静态发布流程同步同一套源码；以后也应把对应提交的 `dist/` 部署到目标站点，并记录版本。
 
 ## 源码分发与目录约定
 
@@ -116,7 +129,7 @@ GitHub 仓库提交与已发布的 Sites 网页是独立的发布过程。GitHub
 
 ## 后续扩展方向
 
-以下内容是后续开发方向，**尚未在 v1.3.0 中实现**：
+以下内容是后续开发方向，**尚未在 v1.4.0 中实现**：
 
 - OLED 像素 / 字符绘制协议与帧缓冲。
 - BME280 初始化、原始采样值和校准补偿流程。

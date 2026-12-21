@@ -17,11 +17,19 @@ Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python �
 | [`dist/simulator.js`](../dist/simulator.js) | `PINS`、`COMPONENTS`、`Circuit`；接线图求值、元件状态、电气诊断、I²C 部分行为 |
 | [`dist/python.js`](../dist/python.js) | `PythonRunner`、`PythonError`、`API_SUPPORTED`；解析 Python 教学子集并调度 callbacks |
 | [`dist/lessons.js`](../dist/lessons.js) | `LESSONS`、`SOURCES`；课程目标、说明、可编辑代码、预接线项目和参考链接 |
-| [`dist/rover-lessons.js`](../dist/rover-lessons.js) | 三门小车课程的代码、硬件接线、地图与初始场景；与原八课组合为 11 课 |
+| [`dist/rover-lessons.js`](../dist/rover-lessons.js) | 三门小车课程的代码、硬件接线、地图与初始场景；与基础八课及实用七课组合为 18 课 |
 | [`dist/rover-world.js`](../dist/rover-world.js) | `RoverWorld`、`validateRoverConfig`；理想差速积分、格网碰撞、几何测距、场景只读数据 |
 | [`dist/rover-view.js`](../dist/rover-view.js) | 小车世界的 SVG 展示；不直接设置电机速度或运行 A* |
 | [`dist/rover-controls.js`](../dist/rover-controls.js) | 试车参数默认值与校验、方向命令和可执行 Python 短程序生成；不直接推进世界 |
 | [`dist/rover-wiring.js`](../dist/rover-wiring.js) | 从当前导线网络生成分组接线学习模型与 SVG，映射 BCM / 物理针和端子 |
+| [`dist/mechanism-components.js`](../dist/mechanism-components.js) | 独立 5V 电源定义、P/N 端子与默认电压 |
+| [`dist/mechanism-world.js`](../dist/mechanism-world.js) | `MechanismWorld`、配置验证与默认参数；从有效 Servo 状态得到夹爪 / 道闸 / 云台几何姿态 |
+| [`dist/mechanism-controls.js`](../dist/mechanism-controls.js) | 从当前姿态和配置生成可执行 Python；不直接改变机构角度 |
+| [`dist/practical-lessons.js`](../dist/practical-lessons.js) | 七个机械与常见场景的实际代码、接线、交互描述和机械配置 |
+| [`dist/practice-view.js`](../dist/practice-view.js) | 各应用场景 SVG、当前导线的机械接线模型与详图；只展示状态，不写 GPIO |
+| [`tests/mechanism.test.mjs`](../tests/mechanism.test.mjs) | 独立电源、Servo 供电与驱动、几何状态和配置边界 |
+| [`tests/practical-lessons.test.mjs`](../tests/practical-lessons.test.mjs) | 七课源码与电路联调、真实输入、试动代码和故障行为 |
+| [`tests/practice-view.test.mjs`](../tests/practice-view.test.mjs) | 只读场景、真实连通路径、端子映射、断线与 SVG 内容处理 |
 | [`tests/circuit.test.mjs`](../tests/circuit.test.mjs) | 电路单元测试 |
 | [`tests/python.test.mjs`](../tests/python.test.mjs) | 运行器独立测试，使用可控的 GPIO callbacks |
 | [`tests/lessons.test.mjs`](../tests/lessons.test.mjs) | 课程代码与电路连接的集成测试 |
@@ -51,6 +59,8 @@ flowchart TD
 核心约束是：**课程名称不决定元件动画。**Python 输出必须经过回调进入 `Circuit`，`Circuit` 必须读取当前项目的导线和参数，界面再渲染求值结果。新增案例也应保持这条路径，避免在 UI 中按课程 ID 写死亮灯时间。
 
 小车课程在此基础上形成闭环：`Circuit` 的两个电机 `speed` 推动 `RoverWorld`，世界把几何距离送回 HC-SR04，Python 再通过 `DistanceSensor` 读取。A* 本身是课程中的 Python 源码，宿主只提供已知地图/理想位姿和路径展示，不能绕过电路直接驱动车体。
+
+机械场景沿用这条链路：参数与动作 → `mechanismCommand()` 生成 Python → `PythonRunner` 配置 / 输出 GPIO → `Circuit.evaluate()` 得到 Servo 状态 → `MechanismWorld.step()` 读有效角度 → SVG 展示。按钮、距离、光照和保持开关只改变元件输入；课程程序读取后才决定输出。
 
 ### 一次典型运行
 
@@ -210,7 +220,7 @@ LED 的 A/K 端点 ID 与位置在极性标注更新中保持不变，旧项目 
 
 ### 4.4 小车场景配置
 
-普通项目仍只需要 `components/wires`；小车项目额外保存 `project.rover`。元件目录目前有 37 张卡片、27 个模型类型，场景配置引用的是实例 ID，不是卡片 ID。
+普通项目仍只需要 `components/wires`；小车项目额外保存 `project.rover`。元件目录目前有 40 张卡片、28 个模型类型，场景配置引用的是实例 ID，不是卡片 ID。
 
 | 字段 | 含义与校验 |
 | --- | --- |
@@ -241,6 +251,40 @@ LED 的 A/K 端点 ID 与位置在极性标注更新中保持不变，旧项目 
 | `leftSpeed` / `rightSpeed` | 40 / 40 | 自定义左右速度百分比，−100–100 |
 
 五个 BCM 字段须为 0–27 内的不同整数。设置改变的是生成代码使用的 GPIO，不改变项目导线或编辑器里的任意原程序。UI 以 −180–180° 展示初始朝向，保存到 `start.heading` 时换算为弧度；车体参数经原世界校验后应用并复位。
+
+### 4.5 机械场景配置
+
+机械项目在 `components/wires` 之外保存 `project.mechanism`。单夹爪示例：
+
+```json
+{
+  "kind": "gripper",
+  "servoId": "servo1",
+  "controls": {
+    "pin": 18,
+    "secondPin": 19,
+    "openAngle": 120,
+    "closedAngle": 30,
+    "targetAngle": 90,
+    "secondAngle": 90,
+    "moveSeconds": 1,
+    "holdSeconds": 0.5,
+    "objectWidth": 30,
+    "objectPresent": true,
+    "maxGap": 70
+  }
+}
+```
+
+`kind` 允许 `gripper`、`gate`、`gimbal`；云台还需要不同的 `secondServoId`。ID 引用实际元件实例。`validateMechanismConfig()` 保留支持的字段，补足缺省 controls，拒绝非法值而不对导入值做隐式数字转换。角度范围 0–180°，开合至少差 5°，允许反向标定；两轴 GPIO 必须不同，物块宽度必须小于最大开口。其余具体范围见 [机械教程](MECHANISMS_AND_SCENARIOS.md)。
+
+配置和运行状态分离：实时 `angle/secondAngle/driven/contact/elapsed` 不写进项目。`MechanismWorld.reset()` 对夹爪 / 道闸从闭合角示意开始，云台从 90° 开始；姿态变化必须等到有效电路输出。没有 `project.mechanism` 的旧项目继续作为普通电路或小车项目使用。UI 导入器拒绝同时含 `project.rover` 和 `project.mechanism` 的项目；两种运动场景应分别保存。
+
+`practice-view.js` 的 `mechanismConnections()` 按每轴四项关系检查当前导线网络：信号、独立 5V、负端共地、舵机共地。双轴对应八项，生成 `wireIds` 供定位真实导线；连通不等于电气条件全部正确，仍需读 `Circuit` 诊断。`mechanismWiringSVG()` 和 `practiceSceneSVG()` 只返回经过转义的图形标记，不改变输出或世界状态。
+
+`app.js` 在运行前核对绑定 ID 对应的元件确实存在且为 `servo`。允许编辑过程暂时删除元件，重新运行时则给出缺失提示；不能让配置引用变成无条件的有效舵机。
+
+场景元数据 `lesson.scene` 描述教学场景类型和可操作输入，例如按钮、距离、LDR、保持开关；它不替代项目中的元件、导线或 Python 控制逻辑，也不是用于直接播放动作的时间表。
 
 ## 5. `Circuit` 接口与电路求值
 
@@ -399,6 +443,14 @@ NPN 诊断会带 `componentId`：
 
 距离环境缓存保存在 `Circuit.distances`；`reset()` 复位 GPIO，不抹去世界环境。`setProject()` 移除项目中已不存在的测距元件缓存。`readDistance()` 每次重新求值，因此运行中拔掉分压或电源不会继续返回上一次的有效距离。
 
+### 独立 5V 与机械状态
+
+`supply_5v` 只支持固定 5V；N 必须直接归入 Pi 公共地网络。只有电源配置与接法有效时才向 P 所在网络加入理想 5V 源。P/N 短接、正端接地、任一端误接 Pi 电源轨、不支持的外部电源串并接或非法电压会产生相应 `SUPPLY_5V_*` 诊断。电源 `currentMa=null/currentModeled=false`，避免把未建模电流伪装为实测 0mA。
+
+Servo 根据真实供电差、公共地、SIG 所连 GPIO 及输出模式求得 `on/connected/angle`。教学供电接受 4.5–5.5V，6V 电机电源不能作为本模型的有效舵机电源。SIG 网络必须只有一个已配置输出的 GPIO；多个输出短接到同一信号网络，即使平均电压或命令相同，也产生 `SERVO_SIGNAL_CONFLICT` 全局故障。一个 GPIO 向两个 Servo 输入分送同一信号与多个输出彼此短接不同；前者允许，但不提供两轴独立控制。`MechanismWorld` 接受有效 Servo 的角度；驱动失效时保留最后几何姿态，`driven=false`，接触标记清除。
+
+夹爪开口是开合校准角之间的比例乘 `maxGap`，接触为“物块存在且开口不大于物块宽度且主轴受驱动”。它不更改 GPIO、程序、Servo 命令或角度，没有力与阻挡反馈。云台两轴独立检查，第二轴断线不能直接让第一轴也失效，除非存在全局电气故障。
+
 ### I²C 连通判定
 
 I²C 连通判定要求正确的 3.3V 供电、共地、SDA 接物理 3、SCL 接物理 5，而且 GPIO2/3 未配置为数字输出。多个设备地址相同时扫描列表去重，诊断给出冲突，寄存器读取拒绝选取不明确的设备。
@@ -525,10 +577,11 @@ localStorage 键为 `pi-lab-learning-v1`，数据大致为：
 | 标题 | 转成字符串并截到 80 个单元 |
 | lessonId | 未知 ID 归入 blank 自由实验 |
 | project.rover | 若存在，交给 `validateRoverConfig()` 检查地图、起终点、实例 ID、几何参数及试车 controls；缺省 controls 使用默认值；不保存运行中的真实位置或 Python 状态 |
+| project.mechanism | 若存在，交给 `validateMechanismConfig()` 验证机构类型、绑定 ID、GPIO、角度、时间和物块几何；不保存运行姿态或接触状态 |
 
 `Circuit.setProject()` 不执行上述完整校验。开发者直接构造项目时仍需保证 ID、端点、参数和数量合理。模型内部另有 100 元件/400 导线的处理截断，它不是 UI 导入上限，也不应作为扩容承诺。
 
-代码编辑与电路撤销是分开的：项目历史保存 components/wires 和可选 rover 配置的快照；代码使用编辑器文本状态。试车写入有单独的撤回入口。新增 UI 行为时不要假设撤销一次可以同时恢复代码和电路。
+代码编辑与电路撤销是分开的：项目历史保存 components/wires 和可选 rover / mechanism 配置的快照；代码使用编辑器文本状态。试车写入有单独的撤回入口。新增 UI 行为时不要假设撤销一次可以同时恢复代码和电路。
 
 ## 9. 如何新增一个元件
 
@@ -583,6 +636,8 @@ localStorage 键为 `pi-lab-learning-v1`，数据大致为：
 
 第 9～11 课由 `rover-lessons.js` 提供，稳定 ID 为 `rover_drive/rover_avoid/rover_path`；课程沿用同一驱动/电机/超声波接线，区别在 Python 控制策略和地图。`project.rover` 的电机与传感器 ID 必须与实际实例匹配，不应把场景的速度直接绑定到课程名称或程序变量。
 
+第 12–18 课由 `practical-lessons.js` 提供，稳定 ID 为 `gripper/gripper_buttons/servo_gate/pan_tilt/night_light/door_alarm/rgb_mixer`。机械四课额外使用 `project.mechanism`；夜灯、门磁和 RGB 沿用现有 LDR、保持开关与 RGB 电路模型。新增课程应直接测试 Python 源码与实际接线，不按 lesson ID 返回预定结果。
+
 ## 11. 运行与测试
 
 本地网页需要 HTTP 服务，因为浏览器要加载 ES modules。项目根目录运行：
@@ -614,6 +669,7 @@ node --test tests/rover-world.test.mjs tests/rover-lessons.test.mjs
 | 课程代码和接线 | lessons：从源码到回调到电路的整条路径，以及断线、NPN 基极/集电极回路、错误地址行为 |
 | 元件库、预设、仅接线模块 | catalog：目录唯一性和实例化、props/端点契约、RGB Python 联调、电位器数字阈值、供电状态与真实 I²C 响应边界 |
 | 小车器件与场景闭环 | circuit/rover：IN PWM、enable/STBY、独立 VM/共地/断线、ECHO 分压与错误、世界碰撞、Python 避障、A* 改图与无路处理 |
+| 机械与常见案例 | mechanism/practical-lessons：独立电源错误、单轴与双轴断线、角度及物块范围、试动生成代码、按钮保持、道闸双阈值、夜灯数字读取、门磁语义与 RGB 单路断线 |
 | app.js / HTML / CSS | 以上适用测试，加浏览器人工验收；Node 测试不覆盖 DOM、拖拽、导入控件或响应式布局 |
 
 浏览器验收可聚焦：运行/暂停/停止、运行中修改代码后重新运行、按住和释放按钮、删除并重接导线、出错后切换课程、导出再导入、刷新恢复草稿，以及缩小窗口后的可操作性。

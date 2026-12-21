@@ -7,8 +7,9 @@
  * by duty cycle, so the displayed voltage/current is a teaching average.
  */
 
-import { WIRING_COMPONENTS } from './extra-components.js?v=1.3.0';
-import { ROVER_COMPONENTS } from './rover-components.js?v=1.3.0';
+import { WIRING_COMPONENTS } from './extra-components.js?v=1.4.0';
+import { ROVER_COMPONENTS } from './rover-components.js?v=1.4.0';
+import { MECHANISM_COMPONENTS } from './mechanism-components.js?v=1.4.0';
 
 const pin = (physical, bcm, label, kind, functions = []) => ({ physical, bcm, label, kind, functions });
 export const PINS = Object.freeze([
@@ -66,6 +67,7 @@ export const COMPONENTS = Object.freeze({
     defaults: { address: 0x3c, text: 'I2C OLED\n等待扫描' } },
   ...WIRING_COMPONENTS,
   ...ROVER_COMPONENTS,
+  ...MECHANISM_COMPONENTS,
 });
 
 const pinByBcm = new Map(PINS.filter(p => p.bcm !== null).map(p => [p.bcm, p]));
@@ -311,7 +313,7 @@ export class Circuit {
       }
     }
     let boardFault = false;
-    const batteries = new Map(), ultrasonic = new Map();
+    const batteries = new Map(), supplies5v = new Map(), ultrasonic = new Map();
     for (const c of knownComponents.filter(c => c.type === 'battery')) {
       const voltage = Number(propsOf(c).voltage);
       const b = { id: c.id, voltage, grounded: same(`${c.id}:N`, 'pi:6'), connected: wired(`${c.id}:P`) && wired(`${c.id}:N`), error: null };
@@ -330,6 +332,21 @@ export class Circuit {
       // P an absolute 6V without a return would create fictitious current.
       if (b.valid) addSource(`${c.id}:P`, 6, 1, 'battery', c.id);
     }
+    for (const c of knownComponents.filter(c => c.type === 'supply_5v')) {
+      const voltage = Number(propsOf(c).voltage);
+      const s = {id:c.id,voltage,grounded:same(`${c.id}:N`,'pi:6'),connected:wired(`${c.id}:P`)&&wired(`${c.id}:N`),error:null};
+      supplies5v.set(c.id,s);
+      const issue=(code,message,fatal=false,severity='error')=>{s.error=message;diagnostic(severity,code,`${c.id}：${message}`,c.id);if(fatal)boardFault=true;};
+      if(!Number.isFinite(voltage)||Math.abs(voltage-5)>.001)issue('SUPPLY_5V_VOLTAGE','本电源模型固定为 5V；不能修改为其他输出电压。',true);
+      if(same(`${c.id}:P`,`${c.id}:N`))issue('SUPPLY_5V_SHORT','独立 5V 电源正负极短接，已暂停输出。',true);
+      if(same(`${c.id}:P`,'pi:6'))issue('SUPPLY_5V_POLARITY','独立 5V 电源正极接到了公共地，请核对 P/N。',true);
+      if(['P','N'].some(t=>same(`${c.id}:${t}`,'pi:1')||same(`${c.id}:${t}`,'pi:2')))issue('SUPPLY_5V_PI_RAIL','独立 5V 电源不可并接 Pi 的 3.3V/5V 电源针；只将负极与 GND 共地。',true);
+      const external=knownComponents.filter(p=>['supply_5v','battery'].includes(p.type)&&p.id!==c.id);
+      if(external.some(p=>same(`${c.id}:P`,`${p.id}:P`)||same(`${c.id}:P`,`${p.id}:N`)||same(`${c.id}:N`,`${p.id}:P`)))issue('SUPPLY_5V_MULTIPLE','独立电源之间不能直接串联或并联正极；本模型只允许共享公共地。',true);
+      if(!s.grounded&&!s.error)issue('SUPPLY_5V_GROUND','独立电源 N 必须与 Pi 及舵机 GND 共地；未共地时不提供驱动。',false,'info');
+      s.valid=!s.error&&s.grounded;
+      if(s.valid)addSource(`${c.id}:P`,5,1,'supply_5v',c.id);
+    }
     for (const c of knownComponents.filter(c => c.type === 'hc_sr04')) {
       const s = { id: c.id, powered: same(`${c.id}:VCC`, 'pi:2') && same(`${c.id}:GND`, 'pi:6'), error: null };
       ultrasonic.set(c.id, s);
@@ -347,7 +364,7 @@ export class Circuit {
         const voltages = [...new Set(list.map(s => s.voltage))];
         if (voltages.length > 1) {
           boardFault = true;
-          const rail = list.some(s => ['power3', 'power5', 'battery'].includes(s.pin.kind));
+          const rail = list.some(s => ['power3', 'power5', 'battery', 'supply_5v'].includes(s.pin.kind));
           const grounded = list.some(s => s.pin.kind === 'gnd');
           diagnostic('error', rail && grounded ? 'POWER_SHORT' : 'SOURCE_CONFLICT',
             rail && grounded ? '电源与 GND 直接短路：已暂停元件输出，请删除错误导线。' : '不同电压源或高低输出被直接连接：已暂停元件输出，请检查接线。');
@@ -585,6 +602,17 @@ export class Circuit {
       s.connected = s.powered && triggerReady && echoReady && !s.error;
       s.distanceCm = clamp(validNumber(this.distances.get(c.id) ?? propsOf(c).distanceCm, 100), 0, 200);
     }
+    // A servo signal is a pulse train, not only an average high voltage. Two
+    // GPIO outputs tied together cannot be combined by selecting the first
+    // pin, even if their high-state voltage or requested duty is identical.
+    // Check before generating any component output so the fault is global.
+    const servoSignals = new Map();
+    for (const c of knownComponents.filter(c => c.type === 'servo')) {
+      const pins = PINS.filter(pin => pin.kind === 'gpio' && same(`pi:${pin.physical}`, `${c.id}:SIG`) && this.configs.get(pin.bcm)?.mode === 'out');
+      const error = pins.length > 1 ? `SIG 接到了多个输出 GPIO（${pins.map(pin => `GPIO${pin.bcm}`).join('、')}）。舵机信号只能由一个输出源驱动；请分开这些输出引脚。` : null;
+      servoSignals.set(c.id, {pins,error});
+      if (error) { boardFault = true;diagnostic('error', 'SERVO_SIGNAL_CONFLICT', `${c.id}：${error}`, c.id); }
+    }
     const outputs = {}, i2c = [];
     for (const c of knownComponents) {
       const p = propsOf(c);
@@ -595,6 +623,12 @@ export class Circuit {
         out.connected = b.valid && b.connected; out.on = out.connected && !boardFault;
         out.error = b.error; out.state = b.error || boardFault ? 'error' : out.connected ? 'ready' : 'unwired';
         out.currentMa = null; out.currentModeled = false;
+      }
+      if(c.type==='supply_5v'){
+        const s=supplies5v.get(c.id);
+        out.voltage=s.valid?s.voltage:null;out.connected=s.valid&&s.connected;out.on=out.connected&&!boardFault;
+        out.powered=out.on;out.error=s.error;out.state=s.error||boardFault?'error':out.connected?'ready':'unwired';
+        out.currentMa=null;out.currentModeled=false;
       }
       if (c.type === 'tb6612') {
         const d = drivers.get(c.id);
@@ -758,12 +792,14 @@ export class Circuit {
       }
       if (c.type === 'servo') {
         const supply = voltage(`${c.id}:VCC`), ground = voltage(`${c.id}:GND`);
-        const signal = PINS.find(pin => pin.kind === 'gpio' && same(`pi:${pin.physical}`, `${c.id}:SIG`));
-        const configured = signal && this.configs.get(signal.bcm)?.mode === 'out';
-        out.connected = supply !== null && ground !== null && supply - ground >= 4.5 && same(`${c.id}:GND`, 'pi:6') && !!configured;
+        const signals = servoSignals.get(c.id), signal = signals.pins[0];
+        const configured = signals.pins.length === 1;
+        out.connected = supply !== null && ground !== null && supply - ground >= 4.5 && supply - ground <= 5.5 && same(`${c.id}:GND`, 'pi:6') && !!configured;
         out.voltage = supply !== null && ground !== null ? supply - ground : null;
         out.on = !boardFault && out.connected;
         out.angle = out.on ? clamp(this.outputs.get(signal.bcm) ?? 0.5) * 180 : 90;
+        out.error = signals.error;
+        if(out.voltage!==null&&(out.voltage<4.5||out.voltage>5.5)){out.error='本舵机教学模型需要 4.5–5.5V 供电，请使用独立 5V 电源。';diagnostic('error','SERVO_VOLTAGE',`${c.id}：${out.error}`,c.id);}
         if (!out.connected) diagnostic('info', 'SERVO_WIRING', `${c.id}：舵机需 5V、共地及已配置为输出的信号引脚。`, c.id);
       }
       if (c.type === 'bme280' || c.type === 'oled') {

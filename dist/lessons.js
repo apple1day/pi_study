@@ -1,3 +1,4 @@
+import { PRACTICAL_LESSONS } from './practical-lessons.js?v=1.4.0';
 // Pi Lab's original lessons. Pin endpoints always use physical header numbers.
 // gpiozero constructor arguments use BCM numbers, as on a real Raspberry Pi.
 
@@ -47,7 +48,7 @@ const trafficProject = { components: [], wires: [] };
   );
 });
 
-import { ROVER_LESSONS } from './rover-lessons.js?v=1.3.0';
+import { ROVER_LESSONS } from './rover-lessons.js?v=1.4.0';
 
 const CORE_LESSONS = [
   {
@@ -383,9 +384,11 @@ while True:
   },
 ];
 
-export const LESSONS = [...CORE_LESSONS, ...ROVER_LESSONS];
+export const LESSONS = [...CORE_LESSONS, ...ROVER_LESSONS, ...PRACTICAL_LESSONS];
 
 export const SOURCES = [
+  { title: 'GPIO Zero 舵机、Servo.value 与 RGB LED', url: 'https://gpiozero.readthedocs.io/en/stable/api_output.html#servo' },
+  { title: 'Adafruit 双轴云台与两只舵机', url: 'https://learn.adafruit.com/mini-pan-tilt-kit-assembly' },
   { title: 'GPIO Zero Motor / Robot 电机控制', url: 'https://gpiozero.readthedocs.io/en/stable/api_boards.html#robot' },
   { title: 'GPIO Zero 超声波测距与 ECHO 分压', url: 'https://gpiozero.readthedocs.io/en/stable/api_input.html#distancesensor' },
   { title: 'Raspberry Pi 4 Model B 官方规格', url: 'https://www.raspberrypi.com/products/raspberry-pi-4-model-b/' },

@@ -6,7 +6,7 @@
  * Multiple cards may deliberately share one simulated component type.
  */
 
-import { WIRING_COMPONENTS } from './extra-components.js?v=1.3.0';
+import { WIRING_COMPONENTS } from './extra-components.js?v=1.4.0';
 
 export const PART_CATEGORIES = Object.freeze([
   { id: 'basic', label: '基础元件' },
@@ -80,6 +80,9 @@ export const PART_CATALOG = Object.freeze([
   part('slide_switch', 'switch', '拨动开关（两端）', 'sensors',
     'A、B 两端保持闭合或断开，可用来学习持续输入；当前不是三端单刀双掷模型。',
     ['开关', 'switch', 'slide', '拨动', '保持', '输入'], { closed: false }),
+  part('door_contact', 'switch', '门磁开关（教学预设）', 'sensors',
+    '用保持型开关表示门磁的接通与断开。搭配 GPIO 上拉、LED 或蜂鸣器学习开门报警；不模拟磁场距离。',
+    ['门磁', '门禁', '磁簧', 'reed', 'door', '报警', '保持开关'], { closed: true }),
   part('potentiometer_10k', 'potentiometer', '10kΩ 电位器', 'sensors',
     'A、B 为电阻两端，W 为滑动端。调节位置改变两段电阻与分压；Pi GPIO 只作数字判断，不具备 ADC 读数。',
     ['电位器', 'potentiometer', '10k', '10000', '旋钮', '分压', '模拟'], { ohms: 10000, position: 0.5 }),
@@ -99,6 +102,13 @@ export const PART_CATALOG = Object.freeze([
   part('servo_standard', 'servo', '舵机', 'actuators',
     'VCC、GND、SIG 三端，按程序目标值显示教学角度；真实负载、电流、供电容量和机械限位未模拟。',
     ['舵机', 'servo', '角度', 'PWM', '电机', '执行器'], {}),
+  part('servo_gripper', 'servo', '机械夹爪舵机', 'actuators',
+    '采用普通舵机电路模型。夹爪课程把真实舵机输出映射为开合几何；拖入空白实验只添加舵机，不自动创建机构或模拟夹紧力。',
+    ['机械夹爪', '夹子', '机械手', 'gripper', 'servo', '开合', '抓取'], {}),
+
+  part('power_5v', 'supply_5v', '独立 5V 舵机电源', 'basic',
+    'P 为 +5V、N 为 GND，给舵机 VCC 独立供电并与 Pi 共地。外接正极不连接 Pi 电源针；不计算电流容量与电压跌落。',
+    ['电源', 'power', 'supply', '5V', '独立供电', '舵机', '夹爪', '共地'], {voltage:5}),
 
   part('battery_6v', 'battery', '6V 电机电池组', 'basic',
     'P 为正极、N 为负极；给 TB6612 的 VM 独立供电，与树莓派共地。当前模型固定为 6V 教学组合。',
