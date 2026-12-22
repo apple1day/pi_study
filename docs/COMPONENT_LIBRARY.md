@@ -4,6 +4,8 @@
 
 目录定义见 [catalog.js](../dist/catalog.js)，电路行为见 [simulator.js](../dist/simulator.js)，小车元件端子见 [rover-components.js](../dist/rover-components.js)，独立 5V 电源定义见 [mechanism-components.js](../dist/mechanism-components.js)，仅供接线学习的模块定义见 [extra-components.js](../dist/extra-components.js)。本文列出的能力以这些实现为准。
 
+4B / Pi 5 切换不增加元件模型数量，也不改变已有卡片的端子、参数或能力标签。两代共用标准 40 针与同一教学电路；选择 Pi 5 不会让标为“接线学习”的显示模块获得真实驱动。主板与实机后端区别见 [BOARD_COMPARISON.md](BOARD_COMPARISON.md)。
+
 ## 1. 先看能力标记
 
 | 级别 | 目录值 | 当前能做什么 |
@@ -129,7 +131,7 @@ LCD 的 16×2、20×4 和点阵的 8×8 表示界面所画的布局。它们没�
 - W 到 B 的电阻为 `position × ohms`。
 - `position = 0` 时 W 与 B 相连；`position = 1` 时 W 与 A 相连。
 
-把 A 接 3.3V、B 接 GND，可以观察 W 的分压随位置改变。Pi 4 GPIO 的模型仍然只判断数字电平，不能直接得到 ADC 数值；也没有实现 `machine.ADC`、`analogRead` 或外部 ADC 设备。实物获取模拟量需要对应接口和硬件，见 [硬件说明](HARDWARE.md#6-为什么没有直接读取电位器的课程)。
+把 A 接 3.3V、B 接 GND，可以观察 W 的分压随位置改变。4B / Pi 5 共用的 GPIO 模型仍然只判断数字电平，不能直接得到 ADC 数值；也没有实现 `machine.ADC`、`analogRead` 或外部 ADC 设备。实物获取模拟量需要对应接口和硬件，见 [硬件说明](HARDWARE.md#6-为什么没有直接读取电位器的课程)。
 
 ### 光敏电阻：变化的是电阻
 
@@ -177,7 +179,7 @@ HC-SR04 VCC 接 5V、GND 共地，TRIG 接输出 GPIO。ECHO 是 5V 信号，课
 - MAX7219 的 `CS` 在图中标为 LOAD/CS。它和 TFT 的片选属于各自模块的接口语义，不能由名称相似推断当前已实现同一驱动。
 - WS2812 的 `DIN/DOUT` 用来认识数据流向。串接多个示意模块不会创建可运行的像素链。
 
-Pi 4 的 GPIO 使用 3.3V 逻辑，给模块 VCC 接 5V 不表示可以把 5V 直接接到 GPIO。实际 SDA、SCL、数据输入和输出是否需要电平转换，要按模块资料核对；目前的供电检查不会替代这项判断。参见 [Raspberry Pi 官方 GPIO 文档](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio)。
+Pi 4B / Pi 5 的 GPIO 都使用 3.3V 逻辑，给模块 VCC 接 5V 不表示可以把 5V 直接接到 GPIO。实际 SDA、SCL、数据输入和输出是否需要电平转换，要按模块资料核对；目前的供电检查不会替代这项判断。参见 [Raspberry Pi 官方 GPIO 文档](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio)。
 
 ## 6. 常见问题
 

@@ -1,0 +1,69 @@
+import { PINS, COMPONENTS } from './simulator.js?v=1.5.0';
+import { getBoardProfile, boardPinInfo, BOARD_COMPARISON_ROWS, BOARD_SOURCES, hardwareGuidanceForBoard } from './board-profiles.js?v=1.5.0';
+
+const byPhysical = new Map(PINS.map(pin => [pin.physical, pin]));
+const md = value => String(value ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+
+/** Actual wires touching the Pi header, not a generated recommended circuit. */
+export function boardConnectionRows(project = {}) {
+  const board = getBoardProfile(project.board);
+  const components = new Map((project.components || []).map(part => [part.id, part]));
+  const label = endpoint => {
+    const [owner, terminal] = String(endpoint).split(':');
+    if (owner === 'pi') {
+      const pin = byPhysical.get(Number(terminal));
+      return pin ? `${pin.label} · 物理 ${pin.physical}` : endpoint;
+    }
+    const part = components.get(owner), definition = part && COMPONENTS[part.type];
+    const pin = definition?.terminals.find(item => item.id === terminal);
+    return `${definition?.label || owner} · ${owner}:${pin?.label || terminal}`;
+  };
+  return (project.wires || []).flatMap((wire, index) => {
+    const endpoint = wire.from?.startsWith('pi:') ? wire.from : wire.to?.startsWith('pi:') ? wire.to : null;
+    if (!endpoint) return [];
+    const pin = byPhysical.get(Number(endpoint.slice(3)));
+    if (!pin) return [];
+    const to = endpoint === wire.from ? wire.to : wire.from;
+    const info = boardPinInfo(board.id, pin);
+    return [{id:wire.id || `wire_${index}`, endpoint, to, target:label(to), physical:pin.physical, bcm:pin.bcm, label:pin.label, kind:pin.kind, functions:info.functions, note:info.note}];
+  }).sort((a,b) => a.physical-b.physical);
+}
+
+export function boardGuideMarkdown({project = {}, code = '', lessonTitle = '我的实验'} = {}) {
+  const board = getBoardProfile(project.board);
+  const rows = boardConnectionRows(project);
+  const guidance = hardwareGuidanceForBoard(code, board.id);
+  const lines = [
+    `# ${board.shortName} · 实机操作说明`, '',
+    `当前课程：${md(lessonTitle)}。目标配置：${board.ramLabel}。`, '',
+    '本说明由当前项目的主板选择、实际导线和 Python 直接导入声明生成。请另外使用「下载 .py」保存当前源代码。', '',
+    '## 当前主板', '',
+    `- 处理器：${board.soc} · ${board.cpu}`,
+    `- GPIO 控制器：${board.ioController}`,
+    `- 主板供电：${board.powerInput}`,
+    `- 排针：${board.headerNote}`, '',
+    '## 本课当前直接接到排针的导线', '',
+    '此表记录项目现有导线，不证明接线正确。与电路的「接线检查」一起使用。BCM / 物理针号在两代主板上对应相同。', '',
+    '| 物理针号 | BCM / 功能 | 直接连接到 | 当前主板说明 |',
+    '| --- | --- | --- | --- |',
+    ...rows.map(row => `| ${row.physical} | ${md(row.label)} | ${md(row.target)} | ${md(row.functions.join(' / ') || row.note)} |`),
+    ...(rows.length ? [] : ['| — | — | 当前没有直接连接排针的导线 | 请先接线 |']),
+    '', '## 当前源码的实机迁移提示', '',
+    ...guidance.flatMap(note => [`### ${note.title}`, '', note.text, '']),
+    '## 实机操作', '',
+    ...board.runtime.guidance.map(text => `- ${text}`),
+    '', '以下命令在真实 Raspberry Pi OS 终端执行。GPIO Zero 启动命令只用于使用 gpiozero 的程序，不会转换 RPi.GPIO 或模拟器专用代码。', '',
+    ...board.runtime.commands.flatMap(item => [`### ${item.label}`, '', '```sh', item.command, '```', '', item.note, '']),
+    '## Pi 4B / Pi 5 差异对照', '',
+    '| 项目 | Pi 4B | Pi 5 | 操作建议 |',
+    '| --- | --- | --- | --- |',
+    ...BOARD_COMPARISON_ROWS.map(row => `| ${md(row.topic)} | ${md(row.pi4b)} | ${md(row.pi5)} | ${md(row.action)} |`),
+    '', '## 模拟与实物的边界', '',
+    board.simulationNote,
+    '标准 GPIO 接线兼容不等于所有 HAT、内核驱动、底层寄存器程序或精确时序都兼容。电机和舵机仍需合适的驱动、电源与共地；GPIO 信号保持 3.3V。',
+    '本说明不执行安装、不改写 Python，也不验证实物负载、电流容量、温升或精确时序。',
+    '', '## 官方与库作者资料', '',
+    ...BOARD_SOURCES.map(source => `- [${source.title}](${source.url})`), ''
+  ];
+  return lines.join('\n');
+}

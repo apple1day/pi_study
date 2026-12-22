@@ -1,8 +1,8 @@
-# Pi Lab · 树莓派 4B 元件实验台
+# Pi Lab · 树莓派 4B / Pi 5 元件实验台
 
-一个面向 **Raspberry Pi 4 Model B（4GB）** 的中文 GPIO 学习模拟器。在浏览器里连接元器件、编辑 Python 教学程序，观察引脚电平、元件响应，并用树莓派控制二维场景中的差速小车、自动避障、A* 寻路、机械夹爪、道闸和双轴云台。
+一个支持 **Raspberry Pi 4 Model B / Raspberry Pi 5（均采用 4GB 教学配置）** 的中文 GPIO 学习模拟器。在浏览器里连接元器件、编辑 Python 教学程序，观察引脚电平、元件响应，并用树莓派控制二维场景中的差速小车、自动避障、A* 寻路、机械夹爪、道闸和双轴云台。
 
-**定位：40 针 GPIO 行为模型 + 简化电路模型 + Python 教学子集。** 本项目不启动 Raspberry Pi OS / Linux，不仿真 BCM2711 指令集或 4GB 内存，也不提供完整 CPython。4GB 是目标主板的配置说明。
+**定位：40 针 GPIO 行为模型 + 简化电路模型 + Python 教学子集。** 本项目不启动 Raspberry Pi OS / Linux，不仿真 BCM2711 / BCM2712 指令集、RP1 寄存器或 4GB 内存，也不提供完整 CPython。4GB 是目标主板的配置说明。
 
 仓库：[apple1day/pi_study](https://github.com/apple1day/pi_study)。界面、课程与模拟实现为本项目编写；本项目不是 Wokwi 或 Raspberry Pi 官方产品。
 
@@ -32,7 +32,8 @@ py -3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 | 能力 | 当前实现 |
 | --- | --- |
-| 认识主板 | 树莓派 4B 示意图、40 针物理编号 / BCM 编号、复用功能查询 |
+| 认识主板 | 4B / Pi 5 版本切换、对应芯片与接口示意、40 针物理编号 / BCM 编号、随板型更新的复用说明 |
+| 两代实机对照 | “主板与实机”中的硬件差异、当前实验接线、代码迁移提示；可下载实机操作说明 |
 | 元件库 | 40 张卡片、28 种类型、5 个分类，提供型号 / 名称搜索、缩略图、点击添加与拖入画布 |
 | 接线实验 | 点击引脚开始拉线，再点另一引脚完成；移动 / 删除元件，参数修改、撤销与重做 |
 | 程序运行 | 编辑当前 Python 源码，运行、暂停、继续、停止、0.1 秒仿真步进、速度调整 |
@@ -45,11 +46,19 @@ py -3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 | 机械场景 | 单舵机夹爪、超声波道闸、双轴云台；角度来自真实接线后的舵机模型，开合与双轴动作可观察 |
 | 机械调参 | 打开 / 闭合 / 目标角度、动作时间、GPIO、物块宽度与几何接触；试动生成 Python，代码可显式写入和撤回 |
 | 常见学习场景 | 双按钮开合、光控夜灯、保持开关门磁报警、三路 PWM 的共阴 RGB 混色 |
-| 实验保存 | 每课浏览器草稿、含小车与机械场景参数的项目 JSON 导入导出、Python 文件下载、手动学习进度 |
+| 实验保存 | 每课浏览器草稿、含主板选择及小车 / 机械场景参数的项目 JSON 导入导出、Python 文件下载、手动学习进度 |
 
 LED 左右端子常驻显示“＋ 阳极 A”和“− 阴极 K”；NPN 三极管显示 E 发射极、B 基极、C 集电极，点选后可查看引脚职责和开关状态。引脚位置是教学图示，实物按具体型号核对。
 
 程序与接线共同决定模拟结果。例如，删除 LED 回到 GND 的导线会让灯熄灭；把代码改为控制其他 GPIO，原接线不会继续按旧课程播放动画。
+
+### 切换 4B / Pi 5，比较接线与操作
+
+在顶部“主板版本”选择 4B 或 Pi 5，再打开“主板对比”。切换会停止当前程序、清除 GPIO 输出并取消待接线，保留元件、参数、导线和 `main.py`，支持撤销 / 重做与刷新恢复。再次运行可在相同实验上学习两代差异；切换课程和重置本课沿用当前主板，导出 JSON 记录 `project.board`，旧 JSON 缺省为 4B。
+
+两代的标准 40 针物理号、BCM 编号和 3.3V GPIO 关系保持相同，因此 LED、按钮、TB6612 小车、舵机和 I²C 课程不需要因换板而重接。实机差异包括 Pi 5 的 RP1、主板供电与接口、PWM 复用通道，以及默认 `serial0` 指向独立调试口。原版 RPi.GPIO 不能直接用于 Pi 5；本项目实机说明优先介绍 GPIO Zero + `lgpio`，旧代码可另行评估 `rpi-lgpio` 兼容层。[硬件规格](https://www.raspberrypi.com/products/raspberry-pi-5/) · [GPIO Zero 后端支持](https://gpiozero.readthedocs.io/en/stable/api_pins.html)
+
+“主板与实机”按当前实验显示排针直连表和可识别的导入提示，并可下载实机操作说明（Markdown）。导线表不代替接线检查，说明不会自动改写代码或配置真实硬件。完整操作、UART / PWM 对照、安装命令和兼容边界见 **[BOARD_COMPARISON.md](docs/BOARD_COMPARISON.md)**。
 
 ### 元件卡片与能力标签
 
@@ -115,6 +124,7 @@ LED 左右端子常驻显示“＋ 阳极 A”和“− 阴极 K”；NPN 三极
 | 文档 | 适合什么时候看 |
 | --- | --- |
 | [how_to_use.md](how_to_use.md) | 第一次安装运行、界面操作、保存、常见问题 |
+| [docs/BOARD_COMPARISON.md](docs/BOARD_COMPARISON.md) | 切换 4B / Pi 5，对照共同接线、RP1、UART / PWM 与实机 GPIO 库 |
 | [docs/COMPONENT_LIBRARY.md](docs/COMPONENT_LIBRARY.md) | 查看 40 张卡片、28 种类型、分类、引脚与实际支持级别 |
 | [docs/LESSONS.md](docs/LESSONS.md) | 按顺序学习 18 个实验、核对接线 |
 | [docs/ROVER_GUIDE.md](docs/ROVER_GUIDE.md) | 小车完整接线、三层控制方案、真实树莓派迁移与后续定位 / SLAM |
@@ -139,6 +149,9 @@ pi_study/
     index.html
     styles.css
     app.js
+    board-profiles.js
+    board-learning.js
+    board-drawing.js
     catalog.js
     extra-components.js
     part-icons.js
@@ -158,6 +171,9 @@ pi_study/
     practice-view.js
   docs/
   tests/
+    board-profiles.test.mjs
+    board-learning.test.mjs
+    board-drawing.test.mjs
     circuit.test.mjs
     python.test.mjs
     lessons.test.mjs
@@ -190,7 +206,9 @@ npm test
 node --test tests/*.test.mjs
 ```
 
-当前 v1.4.0 自动化验证 **196 项全部通过，0 失败、0 取消、0 跳过**。原有 146 项回归全部通过；新增 16 项机械 / 电源测试、19 项实用课程与试动源码联调、15 项应用场景与接线视图测试。`npm run check` 对 18 个 JavaScript 模块的语法检查通过。课程测试执行真实 Python 源码，再检查当前电路和世界结果；完整分类与边界见 [TESTING.md](docs/TESTING.md)。
+v1.5.0 自动化验证 **221 项全部通过，0 失败、0 取消、0 跳过**；原有 196 项回归及新增主板档案 10 项、直连表 / 实机说明 8 项、主板图形 7 项通过。`npm run check` 对 21 个 JavaScript 模块的语法检查通过。课程测试执行真实 Python 源码，再检查当前电路和世界结果；主板对照测试还检查共用针脚、18 课的跨板型教学响应、板型校验及迁移提示边界。完整覆盖与浏览器记录见 [TESTING.md](docs/TESTING.md)。
+
+v1.4.0 历史自动化验证 **196 项全部通过，0 失败、0 取消、0 跳过**，包括原有 146 项回归，以及 16 项机械 / 电源、19 项实用课程与试动源码联调、15 项应用场景与接线视图。该版本对 18 个 JavaScript 模块的语法检查通过。
 
 v1.4.0 浏览器实测已验证：135° 目标和 0.1 秒参数刷新恢复、到位保持与停止后未驱动、181° 非法值拒绝、预览代码精确写入 / 撤回、SIG 断线 4/4→3/4 与撤销恢复、点 GPIO18 到物理 12 编辑、双轴 30°/140°、距离控制道闸、双按钮按住 / 释放、夜灯明暗与暂停 / 继续、门磁报警解除，以及 RGB 改码后的三路响应。原小车界面的 22/22 接线与启动试车也正常，本轮未单独记录其最终位移。详见 [实际验收记录](docs/TESTING.md#v140-已完成的浏览器验收)。
 
@@ -203,6 +221,7 @@ v1.1.1 浏览器实测已验证 NPN 导通与观察面板、电位器卡片拖�
 ## 使用前了解的边界
 
 - `gpiozero`、`RPi.GPIO`、`smbus2` 在本应用中是已实现的教学接口，不表示浏览器加载了真实 Python 库。不能运行任意 Python 包或 `pip`。
+- 选择 Pi 5 不会把教学接口变成真实 RP1 驱动；主板切换不验证 Linux 库安装、设备树、GPIO 访问权限、硬件 PWM 时序或电源能力。实机迁移说明不会改写当前程序。
 - 蜂鸣器仅显示状态；OLED 仅支持接线 / 地址识别；BME280 课程用于芯片识别，未实现完整测量和补偿。
 - RGB 为共阴极，三个通道各需独立限流电阻，可用三个 `LED` / `PWMLED` 控制；当前没有 `RGBLED` Python 类。电位器与 LDR 计算电阻和电压，Pi GPIO 仍只作数字判断，没有内建或外接 ADC 模型。
 - 标为“接线学习”的屏幕、点阵和 NeoPixel 不显示程序图像、不解码协议，也不响应总线扫描。
@@ -219,10 +238,13 @@ v1.1.1 浏览器实测已验证 NPN 导通与观察面板、电位器卡片拖�
 
 ## 官方参考
 
-资料核查日期：2026-12-21。官方硬件能力与本项目已实现的教学能力需要区分。
+主板与 GPIO 后端资料核查日期：2026-12-22。官方硬件能力与本项目已实现的教学能力需要区分。
 
 - [Raspberry Pi 4 Model B 官方规格](https://www.raspberrypi.com/products/raspberry-pi-4-model-b/)
+- [Raspberry Pi 5 官方规格](https://www.raspberrypi.com/products/raspberry-pi-5/)
 - [Raspberry Pi GPIO 与硬件文档](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio)
+- [GPIO Zero 后端与 Pi 5 支持](https://gpiozero.readthedocs.io/en/stable/api_pins.html)
+- [rpi-lgpio 安装与同名模块冲突](https://rpi-lgpio.readthedocs.io/en/latest/install.html)
 - [GPIO Zero 基础示例](https://gpiozero.readthedocs.io/en/stable/recipes.html)
 - [GPIO Zero SPI 与 ADC](https://gpiozero.readthedocs.io/en/stable/api_spi.html)
 - [GPIO Zero Servo](https://gpiozero.readthedocs.io/en/stable/api_output.html#servo)

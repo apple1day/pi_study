@@ -7,9 +7,9 @@
  * by duty cycle, so the displayed voltage/current is a teaching average.
  */
 
-import { WIRING_COMPONENTS } from './extra-components.js?v=1.4.0';
-import { ROVER_COMPONENTS } from './rover-components.js?v=1.4.0';
-import { MECHANISM_COMPONENTS } from './mechanism-components.js?v=1.4.0';
+import { WIRING_COMPONENTS } from './extra-components.js?v=1.5.0';
+import { ROVER_COMPONENTS } from './rover-components.js?v=1.5.0';
+import { MECHANISM_COMPONENTS } from './mechanism-components.js?v=1.5.0';
 
 const pin = (physical, bcm, label, kind, functions = []) => ({ physical, bcm, label, kind, functions });
 export const PINS = Object.freeze([
@@ -204,7 +204,7 @@ export class Circuit {
   }
   configurePin(bcm, mode = 'out', pull = 'none') {
     bcm = Number(bcm);
-    if (!pinByBcm.has(bcm)) throw new Error(`GPIO${bcm} 不在树莓派 4B 的 40 针排针上。`);
+    if (!pinByBcm.has(bcm)) throw new Error(`GPIO${bcm} 不在树莓派标准 40 针排针上。`);
     mode = String(mode).toLowerCase(); pull = String(pull).toLowerCase();
     if (!['out', 'in'].includes(mode)) throw new Error('GPIO 模式应为 in 或 out。');
     if (!['none', 'up', 'down'].includes(pull)) throw new Error('上拉设置应为 up、down 或 none。');

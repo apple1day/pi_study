@@ -1,5 +1,6 @@
+import { getBoardProfile } from './board-profiles.js?v=1.5.0';
 /** Read-only teaching views. Animation never writes GPIO or mechanical state. */
-import { PINS, COMPONENTS } from './simulator.js?v=1.4.0';
+import { PINS, COMPONENTS } from './simulator.js?v=1.5.0';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const number = (value, fallback = 0, min = -Infinity, max = Infinity) => Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
@@ -197,7 +198,7 @@ export function mechanismWiringSVG(project = {}, rows = mechanismConnections(pro
     return `<g ${attrs}><title>${escape(present ? `${value} · 点击进入电路台接线` : `${label}：缺少器件或端子`)}</title><circle cx="${x}" cy="${y}" r="12" fill="#fff" fill-opacity="0"/><circle cx="${x}" cy="${y}" r="5" fill="${present ? '#fff' : '#f4e9db'}" stroke="${present ? '#668b76' : '#bc9875'}" stroke-width="2"/>${text(x + (side === 'left' ? 12 : -12), y + 4, label, 12, '#476d56', `text-anchor="${side === 'left' ? 'start' : 'end'}"`)}</g>`;
   };
   const edge = (row, path, tint) => row ? `<g data-practice-connection="${escape(`${row.from}|${row.to}`)}" data-connected="${row.connected === true}"><title>${escape(`${row.label}；${row.connected ? '按当前导线连通' : '未按图接通'}；${row.code}`)}</title><path d="${path}" fill="none" stroke="${row.connected ? tint : '#b78b5e'}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" ${row.connected ? '' : 'stroke-dasharray="6 5"'}/></g>` : '';
-  pieces.push(`<rect x="22" y="49" width="229" height="239" rx="13" fill="#e5efe4" stroke="#bbd0bd"/>${text(39, 74, 'Raspberry Pi 4B', 17, '#2d5c42', 'font-weight="700"')}${text(39, 95, '40 针 GPIO · 3.3V 逻辑', 11, '#7b907e')}<rect x="48" y="169" width="58" height="55" rx="7" fill="#789b7f"/><rect x="59" y="180" width="36" height="33" rx="3" fill="#a7c0a6"/><rect x="48" y="239" width="65" height="25" rx="3" fill="#c6d6c2"/><path d="M122 185H148V230H180" fill="none" stroke="#bdd0bc" stroke-width="2"/>`);
+  pieces.push(`<rect x="22" y="49" width="229" height="239" rx="13" fill="#e5efe4" stroke="#bbd0bd"/>${text(39, 74, getBoardProfile(project.board).shortName, 17, '#2d5c42', 'font-weight="700"')}${text(39, 95, '40 针 GPIO · 3.3V 逻辑', 11, '#7b907e')}<rect x="48" y="169" width="58" height="55" rx="7" fill="#789b7f"/><rect x="59" y="180" width="36" height="33" rx="3" fill="#a7c0a6"/><rect x="48" y="239" width="65" height="25" rx="3" fill="#c6d6c2"/><path d="M122 185H148V230H180" fill="none" stroke="#bdd0bc" stroke-width="2"/>`);
   axes.forEach((axis, i) => {
     const [sig,power,common,ground] = axis;
     if (!sig || !power || !common || !ground) return;

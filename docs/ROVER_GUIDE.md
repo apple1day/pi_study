@@ -4,6 +4,8 @@
 
 三课源码与默认项目见 [rover-lessons.js](../dist/rover-lessons.js)。浏览器中的 Python 是项目实现的教学子集，完整语法范围见 [PYTHON_API.md](PYTHON_API.md)。
 
+本组课程可在顶部切换 4B / Pi 5，TB6612、左右电机与 HC-SR04 的 BCM / 物理针分配保持相同，切换不会重接线或改写代码。换板会停止输出，重新运行后仍由当前电路决定运动。实机 Pi 5 需选支持 RP1 的 GPIO 后端，供电和 UART 等差异见 [BOARD_COMPARISON.md](BOARD_COMPARISON.md)。
+
 ## 1. 三课分别解决什么问题
 
 | 课程 | ID | 问题 | 当前做法 |
@@ -219,7 +221,7 @@ A* 课中的距离保护仅用于理想场景：前向距离小于 4cm、且距�
 1. 按具体载板核对 TB6612 端子、电机额定电压、启动/堵转电流、供电能力与去耦。
 2. 先架空车轮，低速确认左右方向、停止和 STBY 行为；再在清理过的平坦区域短距离测试。
 3. 确认普通 HC-SR04 的 ECHO 分压和公共地，检查电机运行时测距与 Pi 电源是否稳定。
-4. 按安装的系统配置 GPIO Zero 及合适的引脚后端；软件退出清理不能代替可以切断电机电源的物理控制。
+4. 按安装的系统配置 GPIO Zero 及合适的引脚后端。Pi 5 优先采用新版 GPIO Zero + lgpio；可在实机终端使用 `GPIOZERO_PIN_FACTORY=lgpio python3 examples/rover_avoidance.py`，前提是已按 [主板指南](BOARD_COMPARISON.md) 安装库并完成接线检查。软件退出清理不能代替可以切断电机电源的物理控制。
 
 实机时间、PWM、回波采样和电机响应会受系统及硬件影响，不能把浏览器中的速度常数或转弯时间当作标定结果。
 
@@ -239,7 +241,7 @@ VL53L0X 需要对应的 I²C 初始化和测距驱动，不能直接替换 `gpio
 | 已知地图定位 | 依据环境观测估计地图中的位置 | 地图与实物对应关系、定位置信度 |
 | SLAM 与导航系统 | 激光、视觉或深度等适当观测，建图与定位算法、规划和控制 | 数据关联、地图误差、闭环修正、动态环境与失效处理 |
 
-不必把 SLAM 等同于某一种传感器。Nav2 的常见教程使用激光扫描，也允许视觉或深度定位方案；关键是提供一致的地图、里程计、车体和传感器坐标关系。[Nav2 状态估计说明](https://docs.nav2.org/jazzy/getting_started/navigation_concepts/state_estimation/)。Pi 4B 的 4GB 内存不会改变这些 GPIO 接线或自动提供定位，具体算法负载仍需在目标系统上测量。
+不必把 SLAM 等同于某一种传感器。Nav2 的常见教程使用激光扫描，也允许视觉或深度定位方案；关键是提供一致的地图、里程计、车体和传感器坐标关系。[Nav2 状态估计说明](https://docs.nav2.org/jazzy/getting_started/navigation_concepts/state_estimation/)。4B / Pi 5 的 4GB 教学配置不会改变这些 GPIO 接线或自动提供定位，具体算法负载仍需在目标系统上测量。
 
 ## 9. 常见排错
 

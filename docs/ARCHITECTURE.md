@@ -11,6 +11,9 @@ Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python �
 | [`dist/index.html`](../dist/index.html) | 页面结构、工具栏、编辑器、SVG 图层、控制台、对话框 |
 | [`dist/styles.css`](../dist/styles.css) | 布局、响应式适配、代码和元件视觉样式 |
 | [`dist/app.js`](../dist/app.js) | 状态管理、DOM 交互、接线编辑、运行控制、项目导入导出和本地保存 |
+| [`dist/board-profiles.js`](../dist/board-profiles.js) | 两代主板档案、板型校验、复用说明、差异与来源、按直接导入生成实机提示 |
+| [`dist/board-learning.js`](../dist/board-learning.js) | 从当前导线生成主板直连表，组合选定板型与源码提示生成 Markdown 操作说明 |
+| [`dist/board-drawing.js`](../dist/board-drawing.js) | 绘制 4B / Pi 5 芯片、接口和布局；不模拟端口设备 |
 | [`dist/catalog.js`](../dist/catalog.js) | `PART_CATALOG` 与 `PART_CATEGORIES`；元件分类、检索信息、预设参数和能力标签 |
 | [`dist/extra-components.js`](../dist/extra-components.js) | `WIRING_COMPONENTS`；仅接线模块的尺寸、端点、外观与供电元数据 |
 | [`dist/rover-components.js`](../dist/rover-components.js) | `ROVER_COMPONENTS`；6V 电池、TB6612、直流电机和 HC-SR04 的端子、尺寸、默认属性 |
@@ -31,6 +34,9 @@ Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python �
 | [`tests/practical-lessons.test.mjs`](../tests/practical-lessons.test.mjs) | 七课源码与电路联调、真实输入、试动代码和故障行为 |
 | [`tests/practice-view.test.mjs`](../tests/practice-view.test.mjs) | 只读场景、真实连通路径、端子映射、断线与 SVG 内容处理 |
 | [`tests/circuit.test.mjs`](../tests/circuit.test.mjs) | 电路单元测试 |
+| [`tests/board-profiles.test.mjs`](../tests/board-profiles.test.mjs) | 两代同针脚、板型校验、复用差异、实机提示和课程跨板型输出约定 |
+| [`tests/board-learning.test.mjs`](../tests/board-learning.test.mjs) | 当前排针直连、导线改动、板型校验和 Markdown 内容 / 不变性 |
+| [`tests/board-drawing.test.mjs`](../tests/board-drawing.test.mjs) | 两代芯片 / 接口 / 布局差异、说明入口与键盘可访问标记、不重复创建电气端子 |
 | [`tests/python.test.mjs`](../tests/python.test.mjs) | 运行器独立测试，使用可控的 GPIO callbacks |
 | [`tests/lessons.test.mjs`](../tests/lessons.test.mjs) | 课程代码与电路连接的集成测试 |
 | [`tests/catalog.test.mjs`](../tests/catalog.test.mjs) | 元件目录到模型的实例化约束、RGB 源码联调与仅接线模块的能力边界 |
@@ -120,7 +126,27 @@ flowchart TD
 
 3.3V 位于物理 1、17；5V 位于 2、4；GND 位于 6、9、14、20、25、30、34、39。当前模型把相同电源轨内部合并。
 
-`simulator.js` 的 `PINS` 与 `python.js` 的 `physicalToBcm` 各自维护映射。修改板型时必须同步这两处，并运行针脚与 BOARD 编号测试。GPIO 复用标签用于教学说明；出现 SPI、UART、PCM 名称并不表示这些协议已经被模拟。
+`simulator.js` 的 `PINS` 与 `python.js` 的 `physicalToBcm` 各自维护映射。当前 4B / Pi 5 共用这套物理 / BCM 映射，不因切换而更改它们。未来若支持针脚分配不同的主板，必须设计独立映射并同时核对两处和 BOARD 编号测试。GPIO 复用标签用于教学说明；出现 SPI、UART、PCM 名称并不表示这些协议已经被模拟。
+
+### 主板档案与接线学习
+
+`board-profiles.js` 将硬件事实与统一教学电路分开：
+
+| 导出 | 行为 |
+| --- | --- |
+| `DEFAULT_BOARD_ID` | `pi4b`，用于缺少板型字段的旧项目 |
+| `BOARD_PROFILES` | 冻结的 4B / Pi 5 档案；包含名称、4GB 标注、SoC、I/O 控制器、接口、供电与实机命令 |
+| `normalizeBoardId(value)` | 接受 `pi4b` / `pi5`；`undefined` 补为 4B；`null`、未知字符串和其他类型拒绝 |
+| `getBoardProfile(value)` | 按规范化 ID 返回板型档案 |
+| `boardPinInfo(boardId, pinMeta)` | 保留 physical / BCM / kind / label，返回按板型说明的 functions / controller / note；不修改原 `PINS` |
+| `BOARD_COMPARISON_ROWS` / `BOARD_SOURCES` | 对照条目与官方 / 库作者来源，供页面和下载说明共用 |
+| `hardwareGuidanceForBoard(code, boardId)` | 从可识别的直接 `import` / `from` 生成 `{level,title,text,sourceIds}` 提示；去除注释和字符串后判断，不改写源码 |
+
+提示分析器不执行代码，不证明依赖可以安装或所有 API 兼容，也不把注释中的库名当成已导入模块。`RPi.GPIO`、`gpiozero`、`smbus` / `smbus2`、`pi_lab` 的建议分别说明迁移条件；未识别的依赖仍需实机核对。
+
+`board-learning.js` 的 `boardConnectionRows(project)` 只读取实际导线中接触 `pi:*` 的项目，返回物理号、GPIO / 电源、对端元件、导线 ID 和该板说明。它不是推荐接线生成器，也不是对整条电气通路的合格判定；通过电阻中转的全部路径仍由电路检查及小车 / 机械详图处理。
+
+`boardGuideMarkdown({project, code, lessonTitle})` 将上述直连表、板型差异、当前源码提示、实机命令与来源合成 Markdown。它不包含可恢复的项目快照，不安装软件，不修改 Python。完整实验备份仍使用 JSON，源码另行下载 `.py`。
 
 ## 4. 项目 JSON
 
@@ -135,6 +161,7 @@ flowchart TD
   "title": "第一颗闪烁的 LED",
   "code": "from gpiozero import LED\nled = LED(17)\nled.on()\n",
   "project": {
+    "board": "pi4b",
     "components": [
       {
         "id": "r1",
@@ -160,9 +187,11 @@ flowchart TD
 }
 ```
 
-`Circuit` 只接收内部的 `{components, wires}`，不接收 `code` 或 `lessonId`。元件的 x/y 只影响画布位置；导线两端引用端点 ID，移动元件不会改变电气连接。导线交叉也不形成接点，只有显式端点连接会合并网络。
+`Circuit` 接收内部 `project`，求值使用元件与导线，不接收外层 `code` 或 `lessonId`；`board` 不改变当前统一 GPIO 电气模型。元件的 x/y 只影响画布位置；导线两端引用端点 ID，移动元件不会改变电气连接。导线交叉也不形成接点，只有显式端点连接会合并网络。
 
 `version` 当前输出固定为 1；导入没有实现按输入版本分支的迁移逻辑，不要把它当成自动兼容未知格式的保证。
+
+`project.board` 接受 `pi4b` / `pi5`；旧文档缺失时补为 `pi4b`，显式 `null` 或未知值被拒绝。增加这个可选字段不提升外层版本号，也不改变现有 `pi:<物理号>` 端点。
 
 由元件库添加的实例还可带 `catalogId`，用于保留“绿色 LED”“10kΩ 电阻”等卡片名称。它必须引用一个与实例 `type` 相同的目录项；无效值在导入时丢弃。电气计算仍以已经保存的 `type`、`props`、导线为准，不在每次求值时重新套用卡片预设，因此修改阻值后保存不会被原始目录值覆盖。
 
@@ -545,14 +574,17 @@ localStorage 键为 `pi-lab-learning-v1`，数据大致为：
 ```json
 {
   "current": "blink",
+  "preferredBoard": "pi4b",
   "drafts": {
-    "blink": { "version": 1, "lessonId": "blink", "title": "...", "code": "...", "project": {} }
+    "blink": { "version": 1, "lessonId": "blink", "title": "...", "code": "...", "project": { "board": "pi4b", "components": [], "wires": [] } }
   },
   "completed": ["blink"]
 }
 ```
 
-代码、接线和元件参数按课程保存草稿；学习完成情况由用户手动标记。常规编辑使用 400ms 防抖保存，切换课程、导出和 pagehide 也会保存。日志、仿真时间、变量、暂停位置和电路运行状态不属于存档。读取草稿时按钮恢复为释放状态。
+代码、主板选择、接线和元件参数按课程保存草稿；学习完成情况由用户手动标记。常规编辑使用 400ms 防抖保存，切换课程、导出和 pagehide 也会保存。日志、仿真时间、变量、暂停位置和电路运行状态不属于存档。读取草稿时按钮恢复为释放状态。
+
+当前项目的 `board` 在刷新后恢复，`preferredBoard` 用于没有有效当前草稿时的板型初值；旧偏好缺省或损坏时默认 4B。选别的课程和重置本课时沿用当前板型，即使目标课程保存过另一板型，也用当前选择打开并保存。JSON 导入则以文件中的 `project.board` 为准，缺失字段按 4B。切换板型先停止执行并清 GPIO，清除待接线，保留组件、参数、导线和源码，再保存并重新渲染。主板选择属于项目撤销 / 重做的内容。
 
 这是当前浏览器、当前站点来源下的数据，不会自动同步到其他设备或 GitHub。项目 JSON 导出用于备份与迁移；单独下载 `.py` 只包含代码。存储失败会显示提示，用户应导出文件保留实验。
 
@@ -565,6 +597,7 @@ localStorage 键为 `pi-lab-learning-v1`，数据大致为：
 | 上传文件 | 大小不超过 500000 字节，再使用 JSON.parse |
 | 文档形状 | 必须有 project 对象和字符串 code |
 | code | 最长 100000 个 JavaScript 字符串单元；执行时还有运行器的 64000 限制 |
+| project.board | `pi4b` / `pi5`；缺失补 4B，显式 null、未知值或错误类型拒绝 |
 | 元件与导线 | 最多 60 个元件、180 根导线 |
 | 元件 ID | 1–60 个英文字母、数字、下划线或连字符，唯一，不能是 `pi` |
 | 元件类型 | 必须是 COMPONENTS 自有的已知类型 |
@@ -581,7 +614,7 @@ localStorage 键为 `pi-lab-learning-v1`，数据大致为：
 
 `Circuit.setProject()` 不执行上述完整校验。开发者直接构造项目时仍需保证 ID、端点、参数和数量合理。模型内部另有 100 元件/400 导线的处理截断，它不是 UI 导入上限，也不应作为扩容承诺。
 
-代码编辑与电路撤销是分开的：项目历史保存 components/wires 和可选 rover / mechanism 配置的快照；代码使用编辑器文本状态。试车写入有单独的撤回入口。新增 UI 行为时不要假设撤销一次可以同时恢复代码和电路。
+代码编辑与电路撤销是分开的：项目历史保存 board、components/wires 和可选 rover / mechanism 配置的快照；代码使用编辑器文本状态。试车写入有单独的撤回入口。新增 UI 行为时不要假设撤销一次可以同时恢复代码和电路。
 
 ## 9. 如何新增一个元件
 
@@ -660,10 +693,12 @@ node --test tests/python.test.mjs
 node --test tests/lessons.test.mjs
 node --test tests/catalog.test.mjs
 node --test tests/rover-world.test.mjs tests/rover-lessons.test.mjs
+node --test tests/board-profiles.test.mjs tests/board-learning.test.mjs tests/board-drawing.test.mjs
 ```
 
 | 修改内容 | 应重点验证 |
 | --- | --- |
+| 主板档案、图形、保存和实机说明 | board-profiles / board-learning：共同 40 针、真实复用差异、旧字段缺省、源码导入提示、当前直连及 Markdown；另在浏览器核对切换停机、保留参数、撤销与恢复 |
 | 引脚映射、求解、电流、元件行为 | circuit：40 针、LED 正反接/断路/电阻、NPN 导通/截止与异常接线、PWM、按钮、短路、5V、舵机、I²C |
 | 词法语法、API、等待、错误处理 | python：行号、分支循环、时钟与暂停、输入等待、编号、预算、模块与属性边界 |
 | 课程代码和接线 | lessons：从源码到回调到电路的整条路径，以及断线、NPN 基极/集电极回路、错误地址行为 |

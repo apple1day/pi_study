@@ -1,6 +1,8 @@
 # 十八个 GPIO、小车与机械场景实验的学习指南
 
-这些实验面向树莓派 4B 的标准 40 针接口。接线图使用**物理针脚号**，`gpiozero` 的整数参数使用 **BCM GPIO 号**。例如 `LED(17)` 控制 GPIO17，它位于物理第 11 针；物理第 17 针实际是 3.3V 电源。
+这些实验面向树莓派 4B / Pi 5 共同的标准 40 针接口。接线图使用**物理针脚号**，`gpiozero` 的整数参数使用 **BCM GPIO 号**。例如 `LED(17)` 控制 GPIO17，它位于两代的物理第 11 针；物理第 17 针实际是 3.3V 电源。
+
+顶部“主板版本”可切换两代，课程接线与源码保持相同；切换停止 GPIO 输出，点击运行重新开始。课程切换和重置本课沿用当前板型。准备实物时，在“主板与实机”查看当前排针直连表与软件提示，尤其区分 Pi 5 的 RP1 / lgpio 后端和 UART 默认设备；详见 [BOARD_COMPARISON.md](BOARD_COMPARISON.md)。
 
 前八课的默认接线与完整代码以 [dist/lessons.js](../dist/lessons.js) 为准，第九至十一课见 [dist/rover-lessons.js](../dist/rover-lessons.js)，第十二至十八课见 [dist/practical-lessons.js](../dist/practical-lessons.js)。元件端子、引脚映射与电路规则见 [dist/simulator.js](../dist/simulator.js)；编号和实物注意事项见 [HARDWARE.md](HARDWARE.md)，小车完整原理见 [ROVER_GUIDE.md](ROVER_GUIDE.md)。
 

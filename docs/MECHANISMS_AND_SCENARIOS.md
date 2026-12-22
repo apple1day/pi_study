@@ -4,6 +4,8 @@
 
 v1.4.0 在原有 11 课基础上新增 7 课，共 18 课。新增案例把舵机的位置控制扩展到机械夹爪、按钮开合、超声波道闸和双轴云台，并加入光控夜灯、门磁报警与 RGB 混色。每课都包含可编辑的 Python、元件与导线，运行结果经过同一电路模型计算。
 
+v1.5.0 可在 4B / Pi 5 之间切换，这七课的信号、供电与公共地接线保持相同。切换停止 GPIO 输出并保留源码、导线和机构参数；重新运行即可继续学习。Pi 5 的实机库配置与 RP1 / PWM 复用差异见 [BOARD_COMPARISON.md](BOARD_COMPARISON.md)，界面“主板与实机”可显示当前排针直连并下载操作说明。
+
 机械场景是观察执行器动作的教学视图。夹爪开口、道闸角度和云台方向来自当前舵机的实际模型输出；删除供电线、共地线或信号线后，场景不能继续假装舵机已驱动。它不模拟夹紧力、摩擦、物体搬运或真实机械负载。
 
 ## 1. 七个案例分别练什么
@@ -141,7 +143,7 @@ sleep(1)
 
 默认 `light` 为 0.9，在应用场景显示 90%。运行后把环境光照设为 0%（`light=0`）可观察暗时灯亮，设为 100%（`light=1`）可观察亮时灯灭；程序每 0.05 秒读取数字状态。当前分压中点低于教学门限时输出夜灯，不能直接把该门限换算成某个实物环境的照度。
 
-Pi 4 的 GPIO 不是模拟采样输入；本应用也没有新增 ADC 或 lux 仪表。教学数字阈值不是实物稳定的光照阈值。迁移到实物时，精确测光需要适当的 ADC 或数字光照传感器；仅做明暗开关可考虑具有明确电平和迟滞特性的比较器模块。[GPIO Zero ADC 接口背景](https://gpiozero.readthedocs.io/en/stable/api_spi.html)
+Pi 4B / Pi 5 的 GPIO 都不是模拟采样输入；本应用也没有新增 ADC 或 lux 仪表。教学数字阈值不是实物稳定的光照阈值。迁移到实物时，精确测光需要适当的 ADC 或数字光照传感器；仅做明暗开关可考虑具有明确电平和迟滞特性的比较器模块。[GPIO Zero ADC 接口背景](https://gpiozero.readthedocs.io/en/stable/api_spi.html)
 
 ### 门磁报警
 
@@ -180,11 +182,13 @@ Pi 4 的 GPIO 不是模拟采样输入；本应用也没有新增 ADC 或 lux �
 
 Pi GPIO 使用 3.3V 逻辑，不能直接接入 5V。5V 电源针脚和普通 GPIO 属于不同用途；本课把舵机的工作电源与 GPIO 信号分开。[Raspberry Pi GPIO 官方文档](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio)
 
-独立舵机电源应按所用器件的额定电压、启动电流及堵转电流选择，并与 Pi 共地。Adafruit 的 Pi 舵机教程使用外部电池，说明舵机启动时的电流需求可能影响主板；该文的旧版 PWM 软件步骤不是本项目对 Pi4 软件接口的定义。[Adafruit Pi 舵机供电说明](https://learn.adafruit.com/adafruits-raspberry-pi-lesson-8-using-a-servo-motor/hardware)
+独立舵机电源应按所用器件的额定电压、启动电流及堵转电流选择，并与 Pi 共地。Adafruit 的 Pi 舵机教程使用外部电池，说明舵机启动时的电流需求可能影响主板；该文的旧版 PWM 软件步骤不是本项目对 4B / Pi 5 软件接口的定义。[Adafruit Pi 舵机供电说明](https://learn.adafruit.com/adafruits-raspberry-pi-lesson-8-using-a-servo-motor/hardware)
 
 先在无负载且避免顶到机械限位的情况下校准端点，再连接夹爪或云台。网页没有核算转矩、摩擦、结构强度、夹持压力和掉电后的姿态；夹爪显示“几何接触”只表示教学开口与物块宽度符合接触条件，不表示安全夹紧或能提起实物。
 
 真实 GPIO Zero、供电方案、退出清理和驱动后端应按实际 Raspberry Pi OS 环境配置。浏览器的有限程序保留末次输出是观察设计，真实 Python 进程退出时的 GPIO 清理行为可能不同；迁移程序需要明确生命周期和停机行为。
+
+真实 Pi 5 优先使用支持 RP1 的 GPIO Zero + lgpio；不要照搬面向旧主板的 pigpio / 原版 RPi.GPIO 步骤，或把网页中的平滑角度当作实机 PWM 抖动测试。GPIO18 和 GPIO19 在两代上仍对应物理 12 / 35，但底层硬件 PWM 通道组合不同，调用 `Servo` 不代表系统已自动启用这些硬件通道。[后端支持表](https://gpiozero.readthedocs.io/en/stable/api_pins.html) · [主板与 PWM 对照](BOARD_COMPARISON.md)
 
 ## 官方资料
 

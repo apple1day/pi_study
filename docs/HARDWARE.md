@@ -1,24 +1,26 @@
-# 树莓派 4B 引脚与元件说明
+# 树莓派 4B / Pi 5 引脚与元件说明
 
 本文解释实验台采用的硬件编号、元件连接和已经实现的模型。引脚与元件定义以 [dist/simulator.js](../dist/simulator.js) 为准，18 个课程的默认接线见 [LESSONS.md](LESSONS.md)、[dist/lessons.js](../dist/lessons.js)、[dist/rover-lessons.js](../dist/rover-lessons.js) 和 [dist/practical-lessons.js](../dist/practical-lessons.js)。
 
-## 1. 目标板：Raspberry Pi 4 Model B，4GB RAM
+## 1. 目标板：Raspberry Pi 4 Model B 与 Raspberry Pi 5
 
-真实 Raspberry Pi 4 Model B 是可以运行 Raspberry Pi OS / Linux 的单板计算机，具有 BCM2711 处理器、内存和标准 40 针接口。4GB 表示 RAM 容量，内存版本不会改变这里学习的标准 40 针编号。[官方规格](https://www.raspberrypi.com/products/raspberry-pi-4-model-b/)
+两者都是可运行 Raspberry Pi OS / Linux 的单板计算机。Pi 4B 使用 BCM2711，Pi 5 使用 BCM2712，并通过 RP1 提供排针 GPIO 等 I/O；标准 40 针的物理号、BCM 编号、电源和地位置相同。本项目两种配置均标为 4GB，内存容量不会改变这些针脚编号。[Pi 4 规格](https://www.raspberrypi.com/products/raspberry-pi-4-model-b/) · [Pi 5 规格](https://www.raspberrypi.com/products/raspberry-pi-5/)
 
-本实验台在浏览器里提供 GPIO 行为、接线和外设响应的教学模型。主板上的 CPU、RAM、USB、以太网和 HDMI 外形用于认识位置；本版本没有启动 ARM CPU 或 Linux，没有模拟 4GB RAM，也没有实现这些物理端口的设备功能。
+在顶部“主板版本”选择 4B / Pi 5，“主板与实机”提供当前接线和软件迁移提示。两代 GPIO 接线可以沿用，但 UART 默认设备、硬件 PWM 复用、供电与外部接口有区别，完整说明见 [BOARD_COMPARISON.md](BOARD_COMPARISON.md)。
 
-### Pi 4 与 Pico 的区别
+本实验台在浏览器里提供 GPIO 行为、接线和外设响应的教学模型。CPU、RAM、RP1、USB、以太网和 HDMI 外形用于认识位置；本版本没有启动 ARM CPU 或 Linux，没有模拟 4GB RAM，也没有实现这些物理端口的设备功能。
 
-| 比较项 | Raspberry Pi 4 Model B | Raspberry Pi Pico 系列 |
+### Pi 4B / Pi 5 与 Pico 的区别
+
+| 比较项 | Raspberry Pi 4B / Pi 5 | Raspberry Pi Pico 系列 |
 | --- | --- | --- |
 | 产品类别 | 单板计算机（SBC） | 微控制器开发板（MCU） |
 | 典型运行方式 | 启动操作系统，再运行 Python 等应用 | 将程序或固件写入板载存储并执行 |
 | Linux | 典型使用方式包含 Linux | Pico 通常不运行 Linux |
-| 常见 Python 接口 | `gpiozero`、`RPi.GPIO`、Linux I²C/SPI 接口 | MicroPython 的 `machine.Pin` 等接口 |
-| 本项目的学习目标 | Pi 4 的标准 40 针 GPIO 与常见控制写法 | 没有作为本项目的目标板 |
+| 常见 Python 接口 | `gpiozero` 与相应后端、Linux I²C/SPI；原版 `RPi.GPIO` 不适用于 Pi 5 | MicroPython 的 `machine.Pin` 等接口 |
+| 本项目的学习目标 | 两代标准 40 针 GPIO 与常见控制写法 | 没有作为本项目的目标板 |
 
-两者都有“Raspberry Pi”名称，但针脚、运行环境和库不能直接混用。参考的 Wokwi 链接是 Pico 项目；[Wokwi 的支持清单](https://docs.wokwi.com/getting-started/supported-hardware)列出 Pico/Pico 2 微控制器，未列出 Pi 4 单板计算机。产品类别的区别也见 [Raspberry Pi 官方硬件文档](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html)。
+两者都有“Raspberry Pi”名称，但针脚、运行环境和库不能直接混用。参考的 Wokwi 链接是 Pico 项目，其模拟范围以 [Wokwi 的支持清单](https://docs.wokwi.com/getting-started/supported-hardware)为准。产品类别的区别也见 [Raspberry Pi 官方硬件文档](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html)。
 
 ## 2. 三种容易混淆的“编号”
 
@@ -30,7 +32,7 @@
 
 `pi:11` 和 GPIO17 指向同一个针脚。`gpiozero` 中 `LED(17)` 的整数参数按 BCM 编号解释。支持的 `RPi.GPIO` 教学接口可以显式选择 BCM 或 BOARD；改变编号模式后也要调整数字含义。[GPIO Zero 编号说明](https://gpiozero.readthedocs.io/en/stable/recipes.html#pin-numbering)
 
-例如，这两种写法表达相同的输出位置：
+例如，以下两种教学写法表达相同的输出位置。第二种在真实 Pi 5 上需评估 `rpi-lgpio` 兼容层，不能直接安装原版 RPi.GPIO；实机后端说明见 [主板对比](BOARD_COMPARISON.md)。
 
 ```python
 from gpiozero import LED
@@ -52,16 +54,16 @@ GPIO.output(11, GPIO.HIGH)
 
 排针是两排各 20 针。一排是奇数，另一排是偶数。下面按相邻针脚对列出，不作为特定观看方向的照片：实物应先找到 1 针标记，并确认板子当前朝向，再数针脚。应用的“40 针引脚图”也提供可点击的展开表。
 
-表中复用功能用于认识接口，列的是本项目标注的常见功能，不是 BCM2711 所有可能的复用配置。本版本没有实现完整 SPI、UART 或 PCM 通信模型。
+本表的针脚位置、BCM 和电源映射适用于两代。复用一栏只列常见用途，不包含全部 SoC / RP1 复用组合；PWM 通道分配和 UART 默认设备需按板型核对。本版本没有实现完整 SPI、UART 或 PCM / I²S 通信模型。[两代复用差异](BOARD_COMPARISON.md)
 
 | 物理针脚 | 名称 | 常见用途／标注 | 物理针脚 | 名称 | 常见用途／标注 |
 | --- | --- | --- | --- | --- | --- |
 | 1 | 3.3V | 3.3V 电源 | 2 | 5V | 5V 电源 |
 | 3 | GPIO2 | I²C1 SDA | 4 | 5V | 5V 电源 |
 | 5 | GPIO3 | I²C1 SCL | 6 | GND | 地 |
-| 7 | GPIO4 | GPCLK0 | 8 | GPIO14 | UART TXD |
-| 9 | GND | 地 | 10 | GPIO15 | UART RXD |
-| 11 | GPIO17 | 普通 GPIO | 12 | GPIO18 | PWM0、PCM CLK |
+| 7 | GPIO4 | 普通 GPIO；复用按板型 | 8 | GPIO14 | UART TXD，需配置 |
+| 9 | GND | 地 | 10 | GPIO15 | UART RXD，需配置 |
+| 11 | GPIO17 | 普通 GPIO | 12 | GPIO18 | PWM、PCM / I²S |
 | 13 | GPIO27 | 普通 GPIO | 14 | GND | 地 |
 | 15 | GPIO22 | 普通 GPIO | 16 | GPIO23 | 普通 GPIO |
 | 17 | 3.3V | 3.3V 电源 | 18 | GPIO24 | 普通 GPIO |
@@ -71,11 +73,11 @@ GPIO.output(11, GPIO.HIGH)
 | 25 | GND | 地 | 26 | GPIO7 | SPI0 CE1 |
 | 27 | GPIO0 | ID_SD，HAT 标识 | 28 | GPIO1 | ID_SC，HAT 标识 |
 | 29 | GPIO5 | 普通 GPIO | 30 | GND | 地 |
-| 31 | GPIO6 | 普通 GPIO | 32 | GPIO12 | PWM0 |
-| 33 | GPIO13 | PWM1 | 34 | GND | 地 |
-| 35 | GPIO19 | PWM1、PCM FS | 36 | GPIO16 | 普通 GPIO |
-| 37 | GPIO26 | 普通 GPIO | 38 | GPIO20 | PCM DIN |
-| 39 | GND | 地 | 40 | GPIO21 | PCM DOUT |
+| 31 | GPIO6 | 普通 GPIO | 32 | GPIO12 | PWM，通道按板型 |
+| 33 | GPIO13 | PWM，通道按板型 | 34 | GND | 地 |
+| 35 | GPIO19 | PWM、PCM / I²S | 36 | GPIO16 | 普通 GPIO |
+| 37 | GPIO26 | 普通 GPIO | 38 | GPIO20 | PCM / I²S |
+| 39 | GND | 地 | 40 | GPIO21 | PCM / I²S |
 
 GPIO0、GPIO1 通常用于 HAT 标识 EEPROM，普通入门实验优先使用其他 GPIO。即使模型允许配置它们，也不意味着实物上没有用途冲突。完整针脚、电平和复用说明见 [Raspberry Pi 官方 GPIO 文档](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio)。
 
@@ -105,7 +107,7 @@ GPIO0、GPIO1 通常用于 HAT 标识 EEPROM，普通入门实验优先使用其
 
 ### 3.3V 逻辑和 5V 电源
 
-Pi 4 的 GPIO 使用 3.3V 逻辑，GPIO 输入不耐 5V。排针上的 5V 电源针脚与普通 GPIO 有不同用途；不能因为排针上存在 5V，就把 5V 信号直接接入 GPIO。[官方电平说明](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio)
+Pi 4B 与 Pi 5 的 GPIO 都使用 3.3V 逻辑，GPIO 输入不耐 5V。排针上的 5V 电源针脚与普通 GPIO 有不同用途；不能因为排针上存在 5V，就把 5V 信号直接接入 GPIO。[官方电平说明](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio)
 
 在模型中，3.3V 和 5V 电源是理想电压源，GND 是公共参考。两个 3.3V 针脚内部视为同一电源，两个 5V 针脚内部视为同一电源，所有 GND 互通。导线是双向导通的理想连接，不因颜色或绘制方向改变电气行为。
 
@@ -175,7 +177,7 @@ Pi 4 的 GPIO 使用 3.3V 逻辑，GPIO 输入不耐 5V。排针上的 5V 电源
 
 课程通常使用 330Ω 电阻，LED 默认正向压降为 1.9V；交通灯的各色 LED 设置了不同教学压降。电阻放在 LED 的阳极一侧或阴极一侧，都可起串联限流作用；关键是与 LED 位于同一条串联路径，而不是跨接旁路。
 
-模型会对明显过流进行诊断。代码中的 **20mA 是 LED 教学截断阈值**，不是对 Pi 4 GPIO 安全输出能力的承诺，也不是适用于所有 LED 的统一额定电流。过流时当前模型会截断该 LED 的输出，不显示可用于实物设计的短路电流预测。
+模型会对明显过流进行诊断。代码中的 **20mA 是 LED 教学截断阈值**，不是对 Pi 4B / Pi 5 GPIO 安全输出能力的承诺，也不是适用于所有 LED 的统一额定电流。过流时当前模型会截断该 LED 的输出，不显示可用于实物设计的短路电流预测。
 
 共阴 RGB LED 将三条颜色支路连接到同一个 K，每个 R/G/B 阳极都应独立串联限流电阻。可以分别使用已有的 `LED` 或 `PWMLED` 控制各个 GPIO；没有新增 `RGBLED` Python 类。它与仅供接线的 WS2812 单灯、灯环、灯条属于不同能力。
 
@@ -258,7 +260,7 @@ GPIO Zero 的 `Motor` 使用两个方向输入的 PWM；可选 `enable` 是数�
 
 ## 6. 为什么没有直接读取电位器的课程
 
-Pi 4 的标准 GPIO 接口不提供通用模拟电压采样输入。要读取电位器、电阻式传感器等模拟电压，通常需增加 ADC，或者选择带数字接口的传感器。GPIO Zero 文档中的 MCP3008 是通过 SPI 连接的外部 ADC。[GPIO Zero SPI 与 ADC 文档](https://gpiozero.readthedocs.io/en/stable/api_spi.html)
+Pi 4B / Pi 5 的标准 GPIO 接口不提供通用模拟电压采样输入。要读取电位器、电阻式传感器等模拟电压，通常需增加 ADC，或者选择带数字接口的传感器。GPIO Zero 文档中的 MCP3008 是通过 SPI 连接的外部 ADC。[GPIO Zero SPI 与 ADC 文档](https://gpiozero.readthedocs.io/en/stable/api_spi.html)
 
 当前元件盒没有 MCP3008、ADS1115 等 ADC，也没有实现 `MCP3008(...)` 控制接口。引脚图上标注 SPI 的目的是认识这些针脚；不能直接照其他平台的模拟输入案例在本应用里使用 `analogRead` 或 `machine.ADC`。
 
@@ -305,6 +307,7 @@ Pi 4 的标准 GPIO 接口不提供通用模拟电压采样输入。要读取电
 
 | 浏览器中的学习结果 | 迁移到实物时还需要完成 |
 | --- | --- |
+| 选择 4B / Pi 5，观察共同接线与板型说明 | 核对实际主板、系统与 GPIO 后端；Pi 5 优先使用支持 RP1 的 lgpio，不照搬旧库的底层访问方式 |
 | 认识 BCM 与物理编号 | 确认真实板子的朝向和 1 针位置 |
 | Python 改变模拟 GPIO | 安装系统、库及合适的 GPIO 后端，确认访问权限 |
 | LED 正常亮灭 | 按器件参数核对限流、电流和供电 |
@@ -321,6 +324,9 @@ Pi 4 的标准 GPIO 接口不提供通用模拟电压采样输入。要读取电
 ## 官方参考
 
 - [Raspberry Pi 4 Model B 规格](https://www.raspberrypi.com/products/raspberry-pi-4-model-b/)
+- [Raspberry Pi 5 规格](https://www.raspberrypi.com/products/raspberry-pi-5/)
+- [两代单板计算机接口说明](https://www.raspberrypi.com/documentation/computers/sbcs.html)
+- [GPIO Zero 引脚后端与 Pi 5 支持](https://gpiozero.readthedocs.io/en/stable/api_pins.html)
 - [Raspberry Pi 官方硬件与 GPIO 文档](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio)
 - [GPIO Zero 基础教程](https://gpiozero.readthedocs.io/en/stable/recipes.html)
 - [GPIO Zero SPI 与 ADC](https://gpiozero.readthedocs.io/en/stable/api_spi.html)
@@ -331,4 +337,4 @@ Pi 4 的标准 GPIO 接口不提供通用模拟电压采样输入。要读取电
 - [onsemi 2N3904 数据手册](https://www.onsemi.com/pdf/datasheet/2n3904-d.pdf)：具体实物型号的引脚和电气参数参考，不是本模型的完整实现声明。
 - [Wokwi 支持的硬件](https://docs.wokwi.com/getting-started/supported-hardware)
 
-资料核查日期沿用主 README：2026-12-21。官方硬件能力与本项目已实现的模拟能力是两个层面，应分别查阅。
+主板与 GPIO 后端资料核查日期：2026-12-22。官方硬件能力与本项目已实现的模拟能力是两个层面，应分别查阅。

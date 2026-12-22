@@ -19,6 +19,14 @@ Pi Lab 在浏览器中使用 JavaScript 词法分析器、语法分析器和解�
 
 运行器没有终端 Shell、文件系统、网络请求、`pip` 或任意模块导入能力。使用受支持的代码并不等于验证了真实树莓派的操作系统配置或驱动。
 
+### 4B / Pi 5 选择与 Python 的关系
+
+两种主板使用相同的教学 API 和 BCM / BOARD 映射，切换不重写 `main.py`。它会停止当前程序、清除 GPIO 输出；重新运行仍按当前源码与导线求值。GPIO Zero 的真实后端、Linux 设备树和 RP1 时序不在这个运行器中执行。
+
+因此，在 Pi 5 模式执行教学版 `import RPi.GPIO as GPIO`，不能用来证明原版 RPi.GPIO 支持真实 Pi 5。实机优先考虑 GPIO Zero + `lgpio`；保留旧 `RPi.GPIO` 写法时另行评估 `rpi-lgpio` 兼容层，避免与原库同环境混装。[后端支持表](https://gpiozero.readthedocs.io/en/stable/api_pins.html) · [兼容层安装说明](https://rpi-lgpio.readthedocs.io/en/latest/install.html)
+
+“主板与实机”提供直接导入语句的迁移提示和说明下载，不自动改写代码，也不把 `lgpio`、`gpiozero.Device` 或 `LGPIOFactory` 加入浏览器支持的模块 / 类清单。实机可在终端用 `GPIOZERO_PIN_FACTORY=lgpio python3 main.py` 选择后端；详细步骤见 [BOARD_COMPARISON.md](BOARD_COMPARISON.md)。
+
 ## 2. Python 语法支持表
 
 推荐每层使用 4 个空格缩进，一行写一条语句。标识符使用英文字母、数字和下划线；中文可用于字符串与注释。
@@ -210,7 +218,7 @@ while True:
 
 #### 电位器、光敏电阻与仅接线模块
 
-电位器和光敏电阻由电路模型计算电阻及节点电压，没有对应的新 Python 设备类。Raspberry Pi 4 的标准 GPIO 没有内建通用 ADC，本运行器也没有 `analogRead()` 一类模拟量读取接口。把滑动端或分压中点接到 GPIO 后，`GPIO.input()` / `Button` 一类接口只能得到模型阈值判断后的数字状态，不能返回连续的电压或光照测量值。需要模拟量采样的实物方案应另接 ADC；当前模型没有实现外接 ADC 的转换协议和读取接口。
+电位器和光敏电阻由电路模型计算电阻及节点电压，没有对应的新 Python 设备类。Raspberry Pi 4B / Pi 5 的标准 GPIO 没有内建通用 ADC，本运行器也没有 `analogRead()` 一类模拟量读取接口。把滑动端或分压中点接到 GPIO 后，`GPIO.input()` / `Button` 一类接口只能得到模型阈值判断后的数字状态，不能返回连续的电压或光照测量值。需要模拟量采样的实物方案应另接 ADC；当前模型没有实现外接 ADC 的转换协议和读取接口。
 
 元件库中标为“仅接线”的显示屏、NeoPixel 等模块用于认识引脚和连接，未提供显示驱动、像素写入或相应总线响应。添加它们不会自动启用 `neopixel`、显示库、`spidev` 或其他 Python 包；现有导入白名单及不支持 API 的报错规则保持不变。支持的 I²C 地址识别仍以 BME280/SSD1306 等已实现模型为准，不能靠导线完整就推断一个仅接线模块会响应扫描。
 
@@ -393,6 +401,8 @@ print(sonar.distance)
 第九至十一课的精确接线、独立电源与 ECHO 分压见 [ROVER_GUIDE.md](ROVER_GUIDE.md)。第 14 课道闸复用 `DistanceSensor`，独立传感器的距离来自可调 `props.distanceCm`；默认 30cm / 45cm 双阈值分别对应 `0.30` / `0.45` 米。它没有读取真实车辆或物体。
 
 ## 5. `RPi.GPIO` 教学接口
+
+本节描述浏览器适配器，两种板型共用；原版 RPi.GPIO 不支持真实 Pi 5。`rpi-lgpio` 兼容层虽保留同名导入，但消抖、GPIO 占用等行为并不完全相同，详见 [实机迁移](BOARD_COMPARISON.md)。
 
 ```python
 import RPi.GPIO as GPIO
@@ -640,6 +650,8 @@ show_path([[arena.row, arena.col]])
 ## 12. 迁移到实机与维护参考
 
 将代码导出为 `.py` 只得到当前源码，不包含接线、系统设置或驱动安装。迁移时需要重新检查库版本、I²C 是否启用、器件引脚和供电，并为完整 Python 环境补上适当的生命周期管理。模型中的平均 PWM、位置映射和占位 I²C 数据不能用于证明真实时序、功耗或测量准确性。
+
+可在“主板与实机”按当前 4B / Pi 5 生成接线与操作说明。Pi 5 应检查支持 RP1 的后端以及当前系统实际的 GPIO chip 枚举，不固定假设 `gpiochip4`。UART 需区分 Pi 5 独立调试口与 40 针排针；硬件 PWM 通道复用与 `PWMLED` / `Motor` / `Servo` 的高层调用不是同一层配置。详见 [BOARD_COMPARISON.md](BOARD_COMPARISON.md)。
 
 小车代码中的 `Motor`、`Robot`、`DistanceSensor` 名称参考 GPIO Zero，但这里只提供前文列出的子集。`pi_lab` 的地图与位姿需要在实机上替换为实际地图和定位来源；不能直接将模拟真值接口视为编码器或 SLAM。真实 CPython 的避障参考与供电说明见 [ROVER_GUIDE.md](ROVER_GUIDE.md) 和 [rover_avoidance.py](../examples/rover_avoidance.py)，该参考使用 `try/finally`，不属于浏览器支持语法。
 
