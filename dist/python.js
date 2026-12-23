@@ -13,6 +13,7 @@ export const API_SUPPORTED = Object.freeze({
   i2c: ['SMBus(1)', 'read_byte / write_quick（地址探测）', 'read_byte_data / read_i2c_block_data（由元件模型提供的寄存器）'],
   math: ['pi、tau、e', 'sin、cos、tan、atan2、sqrt、hypot、floor、ceil、radians、degrees'],
   arena: ['pi_lab.arena：只读动态 grid、rows、cols、goal_row、goal_col、x、y、heading、row、col、cell_size', 'arena.show_path / show_path、arena.status / status；仅显示 Python 提供的路径和文字', 'pi_lab 是模拟器教学真值接口，不是实物树莓派定位、传感器或自动路径规划库'],
+  navigation: ['pi_lab.navigation：静态已知地图、测量得到的初始位姿及标定参数；没有真值位姿', 'navigation.read() → [仿真时间秒, 左累计计数, 右累计计数, 顺时针陀螺角速度 rad/s]', 'navigation.pose(x,y,heading,left_speed,right_speed)、path、status：仅显示程序计算结果'],
   unsupported: ['def / class', '异常捕获 try / except', '回调 when_pressed', '任意 pip 包、文件、网络或操作系统访问', '列表推导式和 f-string'],
 });
 
@@ -563,6 +564,9 @@ export class PythonRunner {
         return name === 'distance' ? distance : name === 'value' ? distance / object.maxDistance : name === 'in_range' ? distance <= object.threshold : distance > object.threshold;
       }
       if (own(object.methods, name)) return object.methods[name];
+    } else if (object?.tag === 'navigation') {
+      if (own(object.methods, name)) return object.methods[name];
+      return this.navigationAttribute(name);
     } else if (object?.tag === 'arena') {
       if (own(object.methods, name)) return object.methods[name];
       return this.arenaAttribute(name);
@@ -691,6 +695,59 @@ export class PythonRunner {
       this.output(trigger, 0); this.configure(trigger, 'in', 'none'); this.configure(echo, 'in', 'none'); this.pinValues.delete(trigger); sensor.closed = true;
     });
     return sensor;
+  }
+  navigationState() {
+    if(typeof this.callbacks.getNavigationMission!=='function')this.fail('当前没有编码器导航实验。');
+    try { return this.callbacks.getNavigationMission(); }
+    catch(error) { this.fail(error.message||'导航任务读取失败。','OSError'); }
+  }
+  navigationAttribute(name) {
+    const fields=['grid','rows','cols','goal_row','goal_col','start_x','start_y','start_heading','cell_size','wheel_base','sensor_offset','cm_per_tick','max_speed','use_imu'];
+    if(!fields.includes(name))this.fail(`navigation 不提供 ${name}；定位请使用编码器反馈。`,'AttributeError');
+    const state=this.navigationState();
+    if(name==='grid') {
+      const {rows,cols}=this.arenaDimensions(state);
+      if(!Array.isArray(state.grid)||state.grid.length!==rows||state.grid.some(row=>!Array.isArray(row)||row.length!==cols||row.some(v=>v!==0&&v!==1)))this.fail('导航任务地图无效。');
+      return state.grid.map(row=>[...row]);
+    }
+    if(name==='use_imu') {if(typeof state[name]!=='boolean')this.fail('IMU 开关无效。');return state[name];}
+    const value=state[name];
+    if(typeof value!=='number'||!Number.isFinite(value))this.fail(`导航参数 ${name} 无效。`);
+    return value;
+  }
+  createNavigation() {
+    const methods=Object.create(null);
+    const call=(key,...args)=>{
+      if(typeof this.callbacks[key]!=='function')this.fail('当前场景未提供导航传感器或显示接口。','OSError');
+      try{return this.callbacks[key](...args);}catch(error){this.fail(error.message||'导航传感器错误。','OSError');}
+    };
+    methods.read=native('navigation.read',(a,k)=>{
+      this.args(a,k,[]);const mission=this.navigationState();
+      if(mission.use_imu)for(const pin of [2,3])if(this.pinConfig.get(pin)?.mode==='out')this.fail(`IMU I²C GPIO${pin} 不能配置为通用输出。`,'OSError');
+      for(const pin of [5,6,16,26]) {
+        if(this.pinConfig.get(pin)?.mode==='out')this.fail(`编码器 GPIO${pin} 不能配置为输出。`,'OSError');
+        if(!this.pinConfig.has(pin))this.configure(pin,'in','none');
+      }
+      const sample=call('readNavigationSensors');
+      if(!Array.isArray(sample)||sample.length!==4||sample.some(v=>typeof v!=='number'||!Number.isFinite(v))||sample[0]<0||!sample.slice(1,3).every(Number.isSafeInteger))this.fail('传感器帧无效，导航停止。','OSError');
+      return [...sample];
+    });
+    methods.pose=native('navigation.pose',(a,k)=>{
+      const names=['x','y','heading','left_speed','right_speed'],p=this.args(a,k,names);
+      call('navigationPose',...names.map(name=>this.number(this.require(p[name],name),name)));
+    });
+    methods.path=native('navigation.path',(a,k)=>{
+      const p=this.args(a,k,['path']),path=this.require(p.path,'path'),state=this.navigationState();
+      const {rows,cols}=this.arenaDimensions(state);
+      if(!Array.isArray(path)||path.length>rows*cols||path.some(p=>!Array.isArray(p)||p.length!==2||!Number.isInteger(p[0])||!Number.isInteger(p[1])||p[0]<0||p[0]>=rows||p[1]<0||p[1]>=cols))this.fail('导航路径需要地图内的 [行, 列] 列表。','ValueError');
+      call('navigationPath',path.map(p=>[...p]));
+    });
+    methods.status=native('navigation.status',(a,k)=>{
+      const p=this.args(a,k,['text']);
+      if(typeof p.text!=='string'||p.text.length>1000)this.fail('导航状态需要不超过 1000 字的文字。','ValueError');
+      call('navigationStatus',p.text);
+    });
+    return {tag:'navigation',methods};
   }
   arenaState() {
     if (typeof this.callbacks.getArena !== 'function') this.fail('pi_lab.arena 需要已加载的小车场景；当前没有场景。');
@@ -857,6 +914,6 @@ export class PythonRunner {
       const read=(address,register,length)=>{const addr=check(address);const reg=this.integer(register,'寄存器');const len=this.integer(length,'读取长度');if(reg<0||reg>255||len<1||len>32)this.fail('寄存器范围 0–255，读取长度范围 1–32。','ValueError');const result=this.callbacks.readI2C?.(addr,reg,len);if(result===undefined||result===null)this.fail('此元件模型未实现该寄存器读取。','OSError');return Array.isArray(result)||ArrayBuffer.isView(result)?Array.from(result):[result];};
       return {tag:'bus',members:{read_byte:native('SMBus.read_byte',(a,k)=>{const p=this.args(a,k,['i2c_addr']);check(this.require(p.i2c_addr,'i2c_addr'));return 0;}),write_quick:native('SMBus.write_quick',(a,k)=>{const p=this.args(a,k,['i2c_addr']);check(this.require(p.i2c_addr,'i2c_addr'));}),read_byte_data:native('SMBus.read_byte_data',(a,k)=>{const p=this.args(a,k,['i2c_addr','register']);return read(this.require(p.i2c_addr,'i2c_addr'),this.require(p.register,'register'),1)[0];}),read_i2c_block_data:native('SMBus.read_i2c_block_data',(a,k)=>{const p=this.args(a,k,['i2c_addr','register','length']);return read(this.require(p.i2c_addr,'i2c_addr'),this.require(p.register,'register'),this.require(p.length,'length'));}),close:native('SMBus.close',(a,k)=>{this.args(a,k,[]);closed=true;})}};
     });
-    return {time,math:moduleObject('math',mathMembers),pi_lab:moduleObject('pi_lab',{arena,show_path:arena.methods.show_path,status:arena.methods.status}),gpiozero:moduleObject('gpiozero',zero),'RPi.GPIO':moduleObject('RPi.GPIO',gpio),smbus2:moduleObject('smbus2',{SMBus}),smbus:moduleObject('smbus',{SMBus})};
+    return {time,math:moduleObject('math',mathMembers),pi_lab:moduleObject('pi_lab',{arena,navigation:this.createNavigation(),show_path:arena.methods.show_path,status:arena.methods.status}),gpiozero:moduleObject('gpiozero',zero),'RPi.GPIO':moduleObject('RPi.GPIO',gpio),smbus2:moduleObject('smbus2',{SMBus}),smbus:moduleObject('smbus',{SMBus})};
   }
 }

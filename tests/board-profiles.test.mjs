@@ -1,3 +1,4 @@
+import { navigationCallbacks } from '../dist/navigation-bridge.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -117,6 +118,7 @@ function startLesson(lesson,board){
   const circuit=new Circuit(project),rover=new RoverWorld(project.rover),mechanism=new MechanismWorld(project.mechanism),logs=[];
   const syncInputs=()=>{for(const part of project.components.filter(part=>part.type==='hc_sr04'))circuit.setDistance(part.id,rover.enabled&&part.id===project.rover.sensorId?rover.distanceCm:part.props.distanceCm??100);};
   const runner=new PythonRunner({
+    ...navigationCallbacks(rover,circuit),
     configurePin:(...args)=>circuit.configurePin(...args),setPin:(...args)=>circuit.setPin(...args),readPin:pin=>circuit.readPin(pin),
     getI2CAddresses:()=>circuit.getI2CAddresses(),readI2C:(...args)=>circuit.readI2C(...args),readDistance:(...args)=>circuit.readDistance(...args),
     getArena:()=>rover.getArena(),showPath:path=>rover.setPath(path),arenaStatus:text=>rover.setStatus(text),log:text=>logs.push(String(text)),
@@ -132,8 +134,8 @@ function startLesson(lesson,board){
   return {project,circuit,rover,mechanism,runner,logs,advance};
 }
 
-test('all 18 existing lesson programs retain identical electrical and scene behaviour on both board profiles without rewiring',()=>{
-  assert.equal(LESSONS.length,18);
+test('all 19 lesson programs retain identical electrical and scene behaviour on both board profiles without rewiring',()=>{
+  assert.equal(LESSONS.length,19);
   for(const lesson of LESSONS){
     const before=clone(lesson),pi4=startLesson(lesson,'pi4b'),pi5=startLesson(lesson,'pi5');
     for(let frame=0;frame<40;frame++){pi4.advance();pi5.advance();}

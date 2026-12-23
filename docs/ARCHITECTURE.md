@@ -20,8 +20,13 @@ Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python �
 | [`dist/simulator.js`](../dist/simulator.js) | `PINS`、`COMPONENTS`、`Circuit`；接线图求值、元件状态、电气诊断、I²C 部分行为 |
 | [`dist/python.js`](../dist/python.js) | `PythonRunner`、`PythonError`、`API_SUPPORTED`；解析 Python 教学子集并调度 callbacks |
 | [`dist/lessons.js`](../dist/lessons.js) | `LESSONS`、`SOURCES`；课程目标、说明、可编辑代码、预接线项目和参考链接 |
-| [`dist/rover-lessons.js`](../dist/rover-lessons.js) | 三门小车课程的代码、硬件接线、地图与初始场景；与基础八课及实用七课组合为 18 课 |
-| [`dist/rover-world.js`](../dist/rover-world.js) | `RoverWorld`、`validateRoverConfig`；理想差速积分、格网碰撞、几何测距、场景只读数据 |
+| [`dist/rover-lessons.js`](../dist/rover-lessons.js) | 保留三门原有小车课程；与基础八课、实用七课、新增导航一课组合为 19 课 |
+| [`dist/navigation-lesson.js`](../dist/navigation-lesson.js) | 第19课预接线与实际执行的 Python；里程计、轮速 PI、A* 与障碍投影均在课程源码内 |
+| [`dist/encoder-navigation.js`](../dist/encoder-navigation.js) | 可独立验证的圆弧里程计与归一化轮速 PI 基础 |
+| [`dist/navigation-model.js`](../dist/navigation-model.js) | 传感器累计计数、角速度、故障注入、参数校验与静态任务快照 |
+| [`dist/navigation-bridge.js`](../dist/navigation-bridge.js) | 只开放静态任务与传感器帧，检查当前接线并在读取异常时清除驱动 |
+| [`dist/navigation-sensors.js`](../dist/navigation-sensors.js) | 编码器和 IMU 元件、导线连通校验、物理针脚映射与接线 SVG |
+| [`dist/rover-world.js`](../dist/rover-world.js) | `RoverWorld`、`validateRoverConfig`；差速积分、碰撞、测距及第19课的轮速差异、打滑与动态环境 |
 | [`dist/rover-view.js`](../dist/rover-view.js) | 小车世界的 SVG 展示；不直接设置电机速度或运行 A* |
 | [`dist/rover-controls.js`](../dist/rover-controls.js) | 试车参数默认值与校验、方向命令和可执行 Python 短程序生成；不直接推进世界 |
 | [`dist/rover-wiring.js`](../dist/rover-wiring.js) | 从当前导线网络生成分组接线学习模型与 SVG，映射 BCM / 物理针和端子 |
@@ -64,7 +69,7 @@ flowchart TD
 
 核心约束是：**课程名称不决定元件动画。**Python 输出必须经过回调进入 `Circuit`，`Circuit` 必须读取当前项目的导线和参数，界面再渲染求值结果。新增案例也应保持这条路径，避免在 UI 中按课程 ID 写死亮灯时间。
 
-小车课程在此基础上形成闭环：`Circuit` 的两个电机 `speed` 推动 `RoverWorld`，世界把几何距离送回 HC-SR04，Python 再通过 `DistanceSensor` 读取。A* 本身是课程中的 Python 源码，宿主只提供已知地图/理想位姿和路径展示，不能绕过电路直接驱动车体。
+小车课程在此基础上形成闭环：`Circuit` 的两个电机 `speed` 推动 `RoverWorld`，世界把几何距离送回 HC-SR04，Python 再通过 `DistanceSensor` 读取。A* 本身是课程中的 Python 源码，不能绕过电路直接驱动车体。原第11课使用已知地图与理想位姿；第19课通过传感器帧估算位置，动态环境与机器人掌握的地图分别保存。
 
 机械场景沿用这条链路：参数与动作 → `mechanismCommand()` 生成 Python → `PythonRunner` 配置 / 输出 GPIO → `Circuit.evaluate()` 得到 Servo 状态 → `MechanismWorld.step()` 读有效角度 → SVG 展示。按钮、距离、光照和保持开关只改变元件输入；课程程序读取后才决定输出。
 
@@ -555,7 +560,15 @@ const firstFrame = circuit.evaluate();
 
 世界按 `v=(left+right)×maxSpeed/2`、`omega=(left-right)×maxSpeed/wheelBase` 积分，每步内部再分成不超过 0.02s 的几何子步。当前位置用圆形车体与障碍矩形检测；发生接触时阻止该步位置穿透并记录次数，朝向仍可更新。`sense()` 从车头的五条射线取最近距离，最大 200cm。这些都不是车辆动力学或声学模拟。
 
-世界坐标和 `arena` 字段是理想真值，地图是用户已知的静态格网。Python A* 负责计算路线，world 只存储展示路径；路线可以显示但车辆仍可能因电路断线不动。这条分离是闭环联调的重要约束，也说明本课不含 SLAM。
+第9～11课的世界坐标和 `arena` 字段是理想真值，地图是用户已知的静态格网。Python A* 负责计算路线，world 只存储展示路径；路线可以显示但车辆仍可能因电路断线不动。这条分离是闭环联调的重要约束，也说明这些课程不含 SLAM。
+
+### 第19课的传感器边界
+
+`scenario: 'navigation'` 明确拒绝 `arena` 真值访问。`navigationMission()` 只返回初始地图、人工给定的起点、目标和标定参数；运行中的传感器帧为 `[time, left_count, right_count, gyro_rate]`。`navigation.pose()` 只更新显示用的估算轨迹，不能修改世界真实位置。参数、数据格式、接线及 GPIO 输入模式都通过校验后才允许读数。
+
+`groundMap` 保存环境障碍，课程的 `grid` 是初始地图副本。动态障碍先改变环境与前向测距，Python 用估算位置投影观测后更新自己的地图并重新规划。真实位姿只供场景、碰撞和教学误差显示；控制程序不能借显示接口回读真值。左右电机增益改变轴速；打滑改变地面运动但不改变轴上计数；编码器比例误差和陀螺仪零偏改变传感器观测。
+
+反馈中断、无效时间、无路、测距故障及停转由课程和桥接边界停车；世界还检查已启用反馈时的0.6秒读数租约。该租约随仿真时间推进，只是软件模型保护。实机参考 [encoder_navigation_hw.py](../examples/encoder_navigation_hw.py) 有独立的设备适配与有界运行逻辑；本仓库测试没有连接真实硬件。
 
 ### 接线详图与试车命令
 

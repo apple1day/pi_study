@@ -573,7 +573,7 @@ status("正在读取已知地图")
 show_path([[arena.row, arena.col]])
 ```
 
-这个模块提供小车场景的**已知地图与理想位姿**，不代表传感器自动建图或定位。没有加载有效小车场景时，读取场地属性或调用显示方法会报错。`pi_lab` 不是可直接安装到真实 Pi 的导航库。
+上述 `arena` 接口用于第9–11课，提供小车场景的**已知地图与理想位姿**，不代表传感器自动建图或定位。没有加载有效小车场景时，读取场地属性或调用显示方法会报错。`pi_lab` 不是可直接安装到真实 Pi 的导航库。
 
 ### 动态只读状态
 
@@ -602,7 +602,31 @@ show_path([[arena.row, arena.col]])
 
 真正的 A* 在 [rover-lessons.js](../dist/rover-lessons.js) 的 Python 源码里使用列表执行。搜索完成后，代码通过 `Robot` 控制 GPIO；场景根据连接后的电机输出更新位置。路径显示、传感器读取和电机控制是分别实现的接口。
 
-编辑障碍或目标会先停止当前程序，随后重新运行时再次取得地图与起点。当前课程没有实现行驶中的动态建图、定位误差估计、地图更新后自动重规划或 SLAM。
+编辑障碍或目标会先停止当前程序，随后重新运行时再次取得地图与起点。第11课没有实现行驶中的动态建图、定位估计或地图更新后自动重规划。第19课使用下面独立的传感器接口；两者都没有实现 SLAM。
+
+### 第19课：`pi_lab.navigation` 传感器接口
+
+```python
+from pi_lab import navigation
+frame = navigation.read()
+# [仿真时间秒, 左累计有效计数, 右累计有效计数, 顺时针角速度 rad/s]
+```
+
+新课禁止使用 `arena` 真值接口；`navigation.x`、`navigation.y`、`navigation.heading` 等属性也不可用。初始条件与运行中的反馈明确分开：
+
+| 属性 / 调用 | 契约 |
+| --- | --- |
+| `grid` | 初始已知地图的可修改副本；改动不会改变环境，新障碍不会自动同步进来 |
+| `rows`、`cols`、`goal_row`、`goal_col` | 静态地图尺寸与目标，索引从0开始 |
+| `start_x`、`start_y`、`start_heading` | 人工给定的初始摆放位置（cm）与朝向（rad），不是实时位置 |
+| `cell_size`、`wheel_base`、`sensor_offset`、`cm_per_tick`、`max_speed` | 格长、轮距、前向测距原点偏移、每计数距离、标定满速；长度单位cm，速度cm/s |
+| `use_imu` | 本次任务是否启用可选陀螺仪；配置后重新运行生效 |
+| `read()` | 返回新的四元素传感器帧；验证接线与输入模式，IMU未启用时角速度为0 |
+| `pose(x,y,heading,left_speed,right_speed)` | 仅将 Python 计算的估算位姿与测量轮速交给显示层，不改变真实模拟位置 |
+| `path([[row,col],...])` | 显示本地规划路线；不会驾驶小车 |
+| `status(text)` | 显示阶段或停车原因 |
+
+编码器按输出车轮每圈360个有效 x4 计数建模，真实硬件的 `RotaryEncoder.steps` 计数倍率需另行标定。传感器帧的时间戳用于计算控制周期；重复/过期帧、异常计数和接线错误都不能当作新鲜有效读数。Python 从计数增量计算里程计、从角速度积分相对航向，再通过现有 `Motor/Robot` 输出。默认控制回路、误差注入和硬件迁移见 [ENCODER_NAVIGATION.md](ENCODER_NAVIGATION.md)。
 
 ## 10. 错误与行号
 

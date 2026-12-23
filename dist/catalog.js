@@ -6,7 +6,7 @@
  * Multiple cards may deliberately share one simulated component type.
  */
 
-import { WIRING_COMPONENTS } from './extra-components.js?v=1.5.0';
+import { WIRING_COMPONENTS } from './extra-components.js?v=1.6.0';
 
 export const PART_CATEGORIES = Object.freeze([
   { id: 'basic', label: '基础元件' },
@@ -123,5 +123,11 @@ export const PART_CATALOG = Object.freeze([
     'VCC 接 5V；TRIG 发送触发，ECHO 经 330Ω/470Ω 分压到 GPIO。小车课从场景读取距离。',
     ['HC-SR04', 'ultrasonic', '超声波', '测距', '避障', 'TRIG', 'ECHO'], {distanceCm:100}),
 
+  part('wheel_encoder','wheel_encoder','A/B 双相轮编码器','sensors',
+    '3.3V 兼容轮轴计数模型。编码器导航实验中生成反馈；自由实验可学习 A/B 相与公共地接线。',
+    ['编码器','encoder','A/B','反馈','轮速','里程计']),
+  part('imu_gyro','imu_gyro','I²C 陀螺仪（教学）','sensors',
+    '导航实验提供 Z 轴角速度与可调零偏，辅助相对航向估计；不提供真实坐标或绝对航向。',
+    ['IMU','陀螺仪','I2C','SDA','SCL','角速度','定位']),
   ...wiringCards,
 ]);
