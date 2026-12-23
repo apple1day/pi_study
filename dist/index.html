@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#12251e">
   <title>Pi Lab · 树莓派 4B / Pi 5 元件实验台</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23168663'/%3E%3Cpath d='M18 45V20h14a8 8 0 0 1 0 16H18m26-16v25' fill='none' stroke='white' stroke-width='6'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./styles.css?v=1.5.1">
+  <link rel="stylesheet" href="./styles.css?v=1.6.0">
 </head>
 <body>
   <header class="topbar">
@@ -22,7 +22,7 @@
       <div class="side-tabs" role="tablist" aria-label="实验导航"><button class="active" id="lessonsTab" role="tab" aria-selected="true">实验课程</button><button id="partsTab" role="tab" aria-selected="false">元件库</button></div>
       <nav id="lessonList" class="lesson-list" aria-label="课程" tabindex="0"></nav>
       <section id="partsList" class="parts-panel" hidden aria-label="元件库"><div class="catalog-controls"><label class="catalog-search"><span>⌕</span><input id="partSearch" type="search" placeholder="搜索名称、型号或引脚" aria-label="搜索元件"></label><select id="partCategory" aria-label="元件分类"></select><div class="catalog-caption"><span id="partCount"></span><span>拖入画布 · 或点击添加</span></div></div><div id="partCatalogCards" class="part-catalog" aria-label="元件目录" tabindex="0"></div></section>
-      <div class="side-bottom"><div class="progress-caption"><span>我的学习进度</span><span id="progressText">0 / 18</span></div><div class="progress-track"><span id="progressBar"></span></div><p>完成后手动标记，保存在此浏览器。</p><button id="newProjectBtn" class="new-project">＋ 空白实验</button></div>
+      <div class="side-bottom"><div class="progress-caption"><span>我的学习进度</span><span id="progressText">0 / 19</span></div><div class="progress-track"><span id="progressBar"></span></div><p>完成后手动标记，保存在此浏览器。</p><button id="newProjectBtn" class="new-project">＋ 空白实验</button></div>
     </aside>
     <main id="workspaceMain" aria-label="实验工作区" tabindex="0">
       <section class="lesson-header"><div><div class="eyebrow" id="lessonMeta">实验课程 · GPIO 输出</div><h1 id="lessonTitle">点亮第一颗 LED</h1><p id="lessonSubtitle">认识 GPIO，把程序和电路连接起来。</p></div><div class="lesson-header-actions"><button id="lessonGuideBtn" class="button subtle">实验指南</button><button id="completeBtn" class="button">标记学会</button></div></section>
@@ -36,11 +36,43 @@
             <div class="rover-heading"><div><span class="rover-kicker">ROBOTICS LAB</span><strong id="roverTitle">小车场景</strong></div><button id="roverReset" class="button small">复位位置</button></div>
             <div class="rover-workspace-tabs" role="tablist" aria-label="小车学习视图"><button id="roverDriveTab" data-rover-pane="drive" class="active" role="tab" aria-selected="true" aria-controls="roverDrivePane">试车控制</button><button id="roverWiringTab" data-rover-pane="wiring" role="tab" aria-selected="false" aria-controls="roverWiringPane">接线详图</button><span>先看连接，再改变运动</span></div>
             <div id="roverDrivePane" role="tabpanel" aria-labelledby="roverDriveTab">
-            <div class="rover-tools" aria-label="场景编辑"><button data-rover-mode="observe" class="active">观察</button><button data-rover-mode="goal">设置终点</button><button data-rover-mode="obstacle">编辑障碍</button><span id="roverEditHint">运行后观察距离和轮速</span></div>
+            <div class="rover-tools" aria-label="场景编辑"><button data-rover-mode="observe" class="active">观察</button><button data-rover-mode="goal">设置终点</button><button data-rover-mode="obstacle">编辑障碍</button><button data-rover-mode="dynamic" hidden>动态障碍</button><span id="roverEditHint">运行后观察距离和轮速</span></div>
             <div class="rover-map-wrap"><svg id="roverSvg" role="group" aria-label="小车、障碍物、规划路线与实际轨迹" viewBox="-4 -4 308 208"></svg></div>
-            <div class="rover-legend"><span><i class="planned"></i>规划路线</span><span><i class="travelled"></i>实际轨迹</span><span><i class="sonar"></i>前方测距</span><span id="roverPathCount">尚未规划</span></div>
-            <div class="rover-telemetry"><div><span>前方距离</span><strong id="roverDistance">—</strong></div><div><span>左轮 / 右轮</span><strong id="roverWheels">0% / 0%</strong></div><div><span>位置 x / y</span><strong id="roverPosition">—</strong></div><div><span>碰撞接触</span><strong id="roverCollisions">0 次</strong></div></div>
+            <div class="rover-legend"><span><i class="planned"></i>规划路线</span><span><i class="travelled"></i>实际轨迹</span><span><i class="sonar"></i>前方测距</span><span id="navigationLegend" hidden><i class="estimated"></i>估算轨迹</span><span id="roverPathCount">尚未规划</span></div>
+            <div class="rover-telemetry"><div><span>前方距离</span><strong id="roverDistance">—</strong></div><div><span>左轮 / 右轮</span><strong id="roverWheels">0% / 0%</strong></div><div><span>模拟位置 x / y</span><strong id="roverPosition">—</strong></div><div><span>碰撞接触</span><strong id="roverCollisions">0 次</strong></div></div>
             <p id="roverStatus" class="rover-status" role="status">点击运行，观察程序控制小车。</p><p id="roverScope" class="rover-scope"></p>
+            <section id="navigationLab" class="navigation-lab" aria-label="编码器反馈实验" hidden>
+              <div class="navigation-metrics">
+                <div><span>估算 x / y / 航向</span><strong id="navigationPose">等待传感器</strong></div>
+                <div><span>位置 / 航向误差（仅供观察）</span><strong id="navigationError">—</strong></div>
+                <div><span>左 / 右累计计数</span><strong id="navigationCounts">0 / 0</strong></div>
+                <div><span>左 / 右测量轮速</span><strong id="navigationSpeeds">—</strong></div>
+              </div>
+              <details class="rover-settings" open>
+                <summary>误差与障碍实验参数</summary>
+                <form id="navigationForm">
+                  <div class="rover-physics-fields navigation-fields">
+                    <label>左轮速度比例（%）<input data-navigation-param="leftGain" type="number" min="0" max="150" step="5" value="100" required></label>
+                    <label>右轮速度比例（%）<input data-navigation-param="rightGain" type="number" min="0" max="150" step="5" value="90" required></label>
+                    <label>右编码器标定偏差（%）<input data-navigation-param="encoderBias" type="number" min="-20" max="20" step="0.5" value="0" required></label>
+                    <label>两轮地面打滑（%）<input data-navigation-param="slip" type="number" min="0" max="40" step="1" value="0" required></label>
+                    <label>陀螺仪零偏（°/s）<input data-navigation-param="imuBias" type="number" min="-5" max="5" step="0.1" value="0" required></label>
+                    <label>障碍出现时间（s，0 为关闭）<input data-navigation-param="obstacleAt" type="number" min="0" max="180" step="1" value="0" required></label>
+                    <label>障碍所在行（从 1 开始）<input data-navigation-param="obstacleRow" type="number" min="1" max="8" step="1" value="3" required></label>
+                    <label>障碍所在列（从 1 开始）<input data-navigation-param="obstacleCol" type="number" min="1" max="12" step="1" value="5" required></label>
+                  </div>
+                  <label class="navigation-checkbox"><input id="navigationUseImu" type="checkbox">启用 IMU 角速度融合</label>
+                  <p class="rover-control-note">速度比例影响轮轴转速；标定偏差和打滑会让估算轨迹漂移。IMU 只能辅助相对航向。应用后停止并复位，再运行右侧 Python。</p>
+                  <p id="navigationFormError" class="rover-form-error" role="alert" hidden></p>
+                  <button type="submit" class="button small">应用参数并复位</button>
+                </form>
+              </details>
+              <div class="navigation-live-controls">
+                <button type="button" id="navigationAddObstacle" class="button small">立即加入设定障碍</button>
+                <label>传感器故障注入<select id="navigationFault"><option value="none">正常反馈</option><option value="left">冻结左编码器</option><option value="right">冻结右编码器</option><option value="both">冻结两侧编码器</option><option value="stale">冻结整帧与时间戳</option><option value="gyro">IMU 读取超时</option></select></label>
+              </div>
+              <p id="navigationEvent" class="rover-control-note" role="status">动态障碍只改变环境，程序通过测距发现。异常停车后需重新运行。</p>
+            </section>
             <section class="rover-controls" aria-label="小车试车控制">
               <div class="rover-control-heading"><h3>改变方向，观察两只电机</h3><span>从当前位置试车 · 到时自动停止</span></div>
               <form id="roverControlForm" novalidate>
@@ -117,6 +149,6 @@
   <dialog id="infoDialog"><div class="dialog-header"><div><span class="eyebrow" id="dialogEyebrow">PI LAB</span><h2 id="dialogTitle">实验指南</h2></div><button id="closeDialog" aria-label="关闭">×</button></div><div id="dialogBody"></div></dialog>
   <div id="toast" role="status" hidden></div>
   <noscript>此实验台需要浏览器启用 JavaScript。</noscript>
-  <script type="module" src="./app.js?v=1.5.1"></script>
+  <script type="module" src="./app.js?v=1.6.0"></script>
 </body>
 </html>

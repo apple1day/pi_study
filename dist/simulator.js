@@ -7,9 +7,10 @@
  * by duty cycle, so the displayed voltage/current is a teaching average.
  */
 
-import { WIRING_COMPONENTS } from './extra-components.js?v=1.5.0';
-import { ROVER_COMPONENTS } from './rover-components.js?v=1.5.0';
-import { MECHANISM_COMPONENTS } from './mechanism-components.js?v=1.5.0';
+import { WIRING_COMPONENTS } from './extra-components.js?v=1.6.0';
+import { NAVIGATION_COMPONENTS, navigationWiringModel } from './navigation-sensors.js?v=1.6.0';
+import { ROVER_COMPONENTS } from './rover-components.js?v=1.6.0';
+import { MECHANISM_COMPONENTS } from './mechanism-components.js?v=1.6.0';
 
 const pin = (physical, bcm, label, kind, functions = []) => ({ physical, bcm, label, kind, functions });
 export const PINS = Object.freeze([
@@ -67,6 +68,7 @@ export const COMPONENTS = Object.freeze({
     defaults: { address: 0x3c, text: 'I2C OLED\n等待扫描' } },
   ...WIRING_COMPONENTS,
   ...ROVER_COMPONENTS,
+  ...NAVIGATION_COMPONENTS,
   ...MECHANISM_COMPONENTS,
 });
 
@@ -613,6 +615,7 @@ export class Circuit {
       servoSignals.set(c.id, {pins,error});
       if (error) { boardFault = true;diagnostic('error', 'SERVO_SIGNAL_CONFLICT', `${c.id}：${error}`, c.id); }
     }
+    const navigationWiring = navigationWiringModel(this.project);
     const outputs = {}, i2c = [];
     for (const c of knownComponents) {
       const p = propsOf(c);
@@ -629,6 +632,14 @@ export class Circuit {
         out.voltage=s.valid?s.voltage:null;out.connected=s.valid&&s.connected;out.on=out.connected&&!boardFault;
         out.powered=out.on;out.error=s.error;out.state=s.error||boardFault?'error':out.connected?'ready':'unwired';
         out.currentMa=null;out.currentModeled=false;
+      }
+      if(c.type==='wheel_encoder'||c.type==='imu_gyro') {
+        const sensorRows=navigationWiring.rows.filter(row=>row.to.startsWith(c.id+':'));
+        out.connected=sensorRows.length===4&&sensorRows.every(row=>row.connected)&&!boardFault;
+        out.on=out.connected;out.powered=same(`${c.id}:VCC`,'pi:1')&&same(`${c.id}:GND`,'pi:6')&&!boardFault;
+        out.state=out.connected?'ready':'unwired';out.currentMa=null;out.currentModeled=false;
+        out.error=sensorRows.filter(row=>!row.connected).map(row=>row.note).join('；')||null;
+        if(out.error)diagnostic('info','NAVIGATION_SENSOR_WIRING',`${c.id}：${out.error}`,c.id);
       }
       if (c.type === 'tb6612') {
         const d = drivers.get(c.id);

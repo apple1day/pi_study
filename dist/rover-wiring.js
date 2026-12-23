@@ -1,6 +1,7 @@
-import { getBoardProfile } from './board-profiles.js?v=1.5.0';
+import { navigationWiringModel, navigationWiringSVG } from './navigation-sensors.js?v=1.6.0';
+import { getBoardProfile } from './board-profiles.js?v=1.6.0';
 /** Live wire-derived learning diagrams. Logical symbols are not package pin order. */
-import { PINS, COMPONENTS } from './simulator.js?v=1.5.0';
+import { PINS, COMPONENTS } from './simulator.js?v=1.6.0';
 const escape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const byBcm=new Map(PINS.filter(p=>p.bcm!==null).map(p=>[p.bcm,p]));
 const byPhysical=new Map(PINS.map(p=>[p.physical,p]));
@@ -70,16 +71,18 @@ export function roverWiringModel(project={},result=null,controls=null){
     const relatedWireIds=[...new Set([...(graph.graph.get(from)||[]),...(graph.graph.get(to)||[])].map(e=>e.wireId).filter(id=>id!==null))];
     return{id,group,from,to,fromLabel:label(from),toLabel:label(to),purpose,code,present,connected:!!path,status,wireIds:path?.wireIds||[],relatedWireIds,path:path?.endpoints||[],actual:alternatives.map(endpoint=>({endpoint,label:label(endpoint)})),note:status==='connected'?`已通过 ${path.wireIds.length} 段导线连通`:status==='missing'?'缺少元件或端子':status==='changed'?`当前网络：${alternatives.map(label).join('；')}`:'未按图连接；点击端子进入编辑'};
   });
+  const navigation=navigationWiringModel(project);rows.push(...navigation.rows);
   const summary={total:rows.length,connected:rows.filter(r=>r.connected).length,changed:rows.filter(r=>r.status==='changed').length,open:rows.filter(r=>r.status==='open').length,missing:rows.filter(r=>r.status==='missing').length};
-  const groups=GROUPS.map(g=>({...g,count:rows.filter(r=>r.group===g.id).length,connected:rows.filter(r=>r.group===g.id&&r.connected).length}));
+  const groups=[...GROUPS,...navigation.groups].map(g=>({...g,count:rows.filter(r=>r.group===g.id).length,connected:rows.filter(r=>r.group===g.id&&r.connected).length}));
   const orientation=(motor,a,b)=>graph.path(`${driver}:${a}`,`${motor}:M1`)&&graph.path(`${driver}:${b}`,`${motor}:M2`)?'forward':graph.path(`${driver}:${a}`,`${motor}:M2`)&&graph.path(`${driver}:${b}`,`${motor}:M1`)?'reversed':'unwired';
   const motorStates={};for(const [side,id]of[['left',left],['right',right]]){const n=Number(result?.components?.[id]?.speed||0);motorStates[side]={orientation:orientation(id,side==='left'?'AO1':'BO1',side==='left'?'AO2':'BO2'),speed:Number.isFinite(n)?Math.max(-1,Math.min(1,n)):0};}
-  return{boardName:getBoardProfile(project.board).shortName,groups,rows,summary,ids,pins,labels:Object.fromEntries(labels),motorStates,voltage:Number(graph.components.get(battery)?.props?.voltage??6),hasRover:!!project.rover};
+  return{navigation,boardName:getBoardProfile(project.board).shortName,groups,rows,summary,ids,pins,labels:Object.fromEntries(labels),motorStates,voltage:Number(graph.components.get(battery)?.props?.voltage??6),hasRover:!!project.rover};
 }
 
 /** Returns SVG contents for an outer <svg viewBox="0 0 1000 600">. */
 export function roverWiringSVG(model,{group='left',selectedRow=''}={}){
   if(!model||!Array.isArray(model.rows))return'';
+  if(['encoder','imu'].includes(group)&&model.navigation?.active)return navigationWiringSVG(model.navigation,{group,selectedRow});
   const groups=new Map(model.groups.map(g=>[g.id,g])),rows=new Map(model.rows.map(r=>[r.id,r])),active=groups.has(group)?group:group==='all'?'all':'left',parts=[];
   const text=(x,y,value,size=13,fill='#425953',extra='')=>`<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" ${extra}>${escape(value)}</text>`;
   const box=(x,y,w,h,title,subtitle,color='#eaf4ed')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="16" fill="${color}" stroke="#c6d9cf"/>${text(x+18,y+30,title,19,'#254c40','font-weight="700"')}${text(x+18,y+52,subtitle,12,'#5f746c')}`;

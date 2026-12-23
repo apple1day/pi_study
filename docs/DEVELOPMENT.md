@@ -21,19 +21,23 @@
 | `dist/catalog.js` | 搜索、分类与元件预设目录 |
 | `dist/extra-components.js` | 仅接线教学的显示 / 灯光元件定义 |
 | `dist/part-icons.js` | 原创 SVG 元件缩略图 |
-| `dist/lessons.js` | 组合基础八课、小车三课、实用七课与参考资料 |
+| `dist/lessons.js` | 组合基础八课、小车三课、实用七课、导航一课与参考资料 |
 | `dist/rover-components.js` | 小车四类元件的端子、默认值与范围 |
 | `dist/rover-lessons.js` | 三个小车案例的代码、接线与地图 |
 | `dist/rover-world.js` | 地图校验、差速积分、碰撞和射线测距；不负责规划 |
 | `dist/rover-view.js` | 场景 SVG 绘制；不改变位置或替代码规划 |
 | `dist/rover-controls.js` | 试车设置校验、方向命令和可执行 Python 预览生成 |
 | `dist/rover-wiring.js` | 基于当前导线的分组接线学习模型、BCM 映射与详图 SVG |
+| `dist/navigation-lesson.js` | 第19课代码、地图和预接线 |
+| `dist/navigation-model.js` / `navigation-bridge.js` | 参数、传感器帧、故障注入、静态任务与数据边界 |
+| `dist/navigation-sensors.js` / `encoder-navigation.js` | 传感器接线校验与详图、里程计和轮速 PI 基础 |
 | `dist/mechanism-components.js` | 独立 5V 电源定义、P/N 与模型范围 |
 | `dist/mechanism-world.js` | 机构配置校验与舵机角度到几何姿态的映射；不模拟夹持力 |
 | `dist/mechanism-controls.js` | 机械试动 Python 生成，从当前姿态插值到参数目标 |
 | `dist/practical-lessons.js` | 夹爪、按钮、道闸、云台、夜灯、门磁、RGB 七课与输入描述 |
 | `dist/practice-view.js` | 应用场景与机械接线 SVG，按当前导线生成连通与定位数据 |
 | `examples/rover_avoidance.py` | 实机 CPython 参考，带退出清理，不由浏览器执行 |
+| `examples/encoder_navigation_hw.py` | Pi 4B / Pi 5 编码器导航迁移参考，默认 dry-run；可选 MPU6050，无实机验收 |
 | `tests/` | 电路模型、运行器、实际课程代码的联调测试 |
 
 ## 本地开发流程
@@ -57,6 +61,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```bash
 npm run check
 npm test
+npm run test:hardware
 ```
 
 可使用 `node --test tests/circuit.test.mjs` 等命令运行相关测试文件。测试不需要网络或 npm 安装。本次实际验证使用 Node.js 24.24.0；其他版本请以本地执行结果为准。
@@ -113,7 +118,7 @@ npm test
 
 v1.1.1 针对一次实际发布问题增加资源版本：生产浏览器已加载新 `app.js`，但仍使用旧 `styles.css`，导致新元件目录和极性标注缺少相应样式。网页代码更新与样式更新必须作为同一版本交付。
 
-`index.html` 中的样式和入口脚本使用 `styles.css?v=1.5.0`、`app.js?v=1.5.0`；模块之间的相对导入也携带同一版本，例如 `./catalog.js?v=1.5.0`。查询参数改变资源请求 URL，让新发布与旧版缓存地址分开。它不是项目 JSON 格式版本，也不会修改浏览器中的实验草稿。
+`index.html` 中的样式和入口脚本使用 `styles.css?v=1.6.0`、`app.js?v=1.6.0`；模块之间的相对导入也携带同一版本，例如 `./catalog.js?v=1.6.0`。查询参数改变资源请求 URL，让新发布与旧版缓存地址分开。它不是项目 JSON 格式版本，也不会修改浏览器中的实验草稿。
 
 后续发布涉及资源变更时，按以下顺序处理：
 
@@ -140,13 +145,13 @@ GitHub 仓库提交与已发布的 Sites 网页是独立的发布过程。GitHub
 
 ## 后续扩展方向
 
-以下内容是后续开发方向，**尚未在 v1.5.0 中实现**：
+以下内容是后续开发方向，**尚未在 v1.6.0 中实现**：
 
 - OLED 像素 / 字符绘制协议与帧缓冲。
 - BME280 初始化、原始采样值和校准补偿流程。
 - 外接 ADC、SPI 和更多传感器课程。
 - 更多布局操作、项目多文件支持。
-- 编码器、轮速闭环、定位噪声、地图动态更新与导航重规划。
+- 绝对定位、SLAM、多传感器概率建图、更多误差模型与真实硬件验证；v1.6.0 已增加编码器、轮速 PI、可调漂移及观测驱动的障碍重规划。
 - 完整 Python 运行时集成，以及与当前教学接口的兼容设计。
 
 CPU / Linux 整机仿真是另一种工程目标；若后续需要，应单独定义运行环境、硬件覆盖和与本实验台的接口，不能通过修改主板图片来实现。

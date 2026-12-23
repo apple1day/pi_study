@@ -71,3 +71,20 @@
   .side-bottom .progress-caption,.side-bottom .progress-track{display:none}
   .sidebar .side-bottom{padding:8px 12px}
 }
+
+/* Sensor-feedback lesson: use the existing independent workspace scroller. */
+.navigation-lab{margin:14px 0 20px;padding:16px;border:1px solid #cbded4;border-radius:12px;background:#f8fbf8}
+.navigation-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;margin-bottom:16px}
+.navigation-metrics>div{display:flex;flex-direction:column;gap:5px;min-width:0}
+.navigation-metrics span{font-size:12px;color:#63766d}
+.navigation-metrics strong{font-size:14px;color:#276653;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.navigation-checkbox{display:flex;align-items:center;gap:8px;margin:14px 0;font-size:13px}
+.navigation-checkbox input{width:17px;height:17px;accent-color:#168663}
+.navigation-live-controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-top:14px}
+.navigation-live-controls label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#52675c}
+.navigation-live-controls select{border:1px solid #c6d8cf;background:#fff;border-radius:7px;padding:7px;font:inherit}
+.rover-legend i.estimated{background:#158472;border-top:2px dashed #ddf5e9}
+.navigation-fields label{display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-width:0;font-size:13px;line-height:1.6;color:#496a55}
+.navigation-fields input[type=number]{width:100%;min-width:0;border:1px solid #c8d9ce;border-radius:5px;padding:8px 10px;font:14px var(--mono);color:#284e38;background:#fff}
+.navigation-fields input:focus,.navigation-live-controls select:focus{outline:2px solid #63a480;outline-offset:2px}
+@media(max-width:650px){.navigation-lab{padding:12px}.navigation-metrics{gap:12px}.navigation-metrics strong{font-size:12px}.navigation-live-controls{align-items:stretch;flex-direction:column}}

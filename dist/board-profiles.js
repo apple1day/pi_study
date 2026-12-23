@@ -177,7 +177,7 @@ export function hardwareGuidanceForBoard(code, boardId) {
   if (has('gpiozero')) notes.push({level:'info',title:'检测到 gpiozero 导入',text:board.id==='pi5'?'实机 Pi 5 推荐新版 GPIO Zero + lgpio。BCM 编号和本课接线可保留；由后端识别 GPIO 芯片，勿固定 gpiochip 编号。':'实机可使用 GPIO Zero + lgpio，与 Pi 5 共用上层 API。仍需核对系统软件包、权限、接口配置和负载供电。',sourceIds:['gpiozero-pins','gpiozero-install']});
   if (has('RPi.GPIO')) notes.push({level:board.id==='pi5'?'warning':'info',title:'检测到 RPi.GPIO 导入',text:board.id==='pi5'?'原 RPi.GPIO 不直接支持 Pi 5。GPIOZERO_PIN_FACTORY=lgpio 只影响 gpiozero，不能转换这段代码。可改用 gpiozero，或在独立环境评估 rpi-lgpio；不能与原 RPi.GPIO 混装，且行为并非完全一致。':'原 RPi.GPIO 支持 Pi 4，但当前浏览器只实现教学子集。迁移仍需匹配实际软件包、权限与接口配置；若换 Pi 5，应重新选择后端。',sourceIds:['gpiozero-pins','rpi-lgpio-install','rpi-lgpio-differences']});
   if (has('smbus2')) notes.push({level:'info',title:'检测到 smbus2 导入',text:'本课常用 I²C1 的 SDA / SCL 仍是 GPIO2 / GPIO3（物理 3 / 5）。真实系统须启用 I²C、安装对应库并确认总线、地址、器件电平和实际驱动；浏览器的地址 / ID 识别不是完整传感器驱动。',sourceIds:['pi-configuration']});
-  if (has('pi_lab')) notes.push({level:'warning',title:'检测到模拟器专用 pi_lab',text:'pi_lab 提供本实验台的已知地图与理想定位，真实树莓派没有这套默认硬件能力。直接复制源码不会获得定位或寻路所需传感信息，需要另行实现实机接口。',sourceIds:[]});
+  if (has('pi_lab')) notes.push({level:'warning',title:'检测到模拟器专用 pi_lab',text:'pi_lab 是浏览器教学接口。旧 A* 课使用理想定位；编码器导航课使用传感器计数、角速度与预设任务。两者都不能原样当作实机驱动，需按 examples/encoder_navigation_hw.py 接入实际传感器并完成标定。',sourceIds:[]});
   notes.push({level:'info',title:'检查范围',text:'以上只检查直接 import / from 声明，不分析动态导入或证明整段源码可在实机运行。主板切换保留接线与源码，不模拟 Linux、CPU、RP1 时序或外设驱动安装。',sourceIds:[]});
   return notes;
 }
