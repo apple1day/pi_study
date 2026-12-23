@@ -1,26 +1,27 @@
-import { navigationCallbacks } from './navigation-bridge.js?v=1.7.1';
-import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.7.1';
-import { PythonRunner, API_SUPPORTED } from './python.js?v=1.7.1';
-import { LESSONS, SOURCES } from './lessons.js?v=1.7.1';
-import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.7.1';
-import { partIcon } from './part-icons.js?v=1.7.1';
-import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.7.1';
-import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.7.1';
-import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.7.1';
-import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.7.1';
-import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.7.1';
-import { mechanismCommand } from './mechanism-controls.js?v=1.7.1';
-import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.7.1';
+import { navigationCallbacks } from './navigation-bridge.js?v=1.7.2';
+import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.7.2';
+import { PythonRunner, API_SUPPORTED } from './python.js?v=1.7.2';
+import { LESSONS, SOURCES } from './lessons.js?v=1.7.2';
+import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.7.2';
+import { partIcon } from './part-icons.js?v=1.7.2';
+import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.7.2';
+import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.7.2';
+import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.7.2';
+import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.7.2';
+import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.7.2';
+import { mechanismCommand } from './mechanism-controls.js?v=1.7.2';
+import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.7.2';
 
-import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.7.1';
-import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.7.1';
-import { boardConnectionRows, boardGuideMarkdown, pinNumberingInfo, PIN_NUMBERING_SOURCES } from './board-learning.js?v=1.7.1';
-import { headerPinPoint, routeWire } from './wire-routing.js?v=1.7.1';
-import { DESIGN_TEMPLATES, createDesignDocument } from './design-templates.js?v=1.7.1';
-import { loadCustomProjects, saveCustomProjects, listCustomProjects, createCustomProject, saveCustomProject, duplicateCustomProject, touchCustomProject, migrateLegacyBlank } from './custom-projects.js?v=1.7.1';
-import { cameraPorts, cameraConnections } from './camera-design.js?v=1.7.1';
-import { designComponentSVG, cameraConnectionSVG } from './design-view.js?v=1.7.1';
-import { normalizeLearningState, mergeLearningState } from './learning-storage.js?v=1.7.1';
+import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.7.2';
+import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.7.2';
+import { boardConnectionRows, boardGuideMarkdown, pinNumberingInfo, PIN_NUMBERING_SOURCES } from './board-learning.js?v=1.7.2';
+import { headerPinPoint, routeWire } from './wire-routing.js?v=1.7.2';
+import { normalizeWireWaypoints, withWireWaypoints, resetWireWaypoints, MAX_WIRE_WAYPOINTS, WIRE_LAYOUT_BOUNDS } from './wire-layout.js?v=1.7.2';
+import { DESIGN_TEMPLATES, createDesignDocument } from './design-templates.js?v=1.7.2';
+import { loadCustomProjects, saveCustomProjects, listCustomProjects, createCustomProject, saveCustomProject, duplicateCustomProject, touchCustomProject, migrateLegacyBlank } from './custom-projects.js?v=1.7.2';
+import { cameraPorts, cameraConnections } from './camera-design.js?v=1.7.2';
+import { designComponentSVG, cameraConnectionSVG } from './design-view.js?v=1.7.2';
+import { normalizeLearningState, mergeLearningState } from './learning-storage.js?v=1.7.2';
 
 const $ = id => document.getElementById(id);
 const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -71,7 +72,7 @@ const pressedPointers=new Map();let keyboardPressed=null;
 let benchView=project.rover?'rover':project.mechanism||lesson.scene?'practice':'circuit',roverEditMode='observe';
 let roverPane='drive',wiringGroup='left',wiringSelectedRow=null,wiringCacheKey='',wiringModel=null;
 let runtimeMode='program',manualAction='forward',generatedCodeBackup=null,boardPanelKey='';
-let wireRoutingCache=new Map();
+let wireRoutingCache=new Map(),wireRoutingKey='',wireDrag=null,activeWireBend=null;
 let practicePane='observe',practiceInputKey='',practiceWiringKey='',practiceWiringRows=[],sceneInputBefore=null,mechanismAction='open';
 const circuit = new Circuit(project);
 const roverWorld = new RoverWorld(project.rover);
@@ -120,7 +121,8 @@ function validateDocument(doc) {
   });
   const wires=p.wires.map((w,i)=>{
     if(!w||!endpoints.has(w.from)||!endpoints.has(w.to)||w.from===w.to)throw new Error('项目导线连接了不存在的端子。');
-    return {id:`wire_${i}`,from:w.from,to:w.to,color:/^#[a-fA-F0-9]{6}$/.test(w.color)?w.color:'#4b8bb7'};
+    const waypoints=normalizeWireWaypoints(w.waypoints,{strict:true});
+    return {id:`wire_${i}`,from:w.from,to:w.to,color:/^#[a-fA-F0-9]{6}$/.test(w.color)?w.color:'#4b8bb7',...(waypoints.length?{waypoints}:{})};
   });
   const rover=validateRoverConfig(p.rover);
   const mechanism=validateMechanismConfig(p.mechanism);
@@ -165,7 +167,7 @@ function scheduleSave(){clearTimeout(saveTimer);$('saveStatus').textContent='正
 function history(){undoStack.push(clone(project));if(undoStack.length>40)undoStack.shift();redoStack=[];}
 function setProject(p){const board=normalizeBoardId(p.board),boardChanged=board!==project.board,changed=JSON.stringify([project.rover,project.mechanism])!==JSON.stringify([p.rover,p.mechanism]);if(changed||boardChanged)resetRuntime();project={...p,board};circuit.setProject(project);if(changed)configureRover();if(boardChanged){pendingEndpoint=null;wirePointer=null;wiringCacheKey='';practiceWiringKey='';boardPanelKey='';$('wireHint').textContent='点击引脚开始接线 · Esc 取消';}dirty=true;scheduleSave();}
 function mutate(fn){history();fn();circuit.setProject(project);dirty=true;renderCircuit();renderInspector();scheduleSave();updateHistoryButtons();}
-function restoreHistory(direction){const from=direction==='undo'?undoStack:redoStack,to=direction==='undo'?redoStack:undoStack;if(!from.length)return;to.push(clone(project));setProject(from.pop());selection=null;pendingEndpoint=null;renderAll();}
+function restoreHistory(direction){finishWireDrag(true);const from=direction==='undo'?undoStack:redoStack,to=direction==='undo'?redoStack:undoStack;if(!from.length)return;to.push(clone(project));setProject(from.pop());selection=null;activeWireBend=null;pendingEndpoint=null;renderAll();}
 function updateHistoryButtons(){$('undoBtn').disabled=!undoStack.length;$('redoBtn').disabled=!redoStack.length;}
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').hidden=true,3500);}
 function addLog(message,type='normal'){logs.push({time:Number(runner?.time||0),message:String(message).slice(0,3000),type});if(logs.length>220)logs.shift();logsDirty=true;dirty=true;}
@@ -246,6 +248,7 @@ function showDesignParts(category){
   showParts();$('partCatalogCards').scrollTop=0;sidebarPositions.parts.top=0;renderPartCatalog();$('partSearch').focus({preventScroll:true});
 }
 function loadLesson(id,{reset=false}={}){
+  finishWireDrag(true);
   if(id==='blank'){showDesignDialog();return;}
   const board=project.board;if(!retainCurrentForTransition())return;resetRuntime();generatedCodeBackup=null;roverPane='drive';lesson=examples.get(id)||blank;let d=stored.drafts[id];
   activeCustomId=null;
@@ -301,6 +304,7 @@ function roverBindingError(){
 }
 function configureRover(){roverWorld.configure(project.rover);mechanismWorld.configure(project.mechanism);roverEditMode='observe';practicePane='observe';wiringCacheKey='';practiceInputKey='';practiceWiringKey='';sceneInputBefore=null;syncRoverSensor();syncRoverForms();syncMechanismForms();setBenchView(roverWorld.enabled?'rover':hasPractice()?'practice':'circuit');}
 function setBenchView(view){
+  if(wireDrag&&view!==benchView)finishWireDrag(true);
   benchView=view==='rover'&&!roverWorld.enabled||view==='practice'&&!hasPractice()?'circuit':view;
   $('roverTab').hidden=!roverWorld.enabled;
   $('practiceTab').hidden=!hasPractice();
@@ -809,38 +813,186 @@ function componentTerminalSVG(c,t){
   return `<g class="terminal ${c.type==='led'?'led-terminal':c.type==='npn'?'transistor-terminal':''}" data-endpoint="${c.id}:${t.id}" transform="translate(${c.x+t.x} ${c.y+t.y})" tabindex="0" role="button" aria-label="${escapeHTML(c.id+' '+t.label+' 接线端子')}">${hit}<circle r="10" fill="transparent"/><circle r="4.5" fill="#fff" stroke="${pending?'#159364':color}" stroke-width="2.5"/>${label}<title>${escapeHTML(endpointName(c.id+':'+t.id))}</title></g>`;
 }
 
-function wireGeometry(w,i){
-  const start=endpointPoint(w.from),end=endpointPoint(w.to);if(!start||!end)return {path:'',clear:false,reason:'导线端点不存在。'};
-  const key=JSON.stringify([w.from,w.to,start,end,i%6]),cached=wireRoutingCache.get(w.id);
-  if(cached?.key===key)return cached.route;
-  const route=routeWire({start,end,startPin:w.from.startsWith('pi:')?Number(w.from.slice(3)):null,endPin:w.to.startsWith('pi:')?Number(w.to.slice(3)):null,lane:i%6});
-  wireRoutingCache.set(w.id,{key,route});return route;
+// Geometry is cached for the whole layout: other component bodies and earlier
+// wire routes also influence a path. Simulation frames do not reroute wires.
+function calculateWireRoute(w,i,otherRoutes=[]){
+  const start=endpointPoint(w.from),end=endpointPoint(w.to);
+  if(!start||!end)return {path:'',points:[],segments:[],clear:false,reason:'导线端点不存在。'};
+  const owners=new Set([w.from.split(':')[0],w.to.split(':')[0]]);
+  const obstacles=project.components.filter(c=>!owners.has(c.id)).map(c=>({id:c.id,left:c.x-7,right:c.x+COMPONENTS[c.type].width+7,top:c.y-7,bottom:c.y+COMPONENTS[c.type].height+7}));
+  return routeWire({start,end,startPin:w.from.startsWith('pi:')?Number(w.from.slice(3)):null,endPin:w.to.startsWith('pi:')?Number(w.to.slice(3)):null,lane:i,waypoints:w.waypoints||[],obstacles,otherRoutes});
+}
+function prepareWireRoutes(){
+  const key=JSON.stringify([project.components.map(c=>[c.id,c.type,c.x,c.y]),project.wires.map(w=>[w.id,w.from,w.to,w.waypoints])]);
+  if(key===wireRoutingKey)return;
+  const next=new Map(),routed=[];
+  // Keep user anchors first so automatic wires can make room for them.
+  const wires=project.wires.map((wire,index)=>({wire,index})).sort((a,b)=>Number(!!b.wire.waypoints?.length)-Number(!!a.wire.waypoints?.length)||a.index-b.index);
+  for(const {wire,index} of wires){const route=calculateWireRoute(wire,index,routed);next.set(wire.id,route);if(route.clear)routed.push(route.points);}
+  wireRoutingCache=next;wireRoutingKey=key;
+}
+function wireGeometry(w){prepareWireRoutes();return wireRoutingCache.get(w.id);}
+function wireBendHandles(w,route){
+  const waypoints=normalizeWireWaypoints(w.waypoints),handles=waypoints.map((point,index)=>({...point,index,key:String(index),isNew:false}));
+  if(waypoints.length>=MAX_WIRE_WAYPOINTS||!route?.points?.length)return handles;
+  const equal=(a,b)=>Math.abs(a.x-b.x)<.001&&Math.abs(a.y-b.y)<.001;
+  const ends=[endpointPoint(w.from),endpointPoint(w.to)].filter(Boolean);
+  let next=0,best=null,bestLength=30;
+  for(let i=0;i<route.points.length-1;i++){
+    const a=route.points[i],b=route.points[i+1];
+    while(next<waypoints.length&&equal(a,waypoints[next]))next++;
+    const length=Math.hypot(a.x-b.x,a.y-b.y);if(length<=bestLength)continue;
+    // A segment can pass the header while having plenty of editable space
+    // outside it. Try interior positions before discarding the whole segment.
+    for(const ratio of [.5,1/3,2/3,.2,.8,.1,.9]){
+      const point={x:a.x+(b.x-a.x)*ratio,y:a.y+(b.y-a.y)*ratio};
+      if(point.x<12||point.x>1088||point.y<36||point.y>620)continue;
+      if(point.x>=90&&point.x<=487&&point.y>=225&&point.y<=295)continue;
+      if([...ends,...waypoints].some(p=>Math.hypot(p.x-point.x,p.y-point.y)<24))continue;
+      best={...point,index:next,key:'new',isNew:true};bestLength=length;break;
+    }
+  }
+  return best?[...handles,best]:handles;
+}
+function selectedWire(){return selection?.type==='wire'?project.wires.find(w=>w.id===selection.id):null;}
+function focusWireBend(id,key){$('wireHandleLayer').querySelector(`[data-wire-handle="${CSS.escape(id)}"][data-bend-key="${CSS.escape(String(key))}"]`)?.focus({preventScroll:true});}
+function setWireWaypoints(id,waypoints){const index=project.wires.findIndex(w=>w.id===id);if(index>=0)project.wires[index]=withWireWaypoints(project.wires[index],waypoints);}
+function checkWireWaypoints(w,waypoints){
+  const ends=[endpointPoint(w.from),endpointPoint(w.to)].filter(Boolean);
+  if(waypoints.some(p=>p.x>=90&&p.x<=487&&p.y>=225&&p.y<=295))return '排针区域留给真实接线端点，请把折点放在排针外侧。';
+  if(waypoints.some(p=>ends.some(end=>Math.hypot(p.x-end.x,p.y-end.y)<16)))return '折点离接线端点太近，请留出端点标记的位置。';
+  const candidate=withWireWaypoints(w,waypoints),others=project.wires.filter(other=>other.id!==w.id).map(other=>wireRoutingCache.get(other.id)?.points).filter(Boolean);
+  const route=calculateWireRoute(candidate,project.wires.indexOf(w),others);
+  return route.clear?'':route.reason;
+}
+function commitWireWaypoints(w,waypoints,index=null){
+  const reason=checkWireWaypoints(w,waypoints);if(reason){toast(reason);return false;}
+  if(JSON.stringify(w.waypoints||[])===JSON.stringify(waypoints))return false;
+  activeWireBend=index===null?null:{wireId:w.id,index};
+  mutate(()=>setWireWaypoints(w.id,waypoints));
+  if(index!==null)focusWireBend(w.id,index);return true;
+}
+function addWireBend(){
+  finishWireDrag(true);
+  const w=selectedWire();if(!w)return;
+  const handle=wireBendHandles(w,wireGeometry(w)).find(h=>h.isNew);
+  if(!handle){toast(w.waypoints?.length>=MAX_WIRE_WAYPOINTS?'每根导线最多保留 12 个折点。':'这根导线没有足够的空白线段，请先移动元件。');return;}
+  const points=normalizeWireWaypoints(w.waypoints);points.splice(handle.index,0,{x:handle.x,y:handle.y});
+  commitWireWaypoints(w,points,handle.index);
+}
+function removeWireBend(id,index){
+  finishWireDrag(true);
+  const w=project.wires.find(w=>w.id===id);if(!w||!Number.isInteger(index)||!w.waypoints?.[index])return;
+  const points=normalizeWireWaypoints(w.waypoints);points.splice(index,1);
+  // Removing an anchor is always allowed, including a layout blocked by a
+  // subsequently moved component. The remaining path reports its own status.
+  activeWireBend=null;mutate(()=>setWireWaypoints(w.id,points));
+  const remaining=project.wires.find(item=>item.id===id),handles=wireBendHandles(remaining,wireGeometry(remaining));
+  const next=handles.find(handle=>handle.index===index&&!handle.isNew)||handles.at(-1);
+  if(next)focusWireBend(id,next.key);else $('wireLayer').querySelector(`[data-wire="${CSS.escape(w.id)}"]`)?.focus({preventScroll:true});
+}
+function restoreAutomaticWire(id){
+  finishWireDrag(true);
+  const w=project.wires.find(w=>w.id===id);if(!w?.waypoints?.length)return;
+  activeWireBend=null;mutate(()=>setWireWaypoints(id,[]));toast('已恢复这根导线的自动布线，可撤销。');
+}
+function optimizeWireLayout(){
+  finishWireDrag(true);if(!project.wires.length)return;
+  pendingEndpoint=null;wirePointer=null;activeWireBend=null;
+  const manual=project.wires.filter(w=>w.waypoints?.length).length;
+  if(manual)mutate(()=>{project.wires=project.wires.map(resetWireWaypoints);});
+  else{wireRoutingKey='';renderCircuit();renderInspector();}
+  const blocked=[...wireRoutingCache.values()].filter(route=>!route.clear).length;
+  toast(`已重新布置 ${project.wires.length} 根导线${manual?`，清除 ${manual} 根线的手动折点（可撤销）`:''}。${blocked?`${blocked} 根线仍需移开重叠元件。`:'连接端点保持不变。'}`);
+}
+function startWireDrag(event,handle){
+  if(wireDrag||event.button!==0||!event.isPrimary)return;
+  const w=project.wires.find(w=>w.id===handle.dataset.wireHandle);if(!w)return;
+  const descriptor=wireBendHandles(w,wireGeometry(w)).find(h=>h.key===handle.dataset.bendKey);if(!descriptor)return;
+  event.preventDefault();event.stopPropagation();clearTimeout(saveTimer);
+  const pointer=svgPoint(event);
+  wireDrag={wireId:w.id,pointerId:event.pointerId,descriptor,start:pointer,original:normalizeWireWaypoints(w.waypoints),snapshot:clone(project),moved:false,blocked:'',invalidPoint:null};
+  activeWireBend=descriptor.isNew?null:{wireId:w.id,index:descriptor.index};
+  handle.focus({preventScroll:true});$('circuitSvg').setPointerCapture(event.pointerId);
+}
+function moveWireDrag(event){
+  const d=wireDrag;if(!d||event.pointerId!==d.pointerId)return;
+  event.preventDefault();const p=svgPoint(event),dx=p.x-d.start.x,dy=p.y-d.start.y;
+  if(!d.moved&&Math.hypot(dx,dy)<3)return;
+  const step=event.shiftKey?1:5,point={x:Math.max(WIRE_LAYOUT_BOUNDS.minX,Math.min(WIRE_LAYOUT_BOUNDS.maxX,Math.round((d.descriptor.x+dx)/step)*step)),y:Math.max(WIRE_LAYOUT_BOUNDS.minY,Math.min(WIRE_LAYOUT_BOUNDS.maxY,Math.round((d.descriptor.y+dy)/step)*step))};
+  const w=project.wires.find(w=>w.id===d.wireId);if(!w){finishWireDrag(true);return;}
+  const points=normalizeWireWaypoints(d.original);if(d.descriptor.isNew)points.splice(d.descriptor.index,0,point);else points[d.descriptor.index]=point;
+  const reason=checkWireWaypoints(w,points);
+  d.blocked=reason;d.invalidPoint=reason?point:null;
+  if(!reason){setWireWaypoints(w.id,points);d.moved=true;activeWireBend={wireId:w.id,index:d.descriptor.index};}
+  renderCircuit();
+}
+function finishWireDrag(cancel=false){
+  const d=wireDrag;if(!d)return;
+  wireDrag=null;
+  if($('circuitSvg').hasPointerCapture(d.pointerId))$('circuitSvg').releasePointerCapture(d.pointerId);
+  const w=project.wires.find(w=>w.id===d.wireId);
+  if(w&&cancel){setWireWaypoints(w.id,d.original);activeWireBend=null;}
+  else if(w&&JSON.stringify(d.original)!==JSON.stringify(w.waypoints||[])){undoStack.push(d.snapshot);if(undoStack.length>40)undoStack.shift();redoStack=[];}
+  scheduleSave();updateHistoryButtons();renderCircuit();renderInspector();
+  if(d.blocked&&!cancel)toast(d.blocked+' 已保留上一个可用位置。');
+  if(cancel){
+    const key=d.descriptor.isNew?'new':d.descriptor.index;
+    focusWireBend(d.wireId,key);
+    if(!$('wireHandleLayer').contains(document.activeElement))$('wireLayer').querySelector(`[data-wire="${CSS.escape(d.wireId)}"]`)?.focus({preventScroll:true});
+  }else if(d.moved)focusWireBend(d.wireId,d.descriptor.index);
+}
+function wireBendKeydown(event,handle){
+  if(wireDrag&&['Delete','Backspace','Enter',' ','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)){event.preventDefault();return true;}
+  const w=project.wires.find(w=>w.id===handle.dataset.wireHandle);if(!w)return;
+  const descriptor=wireBendHandles(w,wireGeometry(w)).find(h=>h.key===handle.dataset.bendKey);if(!descriptor)return;
+  if(event.key==='Delete'||event.key==='Backspace'){
+    event.preventDefault();if(!descriptor.isNew)removeWireBend(w.id,descriptor.index);return true;
+  }
+  if(event.key==='Enter'||event.key===' '){event.preventDefault();if(descriptor.isNew)addWireBend();return true;}
+  const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+  if(!delta)return false;
+  event.preventDefault();if(wireDrag)return true;
+  const step=event.shiftKey?1:5,point={x:Math.max(WIRE_LAYOUT_BOUNDS.minX,Math.min(WIRE_LAYOUT_BOUNDS.maxX,descriptor.x+delta[0]*step)),y:Math.max(WIRE_LAYOUT_BOUNDS.minY,Math.min(WIRE_LAYOUT_BOUNDS.maxY,descriptor.y+delta[1]*step))};
+  const points=normalizeWireWaypoints(w.waypoints);if(descriptor.isNew)points.splice(descriptor.index,0,point);else points[descriptor.index]=point;
+  commitWireWaypoints(w,points,descriptor.index);return true;
 }
 function selectWire(id){
   if(!project.wires.some(w=>w.id===id))return;
+  if(selection?.id!==id)activeWireBend=null;
   selection={type:'wire',id};pendingEndpoint=null;wirePointer=null;setBenchView('circuit');renderCircuit();renderInspector();
 }
 function renderWireFocus(){
-  const w=selection?.type==='wire'?project.wires.find(w=>w.id===selection.id):null;
+  const w=selectedWire();
   const points=w?[w.from,w.to].map(endpoint=>({endpoint,point:endpointPoint(endpoint)})).filter(item=>item.point):[];
   $('wireFocusLayer').innerHTML=points.map(({point})=>`<circle cx="${point.x}" cy="${point.y}" r="7" fill="none" stroke="#fffdf4" stroke-width="5"/><circle cx="${point.x}" cy="${point.y}" r="7" fill="none" stroke="${w.color}" stroke-width="2.5"/>`).join('');
+  const handles=w?wireBendHandles(w,wireGeometry(w)):[];
+  $('wireHandleLayer').innerHTML=handles.map(h=>`<g class="wire-bend-handle ${h.isNew?'new-bend':''} ${activeWireBend?.wireId===w.id&&activeWireBend.index===h.index&&!h.isNew?'is-active':''}" data-wire-handle="${w.id}" data-bend-key="${h.key}" transform="translate(${h.x} ${h.y})" tabindex="0" role="button" aria-label="${h.isNew?'拖动添加折点':`调整折点 ${h.index+1}`}，位置 ${Math.round(h.x)}，${Math.round(h.y)}，方向键移动，Shift 微调，Delete 移除" aria-describedby="wireEditHelp"><circle r="18" fill="transparent"/><rect x="-6" y="-6" width="12" height="12" rx="3"/><text y=".5" text-anchor="middle" dominant-baseline="central">${h.isNew?'+':h.index+1}</text><title>${h.isNew?'拖动此处添加折点':`折点 ${h.index+1} · 拖动微调`}</title></g>`).join('')+(wireDrag?.invalidPoint?`<circle cx="${wireDrag.invalidPoint.x}" cy="${wireDrag.invalidPoint.y}" r="9" fill="#fff4ef" stroke="#b85442" stroke-width="2" stroke-dasharray="3 2" pointer-events="none"/>`:'');
   const summary=$('wireSelectionSummary');summary.hidden=!w||benchView!=='circuit';
-  const text=w?`已选导线：${endpointName(w.from)} ↔ ${endpointName(w.to)}。圆环标记实际连接的两个端点。`:'';
-  if(summary.textContent!==text)summary.textContent=text;
+  const text=w?`已选导线：${endpointName(w.from)} ↔ ${endpointName(w.to)} · ${w.waypoints?.length?`手动布局，${w.waypoints.length} 个折点`:'自动布线'}。圆环是实际连接端点。`:'';
+  if($('wireSelectionText').textContent!==text)$('wireSelectionText').textContent=text;
+  $('addWireBendBtn').disabled=!handles.some(h=>h.isNew);
+  $('autoWireBtn').disabled=!w?.waypoints?.length;
+  $('removeWireBendBtn').disabled=!w||activeWireBend?.wireId!==w.id||!w.waypoints?.[activeWireBend.index];
+  const warning=wireDrag?.blocked||(w?wireGeometry(w).reason:'')||'';
+  $('wireLayoutWarning').hidden=!warning;if($('wireLayoutWarning').textContent!==warning)$('wireLayoutWarning').textContent=warning;
+  $('optimizeWiresBtn').disabled=!project.wires.length;
 }
 function renderCircuit(){
   const focused=$('circuitSvg').contains(document.activeElement)?document.activeElement:null;
   const focusedEndpoint=focused?.closest('[data-endpoint]')?.dataset.endpoint,focusedWire=focused?.closest('[data-wire]')?.dataset.wire;
+  const focusedHandle=focused?.closest('[data-wire-handle]')?.dataset;
   syncRoverSensor();result=circuit.evaluate();mechanismWorld.step(0,result);$('boardLayer').innerHTML=boardSVG();
   $('cameraLayer').innerHTML=cameraConnectionSVG(project);
-  const wireIds=new Set(project.wires.map(w=>w.id));for(const id of wireRoutingCache.keys())if(!wireIds.has(id))wireRoutingCache.delete(id);
-  $('wireLayer').innerHTML=project.wires.map((w,i)=>{const {path}=wireGeometry(w,i),label=escapeHTML(endpointName(w.from)+' — '+endpointName(w.to));return `<g data-wire="${w.id}" tabindex="0" role="button" aria-label="查看导线：${label}"><path class="wire-visible ${selection?.type==='wire'&&selection.id===w.id?'wire-selected':''}" d="${path}" stroke="${w.color}"/><path class="wire-hit" d="${path}"><title>${label}</title></path></g>`;}).join('');
+  prepareWireRoutes();
+  $('wireLayer').innerHTML=project.wires.map(w=>{const {path}=wireRoutingCache.get(w.id),label=escapeHTML(endpointName(w.from)+' — '+endpointName(w.to));return `<g data-wire="${w.id}" tabindex="0" role="button" aria-label="查看导线：${label}"><path class="wire-visible ${selection?.type==='wire'&&selection.id===w.id?'wire-selected':''}" d="${path}" stroke="${w.color}"/><path class="wire-hit" d="${path}"><title>${label}</title></path></g>`;}).join('');
   $('componentLayer').innerHTML=project.components.map(componentSVG).join('');
   const piTerminals=PINS.map(meta=>{const p=boardPinInfo(project.board,meta);const pos=pinPoint(p.physical),v=result.pins?.[p.physical],selected=selection?.type==='pin'&&selection.id===p.physical;const label=p.physical;return `<g class="terminal" data-endpoint="pi:${p.physical}" transform="translate(${pos.x} ${pos.y})" tabindex="0" role="button" aria-describedby="pinTooltip" aria-label="物理 ${p.physical}，${p.label}，${p.kind==='gpio'?'代码 BCM '+p.bcm:'电源或地，无代码 GPIO 编号'}${p.functions.length?'，'+p.functions.join('，'):''}"><rect x="-9" y="${p.physical%2?-10:-25}" width="18" height="${p.physical%2?43:36}" fill="transparent"/><circle r="8" fill="transparent" stroke="${selected?'#fff':'transparent'}" stroke-width="2"/><rect x="-4" y="-4" width="8" height="8" rx="${p.physical===1?0:1}" fill="${COLORS[p.kind]}" stroke="${v?.level?'#dbffe9':'#bdcba9'}" stroke-width="${v?.level?2:1}"/><text y="${p.physical%2?26:-13}" text-anchor="middle" font-size="9" fill="${p.physical%2?'#c1d9c5':'#789380'}" font-family="monospace">${label}</text><title>${escapeHTML(endpointName('pi:'+p.physical))}</title></g>`;}).join('');
   const terminals=project.components.flatMap(c=>COMPONENTS[c.type].terminals.map(t=>componentTerminalSVG(c,t))).join('');
   $('terminalLayer').innerHTML=piTerminals+terminals;
   renderWireFocus();
-  if(focusedEndpoint)$('terminalLayer').querySelector(`[data-endpoint="${CSS.escape(focusedEndpoint)}"]`)?.focus({preventScroll:true});
+  if(focusedHandle)focusWireBend(focusedHandle.wireHandle,wireDrag?.moved&&wireDrag.wireId===focusedHandle.wireHandle?wireDrag.descriptor.index:focusedHandle.bendKey);
+  else if(focusedEndpoint)$('terminalLayer').querySelector(`[data-endpoint="${CSS.escape(focusedEndpoint)}"]`)?.focus({preventScroll:true});
   else if(focusedWire)$('wireLayer').querySelector(`[data-wire="${CSS.escape(focusedWire)}"]`)?.focus({preventScroll:true});
   renderPendingWire();
   const cameraCount=cameraConnections(project).connections.length;
@@ -915,7 +1067,7 @@ function renderInspector(){
     $('inspectorBody').innerHTML=`${pinNumberingCardHTML(p.physical)}<div class="inspector-grid">${property('实时电压','—','liveVoltage')}${property('引脚模式','—','liveMode')}</div><p class="observation-copy" style="margin-top:9px">${escapeHTML(desc)}</p><p class="observation-copy">${escapeHTML(p.controller+" · "+p.note)}</p>${p.functions.length?`<div class="mini-tags">${p.functions.map(f=>`<span class="mini-tag">${escapeHTML(f)}</span>`).join('')}</div>`:''}`;updateInspectorLive();return;
   }
   if(selection.type==='wire'){
-    const w=project.wires.find(w=>w.id===selection.id);if(!w){selection=null;renderInspector();return;}const route=wireGeometry(w,project.wires.indexOf(w));$('inspectorTitle').textContent='导线连接';$('selectionKind').textContent='WIRE';$('inspectorBody').innerHTML=`<p class="observation-lead">${escapeHTML(endpointName(w.from))}</p><p class="observation-copy">连接到 ${escapeHTML(endpointName(w.to))}</p>${[w.from,w.to].filter(endpoint=>endpoint.startsWith('pi:')).map(endpoint=>pinNumberingCardHTML(Number(endpoint.slice(3)))).join('')}<p class="observation-copy">圆环标记这根导线的两个实际端点。导线在图上交叉不会自动接通。</p>${route.clear?'':`<p class="wire-layout-note">${escapeHTML(route.reason)} 请拖开重叠元件后再确认端点。</p>`}<div class="mini-tags"><span class="mini-tag">理想导线 · 双向导通</span></div><button class="delete-component" data-delete-wire="${w.id}">删除这根导线</button>`;return;
+    const w=project.wires.find(w=>w.id===selection.id);if(!w){selection=null;renderInspector();return;}const route=wireGeometry(w);$('inspectorTitle').textContent='导线连接';$('selectionKind').textContent='WIRE';$('inspectorBody').innerHTML=`<p class="observation-lead">${escapeHTML(endpointName(w.from))}</p><p class="observation-copy">连接到 ${escapeHTML(endpointName(w.to))}</p><div class="wire-layout-card"><strong>${w.waypoints?.length?`手动布局 · ${w.waypoints.length} 个折点`:'自动布线'}</strong><p>拖动绿色 ＋ 添加折点，拖动实心方块调整位置。圆环标记两个实际接线端点。</p><p>方向键每次移动 5；Shift + 方向键微调 1。Delete 删除当前折点，Esc 取消当前拖动。</p><p>移动元件时，手动折点留在原位；可用「恢复自动布线」重新整理这一根线。</p></div>${[w.from,w.to].filter(endpoint=>endpoint.startsWith('pi:')).map(endpoint=>pinNumberingCardHTML(Number(endpoint.slice(3)))).join('')}<p class="observation-copy">导线在图上交叉不会自动接通。布线调整只影响显示路径。</p>${route.clear?'':`<p class="wire-layout-note">${escapeHTML(route.reason)}</p>`}<div class="mini-tags"><span class="mini-tag">理想导线 · 双向导通</span></div><button class="delete-component" data-delete-wire="${w.id}">删除这根导线</button>`;return;
   }
   const c=project.components.find(c=>c.id===selection.id);if(!c){selection=null;renderInspector();return;}const m=COMPONENTS[c.type];$('inspectorTitle').textContent=`${componentName(c)} · ${c.id}`;$('selectionKind').textContent='COMPONENT';
   let content=`<p class="observation-copy">${escapeHTML(m.description)}</p><div class="property-input"><label for="componentLabelInput">元件名称</label><input id="componentLabelInput" data-component-label type="text" maxlength="48" value="${escapeHTML(c.label||'')}" placeholder="${escapeHTML(catalogById.get(c.catalogId)?.name||m.label)}"></div>`;
@@ -1006,7 +1158,7 @@ function toggleSensor(id){const c=project.components.find(c=>c.id===id&&COMPONEN
 
 function removeWire(id){mutate(()=>project.wires=project.wires.filter(w=>w.id!==id));if(selection?.type==='wire'&&selection.id===id){selection=null;renderInspector();}}
 function removeComponent(id){mutate(()=>{project.components=project.components.filter(c=>c.id!==id);project.wires=project.wires.filter(w=>!w.from.startsWith(id+':')&&!w.to.startsWith(id+':'));});selection=null;renderInspector();}
-function setTool(value){tool=value;pendingEndpoint=null;wirePointer=null;$('selectTool').classList.toggle('active',tool==='select');$('wireTool').classList.toggle('active',tool==='wire');$('wireHint').textContent=tool==='wire'?'依次点击两个端子创建导线 · Esc 取消':'拖动元件移动 · 点击引脚直接接线';renderCircuit();}
+function setTool(value){finishWireDrag(true);tool=value;pendingEndpoint=null;wirePointer=null;$('selectTool').classList.toggle('active',tool==='select');$('wireTool').classList.toggle('active',tool==='wire');$('wireHint').textContent=tool==='wire'?'依次点击两个端子创建导线 · Esc 取消':'拖动元件移动 · 选中导线调整折点';renderCircuit();}
 function svgPoint(event){const pt=$('circuitSvg').createSVGPoint();pt.x=event.clientX;pt.y=event.clientY;return pt.matrixTransform($('circuitSvg').getScreenCTM().inverse());}
 function overCircuit(event){const r=$('circuitSvg').getBoundingClientRect();return !$('canvasWrap').hidden&&event.clientX>=r.left&&event.clientX<=r.right&&event.clientY>=r.top&&event.clientY<=r.bottom;}
 function moveCatalogDrag(event){
@@ -1074,6 +1226,10 @@ $('stopBtn').onclick=()=>{resetRuntime(true);renderCircuit();renderCode();update
 $('stepBtn').onclick=()=>{if(!runner.running){run();if(!runner.running)return;}runner.paused=false;try{advanceSimulation(.1);}catch(e){handleRuntimeError(e);}runner.paused=true;dirty=true;renderCircuit();renderCode();updateInspectorLive();};
 $('speedSelect').onchange=e=>speed=Number(e.target.value);
 $('undoBtn').onclick=()=>restoreHistory('undo');$('redoBtn').onclick=()=>restoreHistory('redo');
+$('optimizeWiresBtn').onclick=optimizeWireLayout;
+$('addWireBendBtn').onclick=addWireBend;
+$('autoWireBtn').onclick=()=>{const w=selectedWire();if(w)restoreAutomaticWire(w.id);};
+$('removeWireBendBtn').onclick=()=>{if(activeWireBend)removeWireBend(activeWireBend.wireId,activeWireBend.index);};
 $('selectTool').onclick=()=>setTool('select');$('wireTool').onclick=()=>setTool('wire');
 $('resetBtn').onclick=()=>{if(activeCustomId){showDesignDialog();return;}if(confirm('恢复这门课程的初始接线与代码？当前草稿将被替换。'))loadLesson(lesson.id,{reset:true});};
 $('circuitTab').onclick=()=>setBenchView('circuit');
@@ -1162,6 +1318,7 @@ $('inspectorBody').addEventListener('change',e=>{
   mutate(()=>c.props[input.dataset.prop]=v);
 });
 $('circuitSvg').addEventListener('pointerdown',e=>{
+  const handle=e.target.closest('[data-wire-handle]');if(handle){startWireDrag(e,handle);return;}
   const camera=e.target.closest('[data-camera-open]');if(camera){e.preventDefault();selectCamera(camera.dataset.cameraOpen);return;}
   if(drag?.moved||e.target.closest('[data-press],[data-toggle],[data-sensor-toggle]'))return;
   const terminal=e.target.closest('[data-endpoint]');if(terminal){chooseEndpoint(terminal.dataset.endpoint);return;}
@@ -1173,7 +1330,14 @@ $('circuitSvg').addEventListener('pointerdown',e=>{
 $('circuitSvg').addEventListener('pointerover',e=>{const terminal=e.target.closest('[data-endpoint]');if(terminal)showPinTooltip(terminal);});
 $('circuitSvg').addEventListener('pointerout',e=>{if(e.target.closest('[data-endpoint]')!==e.relatedTarget?.closest?.('[data-endpoint]'))$('pinTooltip').hidden=true;});
 $('circuitSvg').addEventListener('pointerleave',()=>$('pinTooltip').hidden=true);
-$('circuitSvg').addEventListener('focusin',e=>{const terminal=e.target.closest('[data-endpoint]');if(terminal)showPinTooltip(terminal);});
+$('circuitSvg').addEventListener('focusin',e=>{
+  const terminal=e.target.closest('[data-endpoint]');if(terminal)showPinTooltip(terminal);
+  const handle=e.target.closest('[data-wire-handle]');if(handle){
+    activeWireBend=handle.dataset.bendKey==='new'?null:{wireId:handle.dataset.wireHandle,index:Number(handle.dataset.bendKey)};
+    $('wireHandleLayer').querySelectorAll('.wire-bend-handle').forEach(node=>node.classList.toggle('is-active',node===handle&&!!activeWireBend));
+    $('removeWireBendBtn').disabled=!activeWireBend;
+  }
+});
 $('circuitSvg').addEventListener('focusout',()=>$('pinTooltip').hidden=true);
 $('canvasWrap').addEventListener('scroll',()=>$('pinTooltip').hidden=true);
 document.addEventListener('pointerdown',e=>{
@@ -1184,31 +1348,33 @@ document.addEventListener('pointerdown',e=>{
   const c=project.components.find(c=>c.id===component.dataset.component);if(!c)return;e.preventDefault();const p=svgPoint(e);drag={id:c.id,startX:p.x,startY:p.y,x:c.x,y:c.y,moved:false,snapshot:clone(project)};selection={type:'component',id:c.id};renderInspector();
 });
 window.addEventListener('pointermove',e=>{
+  if(wireDrag){moveWireDrag(e);return;}
   if(!drag)return;const p=svgPoint(e),c=project.components.find(c=>c.id===drag.id);if(!c)return;
   if(Math.abs(p.x-drag.startX)+Math.abs(p.y-drag.startY)>4)drag.moved=true;if(!drag.moved)return;
   const m=COMPONENTS[c.type];c.x=Math.max(15,Math.min(1050-m.width,Math.round(drag.x+p.x-drag.startX)));c.y=Math.max(60,Math.min(590-m.height,Math.round(drag.y+p.y-drag.startY)));dirty=true;renderCircuit();
 });
 function updateHeldButton(id){press(id,keyboardPressed===id||[...pressedPointers.values()].includes(id));}
-function releasePointer(e){if(!e||e.type==='blur'){const held=new Set([...pressedPointers.values(),keyboardPressed].filter(Boolean));pressedPointers.clear();keyboardPressed=null;for(const id of held)press(id,false);}else if(pressedPointers.has(e.pointerId)){const id=pressedPointers.get(e.pointerId);pressedPointers.delete(e.pointerId);updateHeldButton(id);}if(drag){if(drag.moved){undoStack.push(drag.snapshot);redoStack=[];scheduleSave();updateHistoryButtons();}setTimeout(()=>drag=null,0);}}
+function releasePointer(e){if(wireDrag&&(!e||e.type==='blur'||e.pointerId===wireDrag.pointerId))finishWireDrag(!e||e.type!=='pointerup');if(!e||e.type==='blur'){const held=new Set([...pressedPointers.values(),keyboardPressed].filter(Boolean));pressedPointers.clear();keyboardPressed=null;for(const id of held)press(id,false);}else if(pressedPointers.has(e.pointerId)){const id=pressedPointers.get(e.pointerId);pressedPointers.delete(e.pointerId);updateHeldButton(id);}if(drag){if(drag.moved){undoStack.push(drag.snapshot);redoStack=[];scheduleSave();updateHistoryButtons();}setTimeout(()=>drag=null,0);}}
 window.addEventListener('pointerup',releasePointer);window.addEventListener('pointercancel',releasePointer);window.addEventListener('blur',releasePointer);
 document.addEventListener('keydown',e=>{
   if($('infoDialog').open||$('customDesignDialog').open)return;
   const typing=e.target.matches('textarea,input,select');
   if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();run();return;}
-  if(e.key==='Escape'){if(runtimeMode!=='program'&&(runner.running||programState==='completed'))resetRuntime(true);finishCatalogDrag();pendingEndpoint=null;setTool('select');return;}
+  if(e.key==='Escape'){if(wireDrag){e.preventDefault();finishWireDrag(true);toast('已取消这次折点调整。');return;}if(runtimeMode!=='program'&&(runner.running||programState==='completed'))resetRuntime(true);finishCatalogDrag();pendingEndpoint=null;setTool('select');return;}
   if(typing)return;
+  const handle=e.target.closest('[data-wire-handle]');if(handle&&wireBendKeydown(e,handle))return;
   const sensor=e.target.closest('[data-sensor-toggle]');if(sensor&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(!e.repeat)toggleSensor(sensor.dataset.sensorToggle);return;}
   const camera=e.target.closest('[data-camera-open]');if(camera&&(e.key==='Enter'||e.key===' ')){e.preventDefault();selectCamera(camera.dataset.cameraOpen);return;}
   const wire=e.target.closest('[data-wire]');if(wire&&(e.key==='Enter'||e.key===' ')){e.preventDefault();selectWire(wire.dataset.wire);return;}
   const boardPart=e.target.closest('[data-board-part]');if(boardPart&&(e.key==='Enter'||e.key===' ')){e.preventDefault();showBoardPart(boardPart.dataset.boardPart);return;}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();restoreHistory(e.shiftKey?'redo':'undo');return;}
-  if((e.key==='Backspace'||e.key==='Delete')&&selection){if(selection.type==='wire'){e.preventDefault();removeWire(selection.id);}if(selection.type==='component'){e.preventDefault();removeComponent(selection.id);}return;}
+  if((e.key==='Backspace'||e.key==='Delete')&&selection){e.preventDefault();if(e.repeat)return;if(selection.type==='wire')removeWire(selection.id);if(selection.type==='component')removeComponent(selection.id);return;}
   const toggle=e.target.closest('[data-toggle]');if(toggle&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggleSwitch(toggle.dataset.toggle);return;}
   const terminal=e.target.closest('[data-endpoint]');if(terminal&&(e.key==='Enter'||e.key===' ')){e.preventDefault();chooseEndpoint(terminal.dataset.endpoint);}
   const button=e.target.closest('[data-press]');if(button&&e.key===' '&&!e.repeat){e.preventDefault();const previous=keyboardPressed;keyboardPressed=button.dataset.press;if(previous&&previous!==keyboardPressed)updateHeldButton(previous);press(keyboardPressed,true);}
 });
 document.addEventListener('keyup',e=>{if(e.key===' '&&keyboardPressed){const id=keyboardPressed;keyboardPressed=null;updateHeldButton(id);}});
-window.addEventListener('pagehide',saveNow);
+window.addEventListener('pagehide',()=>{finishWireDrag(true);saveNow();});
 function stopManualOnLeave(){if(runtimeMode!=='program'&&(runner.running||programState==='completed')){resetRuntime(true);renderCircuit();renderCode();}}
 window.addEventListener('blur',stopManualOnLeave);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){releasePointer();stopManualOnLeave();}});

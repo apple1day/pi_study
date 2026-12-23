@@ -20,7 +20,8 @@ Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python �
 | [`dist/board-profiles.js`](../dist/board-profiles.js) | 两代主板档案、板型校验、复用说明、差异与来源、按直接导入生成实机提示 |
 | [`dist/board-learning.js`](../dist/board-learning.js) | 统一物理位置 / BCM / 代码编号语义，从当前导线生成直连表与 Markdown 操作说明 |
 | [`dist/board-drawing.js`](../dist/board-drawing.js) | 绘制 4B / Pi 5 芯片、接口和布局；不模拟端口设备 |
-| [`dist/wire-routing.js`](../dist/wire-routing.js) | 排针坐标与局部导线绕行；输出 SVG 路径及几何检查结果，不修改电气端点 |
+| [`dist/wire-routing.js`](../dist/wire-routing.js) | 排针坐标、自动路径与按手动折点的绕行；避让其他针脚与元件本体，输出 SVG 路径及几何检查结果 |
+| [`dist/wire-layout.js`](../dist/wire-layout.js) | 手动折点的数量 / 坐标校验、独立副本与恢复自动布局；保留导线的电气端点和其他数据 |
 | [`dist/catalog.js`](../dist/catalog.js) | `PART_CATALOG` 与 `PART_CATEGORIES`；元件分类、检索信息、预设参数和能力标签 |
 | [`dist/extra-components.js`](../dist/extra-components.js) | `WIRING_COMPONENTS`；仅接线模块的尺寸、端点、外观与供电元数据 |
 | [`dist/rover-components.js`](../dist/rover-components.js) | `ROVER_COMPONENTS`；6V 电池、TB6612、直流电机和 HC-SR04 的端子、尺寸、默认属性 |
@@ -49,7 +50,8 @@ Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python �
 | [`tests/board-profiles.test.mjs`](../tests/board-profiles.test.mjs) | 两代同针脚、板型校验、复用差异、实机提示和课程跨板型输出约定 |
 | [`tests/board-learning.test.mjs`](../tests/board-learning.test.mjs) | 当前排针直连、导线改动、板型校验和 Markdown 内容 / 不变性 |
 | [`tests/pin-numbering.test.mjs`](../tests/pin-numbering.test.mjs) | 物理位置与代码映射、电源 / 地无 GPIO、BCM0、输入校验与两端编号说明 |
-| [`tests/wire-routing.test.mjs`](../tests/wire-routing.test.mjs) | 导线对非端点针脚的几何净距、两端对称处理、重叠布局与端点不变性 |
+| [`tests/wire-routing.test.mjs`](../tests/wire-routing.test.mjs) | 导线对非端点针脚及元件本体的几何避让、两端对称处理、手动折点与端点不变性 |
+| [`tests/wire-layout.test.mjs`](../tests/wire-layout.test.mjs) | 旧导线、有限坐标与范围、12 点上限、严格拒绝、数据隔离及重置后端点不变 |
 | [`tests/board-drawing.test.mjs`](../tests/board-drawing.test.mjs) | 两代芯片 / 接口 / 布局差异、说明入口与键盘可访问标记、不重复创建电气端子 |
 | [`tests/python.test.mjs`](../tests/python.test.mjs) | 运行器独立测试，使用可控的 GPIO callbacks |
 | [`tests/lessons.test.mjs`](../tests/lessons.test.mjs) | 课程代码与电路连接的集成测试 |
@@ -65,7 +67,9 @@ Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python �
 
 `dist/` 当前直接存放可部署源码，文件名虽然叫 dist，但不是需要从另一套源文件生成的构建产物。网页使用本地 CSS、JavaScript 与代码绘制的 SVG，不需要打包器或第三方前端框架。
 
-画布导线由 `routeWire()` 按端点坐标与物理针脚生成局部绕行。下排针脚从列间向上引出，避免经过同列上排针脚；两端都是排针时分别处理。`app.js` 按导线 ID、端点、坐标和通道缓存结果，重复运行帧沿用几何；拖动或改接后重新生成。选中标记单独绘制且不接收指针事件，查看导线只修改选择状态，不进入创建接线流程。几何提示不作为电气故障；网络仍只依赖 `project.wires` 的端点。
+画布导线由 `routeWire()` 根据实际端点、物理针脚出口、其他元件本体与可选手动折点生成路径。自动路径用于普通导线的日常显示；“一键优化布线”清除手动折点后重新计算全部普通导线。图形路由不修改 `from` / `to`，也不保证消除所有文字遮挡或线间交叉。
+
+几何缓存与端点位置、障碍布局和手动折点一起失效，避免拖动元件、编辑折点或恢复历史后沿用旧路径。选线时，两个实际端点的圆环只用于标记，不接收指针事件；添加 / 移动折点使用独立的交互手柄，不进入端子接线流程。真实端子层位于手柄层上方，端子命中优先；交互编辑还拒绝将折点放入排针区域，避免放大的手柄命中范围挡住相邻针脚。几何拥堵作为布局说明展示，不设置 `Circuit` 的电气故障；网络仍只依赖 `project.wires` 的端点。
 
 ## 2. 数据如何流动
 
@@ -209,6 +213,22 @@ v1.7.0 的数字感应器沿用相同的电气路径：属性中的触发 / 有�
 ```
 
 `Circuit` 接收内部 `project`，求值使用元件与导线，不接收外层 `code` 或 `lessonId`；`board` 不改变当前统一 GPIO 电气模型。元件的 x/y 只影响画布位置；导线两端引用端点 ID，移动元件不会改变电气连接。导线交叉也不形成接点，只有显式端点连接会合并网络。
+
+普通导线可带可选的 `waypoints` 数组。例如：
+
+```json
+{
+  "id": "w1",
+  "from": "pi:11",
+  "to": "r1:A",
+  "color": "#55c9ff",
+  "waypoints": [{"x": 450.5, "y": 140}, {"x": 620, "y": 140}]
+}
+```
+
+这些点按顺序保存为 SVG 画布绝对坐标，不是新的电气端子，也不是元件相对坐标。每根线最多 12 点，`x` 必须在 0–1100、`y` 必须在 0–650 范围内，均为有限数字；小数坐标保留，不把字符串转换成数字。缺省字段或空数组表示自动布线，空布局在输出时省略 `waypoints`。移动元件只改变对应端点的画布位置，手动折点留在原位。
+
+`normalizeWireWaypoints(value, {strict})` 返回独立坐标副本。严格模式对错误类型、非有限坐标、越界或超过上限直接抛错；非严格模式整组丢弃无效布局，不截断数组或部分修补。`withWireWaypoints()` 默认严格校验并保留其他导线数据，`resetWireWaypoints()` 只移除折点。普通项目加载 / 导入应走严格入口，不能用宽松模式静默改写用户保存的布局。字段实现见 [`wire-layout.js`](../dist/wire-layout.js)。
 
 `version` 当前输出固定为 1；导入允许缺省或明确为 1，其他版本被拒绝，没有通用的跨版本迁移器。v1.7.0 的所有 JSON 导入都会在校验后创建一个新的独立设计；即使输入 `lessonId` 指向旧课程，也不会回写该课程草稿。
 
@@ -586,6 +606,10 @@ const firstFrame = circuit.evaluate();
 
 电路编辑与运行可以同时存在：更新导线或参数后 `setProject()` 保留当前 GPIO 配置，因此下一次求值立刻体现接线改变。需要从干净状态验证时点击停止后再运行。
 
+导线折点编辑只改变布局数据。开始拖动时保留项目快照，松开并接受有效修改后写入一条项目历史；Esc、`pointercancel` 和窗口失焦恢复这次拖动前的布局。拖动到无效位置时保留最后一个有效点并显示原因。全局优化清除手动折点时也只写入一条历史，撤销可一起恢复所有被清除的折点；若本来全是自动线，则只使几何缓存失效并重绘，不创建空历史。
+
+折点手柄具有独立的键盘焦点：方向键移动 5 个 SVG 单位，Shift + 方向键移动 1 个；Delete 在手柄聚焦时删除该折点，不能落入删除整根导线的分支。SVG 重绘后按导线和折点身份恢复焦点。添加折点、移除当前折点、恢复自动布线也提供 HTML 按钮，移动端与键盘用户不必依赖颜色或拖动操作。
+
 ### 世界推进的固定顺序
 
 `advanceSimulation(dt)` 先调用 `circuit.evaluate()`；从 `project.rover.leftMotorId/rightMotorId` 对应的元件读取真实 `speed`，全局故障或元件缺失都传 0。接着调用 `world.step(dt,left,right)`，再通过 `syncRoverSensor()` 把 `world.distanceCm` 送到 `circuit.setDistance(sensorId,cm)`，最后才调用 `runner.tick(dt)`。新的 GPIO 输出影响下一步运动；测距 callback 也会先同步世界距离，再调用电路验证。
@@ -627,7 +651,7 @@ const firstFrame = circuit.evaluate();
 }
 ```
 
-代码、主板选择、接线和元件参数按课程保存草稿；学习完成情况由用户手动标记。常规编辑使用 400ms 防抖保存，切换课程、导出和 pagehide 也会保存。日志、仿真时间、变量、暂停位置和电路运行状态不属于存档。读取草稿时按钮恢复为释放状态。
+代码、主板选择、接线、手动折点和元件参数按课程保存草稿；学习完成情况由用户手动标记。常规编辑使用 400ms 防抖保存，切换课程、导出和 pagehide 也会保存。日志、仿真时间、变量、暂停位置和电路运行状态不属于存档。读取草稿时按钮恢复为释放状态。
 
 自定义设计另外使用 `pi-lab-custom-projects-v1`，结构为：
 
@@ -680,6 +704,7 @@ const firstFrame = circuit.evaluate();
 | 坐标 | 规范到当前画布与元件尺寸所允许的范围 |
 | 导线端点 | 必须都存在，且不能连接同一个端点 |
 | 导线 ID | 按导入顺序重建为 `wire_0` 等 |
+| 导线 waypoints | 可缺省或为空；提供时严格校验为至多 12 个 `{x,y}`，x 为 0–1100、y 为 0–650 的有限数字，保持顺序与小数值；错误整项拒绝，不悄悄截断或改坐标 |
 | 标题 | 转成字符串并截到 80 个单元 |
 | lessonId | 结构校验保留已知课程 ID；真正导入时统一另存为 `blank` 独立设计，不覆盖课程草稿 |
 | project.rover | 若存在，交给 `validateRoverConfig()` 检查地图、起终点、实例 ID、几何参数及试车 controls；缺省 controls 使用默认值；不保存运行中的真实位置或 Python 状态 |

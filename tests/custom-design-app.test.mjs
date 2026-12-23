@@ -11,9 +11,10 @@ import {validateMechanismConfig} from '../dist/mechanism-world.js';
 import {createDesignDocument} from '../dist/design-templates.js';
 import {
   CUSTOM_PROJECTS_KEY, loadCustomProjects, saveCustomProjects,
-  createCustomProject, saveCustomProject, touchCustomProject,
+  createCustomProject, saveCustomProject, duplicateCustomProject, touchCustomProject,
 } from '../dist/custom-projects.js';
 import {normalizeLearningState, mergeLearningState} from '../dist/learning-storage.js';
+import {normalizeWireWaypoints, withWireWaypoints, resetWireWaypoints} from '../dist/wire-layout.js';
 
 // Execute real app functions and handlers. These tests replace only storage,
 // small status nodes, and installing a document into the rendered workspace;
@@ -27,6 +28,7 @@ function between(start, end) {
 const saveFunctions = between('function validateDocument(', 'function scheduleSave(');
 const statusFunction = between('function renderCustomStorageMessage(', 'function renderCustomDesignBar(');
 const creationFunctions = between('function openCustomDesign(', 'function copyCurrentDesign(');
+const copyFunction = between('function copyCurrentDesign(', 'function showDesignParts(');
 const importHandler = between("$('importFile').onchange=", "$('codeEditor').addEventListener('input'");
 const exportHandler = between("$('exportBtn').onclick=", "$('downloadCodeBtn').onclick=");
 const STORAGE = 'pi-lab-learning-v1';
@@ -72,7 +74,8 @@ function fixture(storage = memoryStorage(), {course = 'blink'} = {}) {
   const c = {
     PINS, COMPONENTS, normalizeBoardId, validateRoverConfig, validateMechanismConfig,
     normalizeLearningState, mergeLearningState, loadCustomProjects, saveCustomProjects,
-    createCustomProject, saveCustomProject, touchCustomProject,
+    createCustomProject, saveCustomProject, duplicateCustomProject, touchCustomProject,
+    normalizeWireWaypoints,
     examples: new Map([...lessonById, ['blank', blank]]),
     catalogById: new Map(PART_CATALOG.map(part => [part.id, part])),
     clone, STORAGE, localStorage: storage, clearTimeout: () => {}, saveTimer: null,
@@ -91,7 +94,7 @@ function fixture(storage = memoryStorage(), {course = 'blink'} = {}) {
     download: (name, contents, mime) => downloads.push({name, contents, mime}),
   };
   vm.createContext(c);
-  vm.runInContext([saveFunctions, statusFunction, creationFunctions, importHandler, exportHandler].join('\n'), c);
+  vm.runInContext([saveFunctions, statusFunction, creationFunctions, copyFunction, importHandler, exportHandler].join('\n'), c);
   const initialDocument = c.validateDocument(stored.drafts[course] || courseDocument(course));
   c.project = clone(initialDocument.project);
   c.source = initialDocument.code;
@@ -261,4 +264,130 @@ test('the actual file-import handler turns old course exports into separate save
   assert.deepEqual(f.storage.learning().completed, coursesBefore.completed);
   assert.equal(f.storage.learning().current, `custom:${f.c.activeCustomId}`);
   assert.ok(f.notices.some(message => /独立设计.*课程草稿保留/.test(message)));
+});
+
+test('manual wire layout survives actual course save and reload while component movement keeps absolute waypoints',()=>{
+  const f=fixture(),points=[{x:440.25,y:120},{x:610,y:120},{x:610,y:320}];
+  f.c.project.wires[0]=withWireWaypoints(f.c.project.wires[0],points);
+  const endpoints={from:f.c.project.wires[0].from,to:f.c.project.wires[0].to};
+  assert.equal(f.c.saveNow(),true);
+  assert.deepEqual(f.storage.learning().drafts.blink.project.wires[0].waypoints,points);
+  const reloaded=fixture(f.storage);
+  assert.deepEqual(clone(reloaded.c.project.wires[0].waypoints),points);
+  reloaded.c.project.components[0].x=700;
+  reloaded.c.project.components[0].y=250;
+  assert.equal(reloaded.c.saveNow(),true);
+  const moved=fixture(f.storage);
+  assert.equal(moved.c.project.components[0].x,700);
+  assert.equal(moved.c.project.components[0].y,250);
+  assert.deepEqual(clone(moved.c.project.wires[0].waypoints),points);
+  assert.equal(moved.c.project.wires[0].from,endpoints.from);
+  assert.equal(moved.c.project.wires[0].to,endpoints.to);
+});
+
+test('actual custom save, reload and copy retain layout independently and resetting only the copy removes it',()=>{
+  const f=fixture(),document=createDesignDocument({template:'pir_led',board:'pi5',title:'手动布线'});
+  document.project.wires[0]=withWireWaypoints(document.project.wires[0],[{x:430,y:90},{x:600,y:90}]);
+  f.c.createAndOpenDesign(document);
+  const originalId=f.c.activeCustomId,points=[{x:440,y:95},{x:620,y:95},{x:620,y:170}];
+  f.c.project.wires[0]=withWireWaypoints(f.c.project.wires[0],points);
+  assert.equal(f.c.saveNow(),true);
+  const originalDocument=clone(f.storage.custom().projects.find(entry=>entry.id===originalId).document);
+  assert.deepEqual(originalDocument.project.wires[0].waypoints,points);
+  f.c.copyCurrentDesign();
+  const copyId=f.c.activeCustomId;
+  assert.notEqual(copyId,originalId);
+  assert.deepEqual(clone(f.c.project.wires[0].waypoints),points);
+  assert.equal(f.storage.custom().projects.length,2);
+
+  const reloaded=fixture(f.storage);
+  reloaded.c.openCustomDesign(copyId);
+  const copiedWire=reloaded.c.project.wires[0];
+  assert.equal(copiedWire.from,originalDocument.project.wires[0].from);
+  assert.equal(copiedWire.to,originalDocument.project.wires[0].to);
+  assert.deepEqual(clone(copiedWire.waypoints),points);
+  reloaded.c.project.wires[0]=resetWireWaypoints(copiedWire);
+  assert.equal(reloaded.c.saveNow(),true);
+  const resetReload=fixture(f.storage);
+  resetReload.c.openCustomDesign(copyId);
+  assert.equal(Object.hasOwn(resetReload.c.project.wires[0],'waypoints'),false);
+  assert.equal(resetReload.c.project.wires[0].from,copiedWire.from);
+  assert.equal(resetReload.c.project.wires[0].to,copiedWire.to);
+  assert.deepEqual(f.storage.custom().projects.find(entry=>entry.id===originalId).document,originalDocument);
+});
+
+test('real JSON export and import preserve manual course wiring in a new design without replacing existing work',async()=>{
+  const f=fixture(),points=[{x:430,y:100},{x:600.5,y:100},{x:600.5,y:320}];
+  f.c.project.wires[0]=withWireWaypoints(f.c.project.wires[0],points);
+  f.nodes.get('exportBtn').onclick();
+  assert.equal(f.downloads.length,1);
+  const exported=JSON.parse(f.downloads[0].contents);
+  assert.equal(exported.lessonId,'blink');
+  assert.deepEqual(exported.project.wires[0].waypoints,points);
+  f.c.createAndOpenDesign(createDesignDocument({template:'camera_usb',title:'原有设计'}));
+  const existingId=f.c.activeCustomId,existing=clone(f.storage.custom().projects[0].document);
+  const coursesBefore=clone(f.storage.learning().drafts),text=f.downloads[0].contents;
+  const target={files:[{size:Buffer.byteLength(text),text:async()=>text}],value:'manual-wires.json'};
+  await f.nodes.get('importFile').onchange({target});
+  assert.equal(target.value,'');
+  assert.notEqual(f.c.activeCustomId,existingId);
+  assert.deepEqual(clone(f.c.project.wires[0].waypoints),points);
+  assert.equal(f.c.project.wires[0].from,exported.project.wires[0].from);
+  assert.equal(f.c.project.wires[0].to,exported.project.wires[0].to);
+  assert.deepEqual(f.storage.custom().projects.find(entry=>entry.id===existingId).document,existing);
+  assert.deepEqual(f.storage.learning().drafts,coursesBefore);
+  const imported=f.storage.custom().projects.find(entry=>entry.id===f.c.activeCustomId).document;
+  assert.equal(imported.lessonId,'blank');
+  assert.deepEqual(imported.project.wires[0].waypoints,points);
+});
+
+test('invalid manual points in imported JSON are rejected without changing current or saved projects',async()=>{
+  const f=fixture(),document=createDesignDocument({template:'pir_led',title:'保留原设计'});
+  document.project.wires[0]=withWireWaypoints(document.project.wires[0],[{x:430,y:100}]);
+  f.c.createAndOpenDesign(document);
+  const active=f.c.activeCustomId,current=clone(f.c.snapshot());
+  const coursesBefore=f.storage.getItem(STORAGE),customBefore=f.storage.getItem(CUSTOM_PROJECTS_KEY);
+  for (const invalid of [null,{},[{x:'10',y:20}],[{x:10,y:null}],[{x:-1,y:20}],[{x:20,y:651}],Array.from({length:13},()=>({x:10,y:20}))]) {
+    const imported=courseDocument('blink');
+    imported.project.wires[0].waypoints=invalid;
+    assert.throws(()=>f.c.validateDocument(imported),/折点/);
+    const text=JSON.stringify(imported),target={files:[{size:Buffer.byteLength(text),text:async()=>text}],value:'bad-layout.json'};
+    await f.nodes.get('importFile').onchange({target});
+    assert.equal(target.value,'');
+    assert.match(f.notices.at(-1),/折点/);
+    assert.equal(f.c.activeCustomId,active);
+    assert.deepEqual(clone(f.c.snapshot()),current);
+    assert.equal(f.storage.getItem(STORAGE),coursesBefore);
+    assert.equal(f.storage.getItem(CUSTOM_PROJECTS_KEY),customBefore);
+  }
+});
+
+test('invalid in-memory layout cannot overwrite either a course draft or a custom design',()=>{
+  for (const custom of [false,true]) {
+    const f=fixture();
+    if(custom)f.c.createAndOpenDesign(createDesignDocument({template:'pir_led'}));
+    const id=f.c.activeCustomId;
+    const savedBefore=custom?f.storage.custom().projects.find(entry=>entry.id===id).document:f.storage.learning().drafts.blink;
+    const wireBefore=clone(f.c.project.wires[0]);
+    f.c.project.wires[0].waypoints=[{x:1200,y:100}];
+    assert.equal(f.c.saveNow(),false);
+    assert.equal(f.c.lastSnapshotRetained,false);
+    assert.match(f.c.customSaveError,/折点.*画布范围/);
+    assert.deepEqual(custom?f.storage.custom().projects.find(entry=>entry.id===id).document:f.storage.learning().drafts.blink,savedBefore);
+    assert.deepEqual(f.c.project.wires[0].waypoints,[{x:1200,y:100}],'the unsaved edit remains available for correction');
+    f.c.project.wires[0]=withWireWaypoints(wireBefore,[{x:440,y:100}]);
+    assert.equal(f.c.saveNow(),true);
+    assert.equal(f.c.customSaveError,'');
+  }
+});
+
+test('actual document validation keeps legacy routing automatic and omits explicitly empty layout fields',()=>{
+  const f=fixture(),document=courseDocument('blink');
+  const legacy=f.c.validateDocument(document);
+  assert.ok(legacy.project.wires.every(wire=>!Object.hasOwn(wire,'waypoints')));
+  document.project.wires[0].waypoints=[];
+  const empty=f.c.validateDocument(document);
+  assert.equal(Object.hasOwn(empty.project.wires[0],'waypoints'),false);
+  assert.equal(empty.project.wires[0].from,document.project.wires[0].from);
+  assert.equal(empty.project.wires[0].to,document.project.wires[0].to);
 });

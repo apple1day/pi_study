@@ -6,9 +6,9 @@
  * Multiple cards may deliberately share one simulated component type.
  */
 
-import { WIRING_COMPONENTS } from './extra-components.js?v=1.7.1';
-import { DESIGN_COMPONENTS } from './design-components.js?v=1.7.1';
-import { CAMERA_COMPONENTS } from './camera-design.js?v=1.7.1';
+import { WIRING_COMPONENTS } from './extra-components.js?v=1.7.2';
+import { DESIGN_COMPONENTS } from './design-components.js?v=1.7.2';
+import { CAMERA_COMPONENTS } from './camera-design.js?v=1.7.2';
 
 export const PART_CATEGORIES = Object.freeze([
   { id: 'basic', label: '基础元件' },
