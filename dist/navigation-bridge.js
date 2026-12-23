@@ -1,5 +1,5 @@
-import { navigationMission } from './navigation-model.js?v=1.6.0';
-import { navigationWiringModel } from './navigation-sensors.js?v=1.6.0';
+import { navigationMission } from './navigation-model.js?v=1.7.2';
+import { navigationWiringModel } from './navigation-sensors.js?v=1.7.2';
 
 /** Narrow capability boundary: static mission + sensors in, visualization out. */
 export function navigationCallbacks(world,circuit,onChange=()=>{}) {

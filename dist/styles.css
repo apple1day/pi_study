@@ -88,3 +88,75 @@
 .navigation-fields input[type=number]{width:100%;min-width:0;border:1px solid #c8d9ce;border-radius:5px;padding:8px 10px;font:14px var(--mono);color:#284e38;background:#fff}
 .navigation-fields input:focus,.navigation-live-controls select:focus{outline:2px solid #63a480;outline-offset:2px}
 @media(max-width:650px){.navigation-lab{padding:12px}.navigation-metrics{gap:12px}.navigation-metrics strong{font-size:12px}.navigation-live-controls{align-items:stretch;flex-direction:column}}
+
+/* Custom designs share the existing independently scrolling workbench. */
+.custom-design-bar{display:flex;align-items:center;flex-wrap:wrap;gap:16px 28px;margin:-5px 0 22px;padding:16px 18px;background:#edf6f1;border:1px solid #c9e1d3;border-radius:10px}
+.design-name-form{flex:1;min-width:250px}.design-name-form>label,.design-quick-parts>span{display:block;font-size:14px;font-weight:650;color:#365c49;margin-bottom:7px}
+.design-name-form>div{display:flex;gap:8px}.design-name-form input{flex:1;min-width:0;border:1px solid #b8d3c3;border-radius:7px;padding:8px 10px;background:white;color:#243e30;font-size:16px}
+.design-name-form small{display:block;margin-top:7px;font-size:13px;color:#5c7668}.design-quick-parts>div{display:flex;gap:7px;flex-wrap:wrap}
+.design-storage-message{width:100%;margin:6px 0 0;font-size:14px;color:#8f3b2e;line-height:1.7;overflow-wrap:anywhere}
+.custom-design-dialog{width:min(850px,calc(100vw - 32px));max-height:90dvh;padding:0;border:1px solid #cbdcd2;border-radius:16px;color:var(--ink);overflow:auto}
+.custom-design-dialog::backdrop{background:#0e281c80}.custom-design-dialog .dialog-header{padding:24px 28px 18px;border-bottom:1px solid var(--line)}
+.custom-design-dialog .dialog-header button{font-size:28px;padding:4px 10px;line-height:1}.custom-design-dialog h2{font-size:26px;margin:7px 0 0}
+.design-dialog-body{padding:24px 28px}.design-dialog-body h3{font-size:18px;margin:0 0 10px}.design-create-section>p{font-size:16px;line-height:1.65;color:#64786c;margin:0 0 18px}
+#createDesignForm label{display:flex;flex-direction:column;gap:8px;font-size:14px;font-weight:600;color:#385844}#createDesignForm input,#createDesignForm select{width:100%;min-width:0;padding:11px 12px;border:1px solid #c6d8cc;border-radius:8px;background:#fff;font-size:16px;font-weight:400;color:#254731}
+.design-form-row{display:grid;grid-template-columns:1fr 1.3fr;gap:16px;margin-top:16px}.design-template-description{font-size:14px;line-height:1.7;color:#536d5e;min-height:24px;margin:13px 0 17px}.design-create-actions{display:flex;gap:10px;flex-wrap:wrap}.design-create-actions .run-button{min-height:42px;padding:10px 20px;font-size:16px}
+.design-form-error{color:#a53b35;font-size:14px;line-height:1.6}.saved-designs-section{margin-top:28px;border-top:1px solid var(--line);padding-top:24px}.design-list-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.design-list-heading span{font-size:14px;color:#65796b}
+.saved-design-list{display:grid;gap:10px;max-height:320px;overflow:auto;padding:2px}.saved-design{display:flex;align-items:center;justify-content:space-between;gap:15px;width:100%;padding:14px 16px;border:1px solid #dce6df;border-radius:10px;background:#fff;text-align:left}.saved-design:hover{background:#f3f8f5;border-color:#9ec6b1}.saved-design.is-current{background:#eef7f1;border-color:#b3d5c2}.saved-design strong{display:block;font-size:16px;line-height:1.5;overflow-wrap:anywhere}.saved-design small{display:block;margin-top:4px;font-size:14px;color:#697d70;line-height:1.6}.saved-design-action{font-size:14px;color:#237956;flex-shrink:0}.design-storage-note,.design-empty{font-size:14px;line-height:1.75;color:#687c6f;margin:14px 0 0}
+.sensor-polarity{display:flex;align-items:center;gap:9px;font-size:14px;margin:16px 0 12px}.sensor-polarity input{width:18px;height:18px;accent-color:#168663}.capability-badge.interface{background:#eeeafb;color:#665189}
+.property-input input[type=text],.property-input select{width:100%;min-width:0;border:1px solid #c8d9ce;border-radius:6px;padding:9px 10px;font-size:14px;background:white;color:#37573f}
+.camera-connection-row{display:grid;grid-template-columns:1fr auto;gap:7px 12px;padding:12px 14px;border-bottom:1px solid #e4e9e6;background:#f8f6fd;font-size:14px}.camera-connection-row button{text-align:left;font-weight:650;color:#67578a;padding:0}.camera-connection-row strong{font-size:13px;color:#5a7b68}.camera-connection-row small{grid-column:1/-1;font-size:13px;line-height:1.7;color:#64726d}.camera-connection-row.conflict strong,.camera-connection-row.incompatible strong{color:#ae4741}.camera-connection-row.unassigned strong{color:#8b753e}
+.camera-scope{border-color:#d8cde9;background:#f8f5fd}.camera-scope p{font-size:14px;line-height:1.7}.camera-connection:focus-visible,[data-sensor-toggle]:focus-visible{outline:3px solid #6a5fa8;outline-offset:4px}.custom-design-bar input:focus-visible,.custom-design-dialog input:focus-visible,.property-input input:focus-visible{outline:3px solid #60c4a8;outline-offset:2px}
+@media(max-width:1100px){.topbar{gap:18px;padding-right:18px;padding-left:18px}.top-actions{gap:5px}.top-actions .top-button{padding:8px 10px}.top-actions .save-status{display:none}}
+@media(max-width:650px){.custom-design-bar{padding:14px;gap:16px}.design-name-form{min-width:0;width:100%;flex-basis:100%}.design-quick-parts{width:100%}.custom-design-dialog .dialog-header{padding:20px}.design-dialog-body{padding:20px}.design-form-row{grid-template-columns:1fr;gap:14px}.design-create-actions{flex-direction:column}.saved-design{padding:12px}.camera-connection-row{grid-template-columns:1fr}.camera-connection-row small{grid-column:auto}.top-actions #myDesignsBtn{display:block}}
+
+/* Keep physical header positions and code numbering visible while reading wires. */
+.wire-selection-summary{padding:10px 16px;border-top:1px solid #d5e4db;background:#edf7f0;color:#365f49;font-size:12px;line-height:1.7;overflow-wrap:anywhere}
+.wire-selection-summary[hidden]{display:none}
+#wireFocusLayer{pointer-events:none}
+#wireLayer>[data-wire]:focus-visible .wire-visible{stroke-width:5;stroke-dasharray:7 4}
+.connection-select{flex:1;text-align:left;padding:3px 1px;color:#456554;font-size:12px;line-height:1.8;overflow-wrap:anywhere;border-radius:3px}
+.connection-select:hover,.connection-row.is-selected{background:#eef7f1}
+.connection-select:focus-visible{outline:2px solid #278b60;outline-offset:2px}
+.connection-code{display:block;color:#738c7d;font-size:11px}
+.pin-numbering-card{margin:11px 0;padding:10px;background:#f4f8f3;border:1px solid #dbe6dc;border-radius:6px}
+.pin-numbering-card>.inspector-grid{gap:7px}
+.pin-numbering-card .property{background:#fff}
+.pin-numbering-card p{margin:7px 0 0;font-size:12px;line-height:1.7;color:#536e5b}
+.pin-code-example code,.pin-numbering-example code,.pin-numbering-table code{font-family:var(--mono);font-weight:600;color:#226e4c}
+.pin-code-example small{display:block;font-size:11px;color:#839487}
+.pin-numbering-reminder{margin-top:10px;padding:9px 10px;border-left:3px solid #80ad8c;background:#f3f8f3;color:#54725e;font-size:12px}
+.pin-numbering-reminder button{display:block;color:#227a54;text-decoration:underline;text-underline-offset:3px;font-size:12px;margin-top:4px}
+.pin-numbering-guide{margin:18px 0;padding:0 0 16px;border-bottom:1px solid #dce7df}
+.pin-numbering-example{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#edf7ef;border:1px solid #d4e7d8;border-radius:6px;padding:12px 14px;color:#356f4b;font-weight:600}
+.pin-numbering-example span{color:#8caa95}
+.pin-numbering-table-wrap{overflow:auto}
+.pin-numbering-table{min-width:390px;width:100%;border-collapse:collapse;font-size:13px}
+.pin-numbering-alternatives{margin-top:16px;font-size:13px;color:#58715f}
+.pin-numbering-alternatives summary{cursor:pointer;color:#2c7851;font-weight:600}
+.pin-numbering-sources{font-size:11px!important;color:#809285}
+.pin-numbering-sources a{color:#478566;text-underline-offset:3px}
+.wire-layout-note{padding:8px;background:#fff5df;color:#8a672e;font-size:12px;border-radius:5px}
+.editor-note button{font:inherit;color:#b7d6bf;text-align:left;line-height:1.7;text-decoration:underline;text-underline-offset:3px}
+.editor-note button:hover{color:#e1f4e5}
+.pin-tooltip{max-width:min(260px,calc(100% - 16px))}
+.pin-tooltip code{font-family:var(--mono);color:#c1efd2}
+.optimize-wires-button{white-space:nowrap;border:1px solid #b7d4c4;background:#edf7f0;color:#267856;border-radius:5px;padding:6px 9px;font-size:12px;margin-left:5px}
+.optimize-wires-button:hover{background:#dcefe3;border-color:#82b69a}
+.wire-selection-summary>p{margin:0}
+.wire-edit-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:8px 0}
+.wire-edit-actions button{border:1px solid #bbd3c4;background:#fff;border-radius:5px;padding:5px 9px;color:#286d4f;font-size:12px}
+.wire-edit-actions button:hover:not(:disabled){background:#dff0e5;border-color:#7daf93}
+#wireEditHelp{font-size:11px;color:#627c6c;line-height:1.8}
+#wireLayoutWarning{margin-top:8px}
+.wire-bend-handle{cursor:move;touch-action:none;outline:none}
+.wire-bend-handle>rect{fill:#20845f;stroke:#fff;stroke-width:2;paint-order:stroke;vector-effect:non-scaling-stroke}
+.wire-bend-handle>text{font-size:8px;font-weight:750;fill:white;pointer-events:none}
+.wire-bend-handle.new-bend>rect{fill:white;stroke:#20845f;stroke-width:1.8}
+.wire-bend-handle.new-bend>text{fill:#20845f;font-size:13px}
+.wire-bend-handle:focus-visible>rect,.wire-bend-handle.is-active>rect{stroke:#163e2b;stroke-width:3}
+.wire-layout-card{margin:12px 0;padding:11px 12px;background:#edf6ef;border:1px solid #cfe2d6;border-radius:7px;color:#3f6d52}
+.wire-layout-card>strong{font-size:13px}
+.wire-layout-card>p{font-size:12px;line-height:1.8;margin:6px 0 0}
+@media(max-width:650px){.tool-actions{flex-wrap:wrap;row-gap:6px}.optimize-wires-button{padding:5px 7px;font-size:11px}.wire-edit-actions{gap:6px}.wire-edit-actions button{min-height:34px}.wire-bend-handle>rect{stroke-width:2.5}}
+@media(max-width:650px){.wire-selection-summary{font-size:12px;padding:9px 11px}.editor-note{flex-wrap:wrap}.pin-numbering-example{gap:6px;font-size:13px}.pin-numbering-card .inspector-grid{grid-template-columns:1fr 1fr}}

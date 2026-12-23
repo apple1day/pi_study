@@ -11,9 +11,17 @@ Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python �
 | [`dist/index.html`](../dist/index.html) | 页面结构、工具栏、编辑器、SVG 图层、控制台、对话框 |
 | [`dist/styles.css`](../dist/styles.css) | 布局、响应式适配、代码和元件视觉样式 |
 | [`dist/app.js`](../dist/app.js) | 状态管理、DOM 交互、接线编辑、运行控制、项目导入导出和本地保存 |
+| [`dist/learning-storage.js`](../dist/learning-storage.js) | 课程存储结构校验与增量合并，保留其他标签页的课程和完成状态 |
+| [`dist/custom-projects.js`](../dist/custom-projects.js) | 独立设计列表的校验、创建、保存、复制、改名、最近打开记录、旧空白实验迁移与并发写入保护 |
+| [`dist/design-templates.js`](../dist/design-templates.js) | 六种起步模板，生成独立项目文档、接线与可执行数字输入示例 |
+| [`dist/design-components.js`](../dist/design-components.js) | PIR / 红外 / 霍尔数字输入和四种仅接线传感器的元数据、功能端子与供电约定 |
+| [`dist/camera-design.js`](../dist/camera-design.js) | CSI / USB 元件定义、两代主板接口坐标、纯函数分配与冲突 / 排线诊断；不生成电气导线或视频 |
+| [`dist/design-view.js`](../dist/design-view.js) | 新增器件与摄像头专用接口连接的 SVG 绘制；不控制 GPIO 或采集图像 |
 | [`dist/board-profiles.js`](../dist/board-profiles.js) | 两代主板档案、板型校验、复用说明、差异与来源、按直接导入生成实机提示 |
-| [`dist/board-learning.js`](../dist/board-learning.js) | 从当前导线生成主板直连表，组合选定板型与源码提示生成 Markdown 操作说明 |
+| [`dist/board-learning.js`](../dist/board-learning.js) | 统一物理位置 / BCM / 代码编号语义，从当前导线生成直连表与 Markdown 操作说明 |
 | [`dist/board-drawing.js`](../dist/board-drawing.js) | 绘制 4B / Pi 5 芯片、接口和布局；不模拟端口设备 |
+| [`dist/wire-routing.js`](../dist/wire-routing.js) | 排针坐标、自动路径与按手动折点的绕行；避让其他针脚与元件本体，输出 SVG 路径及几何检查结果 |
+| [`dist/wire-layout.js`](../dist/wire-layout.js) | 手动折点的数量 / 坐标校验、独立副本与恢复自动布局；保留导线的电气端点和其他数据 |
 | [`dist/catalog.js`](../dist/catalog.js) | `PART_CATALOG` 与 `PART_CATEGORIES`；元件分类、检索信息、预设参数和能力标签 |
 | [`dist/extra-components.js`](../dist/extra-components.js) | `WIRING_COMPONENTS`；仅接线模块的尺寸、端点、外观与供电元数据 |
 | [`dist/rover-components.js`](../dist/rover-components.js) | `ROVER_COMPONENTS`；6V 电池、TB6612、直流电机和 HC-SR04 的端子、尺寸、默认属性 |
@@ -41,10 +49,16 @@ Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python �
 | [`tests/circuit.test.mjs`](../tests/circuit.test.mjs) | 电路单元测试 |
 | [`tests/board-profiles.test.mjs`](../tests/board-profiles.test.mjs) | 两代同针脚、板型校验、复用差异、实机提示和课程跨板型输出约定 |
 | [`tests/board-learning.test.mjs`](../tests/board-learning.test.mjs) | 当前排针直连、导线改动、板型校验和 Markdown 内容 / 不变性 |
+| [`tests/pin-numbering.test.mjs`](../tests/pin-numbering.test.mjs) | 物理位置与代码映射、电源 / 地无 GPIO、BCM0、输入校验与两端编号说明 |
+| [`tests/wire-routing.test.mjs`](../tests/wire-routing.test.mjs) | 导线对非端点针脚及元件本体的几何避让、两端对称处理、手动折点与端点不变性 |
+| [`tests/wire-layout.test.mjs`](../tests/wire-layout.test.mjs) | 旧导线、有限坐标与范围、12 点上限、严格拒绝、数据隔离及重置后端点不变 |
 | [`tests/board-drawing.test.mjs`](../tests/board-drawing.test.mjs) | 两代芯片 / 接口 / 布局差异、说明入口与键盘可访问标记、不重复创建电气端子 |
 | [`tests/python.test.mjs`](../tests/python.test.mjs) | 运行器独立测试，使用可控的 GPIO callbacks |
 | [`tests/lessons.test.mjs`](../tests/lessons.test.mjs) | 课程代码与电路连接的集成测试 |
 | [`tests/catalog.test.mjs`](../tests/catalog.test.mjs) | 元件目录到模型的实例化约束、RGB 源码联调与仅接线模块的能力边界 |
+| [`tests/custom-projects.test.mjs`](../tests/custom-projects.test.mjs) | 多设计隔离、复制 / 迁移、存储错误和并发改动保护 |
+| [`tests/design-components.test.mjs`](../tests/design-components.test.mjs) | 数字感应器供电、真实输入网络、错误接线与协议示意能力边界 |
+| [`tests/camera-design.test.mjs`](../tests/camera-design.test.mjs) | 主板接口与坐标、自动 / 固定分配、冲突、容量、换板与数据不变性 |
 | [`tests/rover-world.test.mjs`](../tests/rover-world.test.mjs) | 地图、差速运动、碰撞和测距等世界行为 |
 | [`tests/rover-lessons.test.mjs`](../tests/rover-lessons.test.mjs) | 三门课程的 Python→电路→世界闭环，断线停止、避障和 A* 改图行为 |
 | [`tests/rover-controls.test.mjs`](../tests/rover-controls.test.mjs) | 试车代码经运行器、电路和世界执行后的方向、停止、断线和引脚修改 |
@@ -52,6 +66,10 @@ Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python �
 | [`package.json`](../package.json) | ES module 声明与 Node 测试入口，无应用依赖安装步骤 |
 
 `dist/` 当前直接存放可部署源码，文件名虽然叫 dist，但不是需要从另一套源文件生成的构建产物。网页使用本地 CSS、JavaScript 与代码绘制的 SVG，不需要打包器或第三方前端框架。
+
+画布导线由 `routeWire()` 根据实际端点、物理针脚出口、其他元件本体与可选手动折点生成路径。自动路径用于普通导线的日常显示；“一键优化布线”清除手动折点后重新计算全部普通导线。图形路由不修改 `from` / `to`，也不保证消除所有文字遮挡或线间交叉。
+
+几何缓存与端点位置、障碍布局和手动折点一起失效，避免拖动元件、编辑折点或恢复历史后沿用旧路径。选线时，两个实际端点的圆环只用于标记，不接收指针事件；添加 / 移动折点使用独立的交互手柄，不进入端子接线流程。真实端子层位于手柄层上方，端子命中优先；交互编辑还拒绝将折点放入排针区域，避免放大的手柄命中范围挡住相邻针脚。几何拥堵作为布局说明展示，不设置 `Circuit` 的电气故障；网络仍只依赖 `project.wires` 的端点。
 
 ## 2. 数据如何流动
 
@@ -72,6 +90,8 @@ flowchart TD
 小车课程在此基础上形成闭环：`Circuit` 的两个电机 `speed` 推动 `RoverWorld`，世界把几何距离送回 HC-SR04，Python 再通过 `DistanceSensor` 读取。A* 本身是课程中的 Python 源码，不能绕过电路直接驱动车体。原第11课使用已知地图与理想位姿；第19课通过传感器帧估算位置，动态环境与机器人掌握的地图分别保存。
 
 机械场景沿用这条链路：参数与动作 → `mechanismCommand()` 生成 Python → `PythonRunner` 配置 / 输出 GPIO → `Circuit.evaluate()` 得到 Servo 状态 → `MechanismWorld.step()` 读有效角度 → SVG 展示。按钮、距离、光照和保持开关只改变元件输入；课程程序读取后才决定输出。
+
+v1.7.0 的数字感应器沿用相同的电气路径：属性中的触发 / 有效电平 → 供电与共地检查 → OUT 网络电平 → `DigitalInputDevice` / `GPIO.input()` → 用户程序。摄像头使用独立设计路径：`project.board` 与各元件 `props.port` → `cameraConnections()` → 接口诊断、排线说明和 SVG。专用相机连接不进入 GPIO 导线图，不产生图像或传感器读数。
 
 ### 一次典型运行
 
@@ -194,11 +214,31 @@ flowchart TD
 
 `Circuit` 接收内部 `project`，求值使用元件与导线，不接收外层 `code` 或 `lessonId`；`board` 不改变当前统一 GPIO 电气模型。元件的 x/y 只影响画布位置；导线两端引用端点 ID，移动元件不会改变电气连接。导线交叉也不形成接点，只有显式端点连接会合并网络。
 
-`version` 当前输出固定为 1；导入没有实现按输入版本分支的迁移逻辑，不要把它当成自动兼容未知格式的保证。
+普通导线可带可选的 `waypoints` 数组。例如：
+
+```json
+{
+  "id": "w1",
+  "from": "pi:11",
+  "to": "r1:A",
+  "color": "#55c9ff",
+  "waypoints": [{"x": 450.5, "y": 140}, {"x": 620, "y": 140}]
+}
+```
+
+这些点按顺序保存为 SVG 画布绝对坐标，不是新的电气端子，也不是元件相对坐标。每根线最多 12 点，`x` 必须在 0–1100、`y` 必须在 0–650 范围内，均为有限数字；小数坐标保留，不把字符串转换成数字。缺省字段或空数组表示自动布线，空布局在输出时省略 `waypoints`。移动元件只改变对应端点的画布位置，手动折点留在原位。
+
+`normalizeWireWaypoints(value, {strict})` 返回独立坐标副本。严格模式对错误类型、非有限坐标、越界或超过上限直接抛错；非严格模式整组丢弃无效布局，不截断数组或部分修补。`withWireWaypoints()` 默认严格校验并保留其他导线数据，`resetWireWaypoints()` 只移除折点。普通项目加载 / 导入应走严格入口，不能用宽松模式静默改写用户保存的布局。字段实现见 [`wire-layout.js`](../dist/wire-layout.js)。
+
+`version` 当前输出固定为 1；导入允许缺省或明确为 1，其他版本被拒绝，没有通用的跨版本迁移器。v1.7.0 的所有 JSON 导入都会在校验后创建一个新的独立设计；即使输入 `lessonId` 指向旧课程，也不会回写该课程草稿。
 
 `project.board` 接受 `pi4b` / `pi5`；旧文档缺失时补为 `pi4b`，显式 `null` 或未知值被拒绝。增加这个可选字段不提升外层版本号，也不改变现有 `pi:<物理号>` 端点。
 
 由元件库添加的实例还可带 `catalogId`，用于保留“绿色 LED”“10kΩ 电阻”等卡片名称。它必须引用一个与实例 `type` 相同的目录项；无效值在导入时丢弃。电气计算仍以已经保存的 `type`、`props`、导线为准，不在每次求值时重新套用卡片预设，因此修改阻值后保存不会被原始目录值覆盖。
+
+元件可带独立的 `label`，最长 48 个字符，用于用户命名；它不替换实例 `id`、类型或端点。自定义设计导出使用 `lessonId: 'blank'`，并可带 `customDesign: true` 提示字段；导入为独立设计的行为不依赖这个提示，旧课程 JSON 同样适用。
+
+摄像头实例的 `props.port` 为 `auto`、`none` 或具体接口 ID。`csi_camera`、`usb_camera` 的 `terminals` 均为空，故不会产生 `camera1:CSI` 等电气端点。主板专用连接由配置推导，而不是加入 `project.wires`；自动分配结果不写回 `props.port`。
 
 ### 4.2 元件元数据
 
@@ -248,7 +288,7 @@ LED 的 A/K 端点 ID 与位置在极性标注更新中保持不变，旧项目 
 
 元件目录中的卡片不是新的物理模型。`PART_CATALOG` 每项包含 `{id, type, name, category, description, keywords, props, capability}`：`id` 标识一个可选择的预设，`type` 选择 `COMPONENTS` 中的模型，`props` 覆盖其默认参数。同一个 `type` 可以有不同颜色、阻值等多张卡片。
 
-分类和检索使用目录字段；实例放入项目后，电气计算读取元件的 `type`、`props` 和导线。拖动位置或选择某张卡片本身不会代替接线，也不会绕过 Python→GPIO→电路的执行路径。能力标签 `simulation`、`identification`、`wiring` 用于说明支持范围，不能只根据“可添加到画布”就判定某设备已实现通信协议。
+分类和检索使用目录字段；实例放入项目后，电气计算读取元件的 `type`、`props` 和导线。拖动位置或选择某张卡片本身不会代替接线，也不会绕过 Python→GPIO→电路的执行路径。能力标签 `simulation`、`identification`、`wiring`、`interface` 用于说明支持范围，不能只根据“可添加到画布”就判定某设备已实现通信协议。v1.7.0 目录为 51 张卡片、39 种类型、6 个分类；摄像头的 `interface` 标签与仅接线传感器的 `wiring` 标签分别处理。
 
 仅接线元数据在 `WIRING_COMPONENTS` 中维护，包含 `capability: 'wiring'`、`visual`、端子/尺寸、`defaults`，以及供电说明 `power: {positive, ground, voltage}`。引擎可以据此辨认供电，仍不会为其生成显示内容、传感器业务数据或 I²C 响应。新增这种模块应同时保留明确的“驱动未实现”状态，不能复用已有 OLED/BME280 的成功状态来充当新器件驱动。
 
@@ -408,6 +448,16 @@ RGB 通道要求阳极侧各有独立的普通 `resistor` 元件。直接驱动�
 
 普通二极管固定压降为 0.7V；`DIODE_REVERSE_BIASED` 为反向偏置 info，`DIODE_OVERCURRENT` 为超过约 20mA 后的显示截断。二极管与 LED/RGB 的过流状态不会把电源物理断开，不能由显示的 0mA 推断其他支路已经无电流。
 
+### 数字感应器与摄像头状态
+
+`DESIGN_COMPONENTS` 中的三个数字输入类型使用 `props.triggered`、`props.activeLow`。供电与公共地有效且没有输出冲突时，OUT 电平为 `Number(triggered !== activeLow)`，乘以固定 3.3V 加入电路网络。PIR 的目标供电是 5V，红外 / 霍尔为 3.3V；供电与 OUT 逻辑电压分别定义。无效供电时不加入输出源。
+
+数字器件求值返回 `triggered`、`activeLow`、`powered`、`connected`、`outputLevel`、`outputVoltage`、`inputBcMs` 与状态说明。`outputLevel=null` 表示当前没有有效驱动；`connected` 还要求 OUT 所达 GPIO 已配置为输入。输出短接、重复输出源或误接输出 GPIO 会产生 `DIGITAL_SENSOR_*` 诊断；`currentMa=null/currentModeled=false` 避免把未模拟电流写成实测零值。
+
+摄像头由 `cameraConnections(project)` 得到 `{boardId, ports, connections, diagnostics, valid}`，每条设计连接包含目标接口、绘图坐标、状态和排线说明。显式端口先保留，重复占用的所有显式请求都标记冲突，自动分配不占用这些冲突口；容量不足则未分配。Pi 4B 的 `csi` 与 Pi 5 的 `cam0` / `cam1` 分属不同板型，换板不静默改写已保存的固定口。
+
+`Circuit.evaluate()` 为摄像头返回 `cameraDesign=true`、`wiringOnly=true`、`connection`，仅当分配状态为 `assigned` 且兼容时 `connected=true`。此处 `connected` 是接口规划结果，不是电气连通、设备检测或视频采集；相机不进入普通仅接线模块的供电求值，也不提供电流或 I²C 地址。`design-view.js` 根据同一份关系绘制专用线，缺失坐标时不生成路径。
+
 ### 仅接线模块的状态约定
 
 `WIRING_COMPONENTS` 合并进 `COMPONENTS` 后能使用同样的实例、端点、保存和拖动流程。模型返回 `wiringOnly=true`、`state='wiring-only'`，并一直保持 `on=false`、`brightness=0`；这些状态必须在 UI 中按接线能力解释。
@@ -415,6 +465,8 @@ RGB 通道要求阳极侧各有独立的普通 `resistor` 元件。直接驱动�
 `supplyVoltage` 是正电源端与地端的电压差；在公共地连接正确、没有全局 fault 且读数处于元数据目标电压 ±0.25V 时，`powered=true`。其 `connected` 等于 `powered`，**仅说明供电连接，不代表数据线正确、驱动完成或器件已响应**。所有这类模块都会给出 `WIRING_ONLY` info；已能测得电压但超出容差时再给出 `WIRING_SUPPLY` warning。
 
 仅接线模块不加入 `i2c` 数组，也没有命令、帧缓冲或 NeoPixel 数据解码器。`visual`、`rows`、`cols`、`pixels` 只用于静态外观，不得用于伪造程序驱动的显示结果。
+
+`DESIGN_COMPONENTS` 中的 DHT22、DS18B20、BH1750、VL53L0X 沿用这种供电 / 接线状态；没有 DHT、1-Wire 或 I²C 测量协议。相机虽同样返回 `wiringOnly=true`，但其接口设计状态按上一节单独处理。
 
 ### NPN 状态与诊断
 
@@ -554,6 +606,10 @@ const firstFrame = circuit.evaluate();
 
 电路编辑与运行可以同时存在：更新导线或参数后 `setProject()` 保留当前 GPIO 配置，因此下一次求值立刻体现接线改变。需要从干净状态验证时点击停止后再运行。
 
+导线折点编辑只改变布局数据。开始拖动时保留项目快照，松开并接受有效修改后写入一条项目历史；Esc、`pointercancel` 和窗口失焦恢复这次拖动前的布局。拖动到无效位置时保留最后一个有效点并显示原因。全局优化清除手动折点时也只写入一条历史，撤销可一起恢复所有被清除的折点；若本来全是自动线，则只使几何缓存失效并重绘，不创建空历史。
+
+折点手柄具有独立的键盘焦点：方向键移动 5 个 SVG 单位，Shift + 方向键移动 1 个；Delete 在手柄聚焦时删除该折点，不能落入删除整根导线的分支。SVG 重绘后按导线和折点身份恢复焦点。添加折点、移除当前折点、恢复自动布线也提供 HTML 按钮，移动端与键盘用户不必依赖颜色或拖动操作。
+
 ### 世界推进的固定顺序
 
 `advanceSimulation(dt)` 先调用 `circuit.evaluate()`；从 `project.rover.leftMotorId/rightMotorId` 对应的元件读取真实 `speed`，全局故障或元件缺失都传 0。接着调用 `world.step(dt,left,right)`，再通过 `syncRoverSensor()` 把 `world.distanceCm` 送到 `circuit.setDistance(sensorId,cm)`，最后才调用 `runner.tick(dt)`。新的 GPIO 输出影响下一步运动；测距 callback 也会先同步世界距离，再调用电路验证。
@@ -582,7 +638,7 @@ const firstFrame = circuit.evaluate();
 
 ### 保存内容
 
-localStorage 键为 `pi-lab-learning-v1`，数据大致为：
+课程与学习进度使用 localStorage 键 `pi-lab-learning-v1`，数据大致为：
 
 ```json
 {
@@ -595,9 +651,33 @@ localStorage 键为 `pi-lab-learning-v1`，数据大致为：
 }
 ```
 
-代码、主板选择、接线和元件参数按课程保存草稿；学习完成情况由用户手动标记。常规编辑使用 400ms 防抖保存，切换课程、导出和 pagehide 也会保存。日志、仿真时间、变量、暂停位置和电路运行状态不属于存档。读取草稿时按钮恢复为释放状态。
+代码、主板选择、接线、手动折点和元件参数按课程保存草稿；学习完成情况由用户手动标记。常规编辑使用 400ms 防抖保存，切换课程、导出和 pagehide 也会保存。日志、仿真时间、变量、暂停位置和电路运行状态不属于存档。读取草稿时按钮恢复为释放状态。
 
-当前项目的 `board` 在刷新后恢复，`preferredBoard` 用于没有有效当前草稿时的板型初值；旧偏好缺省或损坏时默认 4B。选别的课程和重置本课时沿用当前板型，即使目标课程保存过另一板型，也用当前选择打开并保存。JSON 导入则以文件中的 `project.board` 为准，缺失字段按 4B。切换板型先停止执行并清 GPIO，清除待接线，保留组件、参数、导线和源码，再保存并重新渲染。主板选择属于项目撤销 / 重做的内容。
+自定义设计另外使用 `pi-lab-custom-projects-v1`，结构为：
+
+```json
+{
+  "version": 1,
+  "projects": [
+    {
+      "id": "project_example",
+      "document": {"version":1,"lessonId":"blank","title":"我的设计","code":"","project":{"board":"pi5","components":[],"wires":[]}},
+      "createdAt": 1000,
+      "updatedAt": 1000,
+      "lastOpenedAt": 1000
+    }
+  ],
+  "legacyBlankId": null
+}
+```
+
+`pi-lab-learning-v1.current` 可保存 `custom:<设计ID>` 作为当前选择；这不是文档的 `lessonId`。每个设计独立保存主板、元件、接口参数与代码。复制生成新的设计 ID 和独立数据，打开时恢复该设计保存的板型。旧 `drafts.blank` 通过 `migrateLegacyBlank()` 一次性迁移，原草稿不删除；设计列表损坏时报告错误，不以空列表覆盖原存储。
+
+`custom-projects.js` 的变更函数返回新列表，持久化前比较上次读取的原始存储值。其他标签页改动过同一键时保存失败并保留对方数据；额度和权限错误同样向 UI 传播。这个检查用于避免同一浏览器内的静默覆盖，不提供跨设备同步。
+
+课程存储先读取最新值，再通过 `mergeLearningState()` 合并本标签页待保存的课程与完成状态。没有修改的课程不写回旧快照；存储失败时保留待保存队列，成功后才清空。这是按课程合并，不是多键事务，也不提供同时编辑同一课程的锁。项目快照验证失败时，界面阻止切换并保留当前源码供导出。
+
+当前项目的 `board` 在刷新后恢复，`preferredBoard` 用于没有有效当前草稿时的板型初值；旧偏好缺省或损坏时默认 4B。选别的课程和重置本课时沿用当前板型，即使目标课程保存过另一板型，也用当前选择打开并保存；打开自定义设计则恢复它自己的板型。JSON 导入以文件中的 `project.board` 为准，缺失字段按 4B。切换板型先停止执行并清 GPIO，清除待接线，保留组件、参数、导线和源码，再保存并重新渲染；摄像头固定口可能随之变为不兼容，自动口重新分配。主板选择属于项目撤销 / 重做的内容。
 
 这是当前浏览器、当前站点来源下的数据，不会自动同步到其他设备或 GitHub。项目 JSON 导出用于备份与迁移；单独下载 `.py` 只包含代码。存储失败会显示提示，用户应导出文件保留实验。
 
@@ -609,23 +689,30 @@ localStorage 键为 `pi-lab-learning-v1`，数据大致为：
 | --- | --- |
 | 上传文件 | 大小不超过 500000 字节，再使用 JSON.parse |
 | 文档形状 | 必须有 project 对象和字符串 code |
+| version | 允许缺省或 1，其他版本拒绝 |
 | code | 最长 100000 个 JavaScript 字符串单元；执行时还有运行器的 64000 限制 |
 | project.board | `pi4b` / `pi5`；缺失补 4B，显式 null、未知值或错误类型拒绝 |
 | 元件与导线 | 最多 60 个元件、180 根导线 |
 | 元件 ID | 1–60 个英文字母、数字、下划线或连字符，唯一，不能是 `pi` |
 | 元件类型 | 必须是 COMPONENTS 自有的已知类型 |
 | catalogId | 仅保留目录中存在且 type 相符的预设 ID；不参与电气求值 |
+| 元件 label | 字符串去首尾空白后截到 48 个字符；只影响显示名称 |
 | 元件 props | 只保留 defaults 已声明的键与字符串、数字、布尔标量；字符串截到 300 个单元 |
+| triggered / activeLow | 必须为布尔值；不把字符串 `"false"` 转换成真值 |
+| 摄像头 port | 若提供，必须为字符串；不存在或错种类的具体口交给接口设计诊断，不自动重接 |
 | 参数范围 | 颜色只接受六位十六进制；ohms 限 1–1000000；vf 限 1–3.2；position/light 限 0–1；closed 转成布尔；按钮 pressed 强制恢复 false |
 | 坐标 | 规范到当前画布与元件尺寸所允许的范围 |
 | 导线端点 | 必须都存在，且不能连接同一个端点 |
 | 导线 ID | 按导入顺序重建为 `wire_0` 等 |
+| 导线 waypoints | 可缺省或为空；提供时严格校验为至多 12 个 `{x,y}`，x 为 0–1100、y 为 0–650 的有限数字，保持顺序与小数值；错误整项拒绝，不悄悄截断或改坐标 |
 | 标题 | 转成字符串并截到 80 个单元 |
-| lessonId | 未知 ID 归入 blank 自由实验 |
+| lessonId | 结构校验保留已知课程 ID；真正导入时统一另存为 `blank` 独立设计，不覆盖课程草稿 |
 | project.rover | 若存在，交给 `validateRoverConfig()` 检查地图、起终点、实例 ID、几何参数及试车 controls；缺省 controls 使用默认值；不保存运行中的真实位置或 Python 状态 |
 | project.mechanism | 若存在，交给 `validateMechanismConfig()` 验证机构类型、绑定 ID、GPIO、角度、时间和物块几何；不保存运行姿态或接触状态 |
 
 `Circuit.setProject()` 不执行上述完整校验。开发者直接构造项目时仍需保证 ID、端点、参数和数量合理。模型内部另有 100 元件/400 导线的处理截断，它不是 UI 导入上限，也不应作为扩容承诺。
+
+文件导入入口将校验后的文档交给 `createAndOpenDesign()`；所有有效 JSON 都创建新的设计，包括旧课程导出、旧空白实验与新自定义设计。已存在的同名设计不会因名称相同被覆盖。摄像头没有电气端子，因此导入 `camera1:CSI` 等伪造导线会在端点校验阶段被拒绝。
 
 代码编辑与电路撤销是分开的：项目历史保存 board、components/wires 和可选 rover / mechanism 配置的快照；代码使用编辑器文本状态。试车写入有单独的撤回入口。新增 UI 行为时不要假设撤销一次可以同时恢复代码和电路。
 

@@ -1,5 +1,5 @@
-import { validateNavigationConfig, NavigationSensors } from './navigation-model.js?v=1.6.0';
-import { validateRoverControls } from './rover-controls.js?v=1.6.0';
+import { validateNavigationConfig, NavigationSensors } from './navigation-model.js?v=1.7.2';
+import { validateRoverControls } from './rover-controls.js?v=1.7.2';
 
 /** A small, deterministic differential-drive teaching world. Distances are centimetres. */
 const TAU = Math.PI * 2;
