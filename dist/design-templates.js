@@ -1,4 +1,4 @@
-import { normalizeBoardId } from './board-profiles.js?v=1.7.0';
+import { normalizeBoardId } from './board-profiles.js?v=1.7.1';
 
 export const DESIGN_TEMPLATES = Object.freeze([
   {id:'blank',label:'空白设计',description:'只放一块主板，自由添加器件与接线。'},

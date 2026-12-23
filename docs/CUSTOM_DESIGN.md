@@ -27,6 +27,24 @@ Pi Lab 可以从空白实验搭建自己的设备：选择主板，放置摄像�
 
 感应灯模板将输入接 GPIO17（物理针脚 11），LED 经 330Ω 串联电阻接 GPIO27（物理针脚 13）。运行后切换传感器的感应状态，可观察正确接线下的 LED 联动。
 
+### 先区分物理针脚号与代码 GPIO 编号
+
+**物理针脚号是排针上的位置，BCM GPIO 编号是程序使用的 GPIO 信号编号。** Pi 4B 和 Pi 5 的标准 40 针排针使用相同的对应关系。`gpiozero` 的裸整数参数采用 BCM 编号，因此 `DigitalInputDevice(17)` 读取的是接在**物理针脚 11** 上的 BCM GPIO17，不是物理针脚 17。[GPIO Zero 编号说明](https://gpiozero.readthedocs.io/en/stable/recipes.html#pin-numbering) 与 [树莓派官方排针说明](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio) 给出了这一区分。
+
+| 画布上的接线位置 | 信号或功能 | `gpiozero` 整数参数 | 写法示例 |
+|---|---|---:|---|
+| 物理针脚 11 | BCM GPIO17 | 17 | `DigitalInputDevice(17)` 或 `LED(17)` |
+| 物理针脚 12 | BCM GPIO18 | 18 | `LED(18)` |
+| 物理针脚 17 | 3.3V 电源 | 无 | 没有代码 GPIO，不传给 `gpiozero` |
+
+表中的写法仅解释编号，不表示当前程序实际使用了这个 GPIO，也不替代电路所需的器件、限流电阻和输入 / 输出配置。**物理针脚 17 不能被当作 `LED(17)` 的接线位置；`LED(17)` 对应物理针脚 11。** 5V、3.3V 和 GND 均没有 BCM GPIO 编号。
+
+若使用 `RPi.GPIO`，则由 `GPIO.setmode()` 决定整数的含义：`GPIO.setmode(GPIO.BCM)` 后的 `GPIO.setup(17, GPIO.OUT)`，与 `GPIO.setmode(GPIO.BOARD)` 后的 `GPIO.setup(11, GPIO.OUT)` 指向同一个物理针脚 11。这是两个独立的模式示例；本应用常用的 `gpiozero` 整数写法不采用 BOARD 物理编号。编号模式依据 [RPi.GPIO 作者文档](https://sourceforge.net/p/raspberry-gpio-python/wiki/BasicUsage/)；Pi 5 的驱动支持仍按 [主板实机说明](BOARD_COMPARISON.md) 选择。
+
+选中针脚或导线时，先核对物理接线位置，再用对应的 BCM 数字写入代码；“接线表”和下载的实机操作说明也提供这两类编号。项目 JSON 中的 `pi:11` 表示物理针脚 11，不是 BCM GPIO11。
+
+画布中，下排针脚的导线会先从侧面进入列间隙，再向上绕出。点击导线或“接线表”的对应行，会显示两端圆环、物理针号和代码编号；圆环只标记真实端点，线条交叉不表示电气接通。也可用键盘聚焦导线后按 Enter 查看。若元件端子本身压在其他针脚上，请先把元件拖开。
+
 ## 2. 摄像头接哪个接口
 
 | 设计对象 | Raspberry Pi 4B | Raspberry Pi 5 |

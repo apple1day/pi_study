@@ -18,8 +18,9 @@ Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python �
 | [`dist/camera-design.js`](../dist/camera-design.js) | CSI / USB 元件定义、两代主板接口坐标、纯函数分配与冲突 / 排线诊断；不生成电气导线或视频 |
 | [`dist/design-view.js`](../dist/design-view.js) | 新增器件与摄像头专用接口连接的 SVG 绘制；不控制 GPIO 或采集图像 |
 | [`dist/board-profiles.js`](../dist/board-profiles.js) | 两代主板档案、板型校验、复用说明、差异与来源、按直接导入生成实机提示 |
-| [`dist/board-learning.js`](../dist/board-learning.js) | 从当前导线生成主板直连表，组合选定板型与源码提示生成 Markdown 操作说明 |
+| [`dist/board-learning.js`](../dist/board-learning.js) | 统一物理位置 / BCM / 代码编号语义，从当前导线生成直连表与 Markdown 操作说明 |
 | [`dist/board-drawing.js`](../dist/board-drawing.js) | 绘制 4B / Pi 5 芯片、接口和布局；不模拟端口设备 |
+| [`dist/wire-routing.js`](../dist/wire-routing.js) | 排针坐标与局部导线绕行；输出 SVG 路径及几何检查结果，不修改电气端点 |
 | [`dist/catalog.js`](../dist/catalog.js) | `PART_CATALOG` 与 `PART_CATEGORIES`；元件分类、检索信息、预设参数和能力标签 |
 | [`dist/extra-components.js`](../dist/extra-components.js) | `WIRING_COMPONENTS`；仅接线模块的尺寸、端点、外观与供电元数据 |
 | [`dist/rover-components.js`](../dist/rover-components.js) | `ROVER_COMPONENTS`；6V 电池、TB6612、直流电机和 HC-SR04 的端子、尺寸、默认属性 |
@@ -47,6 +48,8 @@ Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python �
 | [`tests/circuit.test.mjs`](../tests/circuit.test.mjs) | 电路单元测试 |
 | [`tests/board-profiles.test.mjs`](../tests/board-profiles.test.mjs) | 两代同针脚、板型校验、复用差异、实机提示和课程跨板型输出约定 |
 | [`tests/board-learning.test.mjs`](../tests/board-learning.test.mjs) | 当前排针直连、导线改动、板型校验和 Markdown 内容 / 不变性 |
+| [`tests/pin-numbering.test.mjs`](../tests/pin-numbering.test.mjs) | 物理位置与代码映射、电源 / 地无 GPIO、BCM0、输入校验与两端编号说明 |
+| [`tests/wire-routing.test.mjs`](../tests/wire-routing.test.mjs) | 导线对非端点针脚的几何净距、两端对称处理、重叠布局与端点不变性 |
 | [`tests/board-drawing.test.mjs`](../tests/board-drawing.test.mjs) | 两代芯片 / 接口 / 布局差异、说明入口与键盘可访问标记、不重复创建电气端子 |
 | [`tests/python.test.mjs`](../tests/python.test.mjs) | 运行器独立测试，使用可控的 GPIO callbacks |
 | [`tests/lessons.test.mjs`](../tests/lessons.test.mjs) | 课程代码与电路连接的集成测试 |
@@ -61,6 +64,8 @@ Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python �
 | [`package.json`](../package.json) | ES module 声明与 Node 测试入口，无应用依赖安装步骤 |
 
 `dist/` 当前直接存放可部署源码，文件名虽然叫 dist，但不是需要从另一套源文件生成的构建产物。网页使用本地 CSS、JavaScript 与代码绘制的 SVG，不需要打包器或第三方前端框架。
+
+画布导线由 `routeWire()` 按端点坐标与物理针脚生成局部绕行。下排针脚从列间向上引出，避免经过同列上排针脚；两端都是排针时分别处理。`app.js` 按导线 ID、端点、坐标和通道缓存结果，重复运行帧沿用几何；拖动或改接后重新生成。选中标记单独绘制且不接收指针事件，查看导线只修改选择状态，不进入创建接线流程。几何提示不作为电气故障；网络仍只依赖 `project.wires` 的端点。
 
 ## 2. 数据如何流动
 

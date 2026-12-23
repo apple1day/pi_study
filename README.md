@@ -6,6 +6,8 @@
 
 仓库：[apple1day/pi_study](https://github.com/apple1day/pi_study)。界面、课程与模拟实现为本项目编写；本项目不是 Wokwi 或 Raspberry Pi 官方产品。
 
+**v1.7.1**修正排针附近的导线走向：下排针脚从列间绕出，选中导线时标记两个真实端点；实验指南、针脚详情、接线表及下载说明同时展示物理位置、BCM 编号和代码参数。物理第 11 针对应 GPIO17，物理第 17 针是 3.3V 电源，不是 GPIO17。
+
 **v1.7.0**增加独立保存的自定义设计、6 个起步模板与 9 类新器件：CSI / USB 摄像头、PIR / 红外 / 霍尔数字输入，以及 DHT22 / DS18B20 / BH1750 / VL53L0X 接线示意。摄像头提供专用接口分配、冲突检查和排线提示，不采集图像；数字感应器通过实际接线影响 GPIO。详细操作见 [CUSTOM_DESIGN.md](docs/CUSTOM_DESIGN.md)。
 
 原有 19 课全部保留，包括第19课“编码器小车：反馈定位与自主导航”。反馈定位原理、接线和实机迁移步骤继续见 [ENCODER_NAVIGATION.md](docs/ENCODER_NAVIGATION.md)。
