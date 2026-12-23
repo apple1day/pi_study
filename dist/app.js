@@ -24,6 +24,7 @@ const metaByBcm = new Map(PINS.filter(p=>p.bcm!==null).map(p=>[p.bcm,p]));
 const examples = new Map(LESSONS.map(l=>[l.id,l]));
 const catalogById = new Map(PART_CATALOG.map(p=>[p.id,p]));
 let catalogCategory='all',catalogQuery='',catalogDrag=null,suppressCatalogClickUntil=0,wirePointer=null;
+const sidebarPositions={lessons:{top:0,left:0},parts:{top:0,left:0}};
 const blank = {id:'blank',title:'我的自由实验',subtitle:'从元件库拖入器件，再连接你的第一条导线',concept:'自由搭建 · GPIO 学习',level:'探索',minutes:0,goals:['添加元件，检查接口与电源。','使用 BCM 编号编写 Python 程序。','连接端子，运行并观察结果。'],steps:['在元件库搜索器件，拖到画布，也可点击添加。','直接点击一个引脚开始拉线，再点击另一个引脚完成；Esc 取消。','代码中的 GPIO 编号使用 BCM 编号，点击主板针脚可以查对应关系。'],explanation:'这个实验属于你。接线、代码和元件参数会保存在当前浏览器，也可以导出项目 JSON。',realWorld:'模型为教学用途，实物接线前请核对模块引脚、电压、电流和驱动支持。',code:'from gpiozero import LED\nfrom time import sleep\n\n# 从元件盒添加 LED 与串联电阻\nled = LED(17)\n\nwhile True:\n    led.on()\n    sleep(0.5)\n    led.off()\n    sleep(0.5)\n',project:{components:[],wires:[]}};
 examples.set('blank',blank);
 let stored = {current:'blink',drafts:{},completed:[]};
@@ -111,7 +112,7 @@ function loadLesson(id,{reset=false}={}){
   const board=project.board;saveNow();resetRuntime();generatedCodeBackup=null;roverPane='drive';lesson=examples.get(id)||blank;let d=stored.drafts[id];
   if(d&&!reset){try{d=validateDocument(d);project=clone(d.project);source=d.code;}catch{project=clone(lesson.project);source=lesson.code;}}
   else{project=clone(lesson.project);source=lesson.code;}
-  project.board=board;circuit.setProject(project);configureRover();selection=null;pendingEndpoint=null;wirePointer=null;undoStack=[];redoStack=[];logs=[];activeLine=0;faultPaused=false;tool="select";$("selectTool").classList.add("active");$("wireTool").classList.remove("active");$("wireHint").textContent="点击引脚开始接线 · Esc 取消";setEditor(source);saveNow();renderAll();$('lessonTitle').scrollIntoView({block:'start'});
+  project.board=board;circuit.setProject(project);configureRover();selection=null;pendingEndpoint=null;wirePointer=null;undoStack=[];redoStack=[];logs=[];activeLine=0;faultPaused=false;tool="select";$("selectTool").classList.add("active");$("wireTool").classList.remove("active");$("wireHint").textContent="点击引脚开始接线 · Esc 取消";setEditor(source);saveNow();renderAll();scrollWorkspaceTo();
 }
 
 
@@ -318,7 +319,7 @@ function renderPracticeWiring(){
 }
 function locatePracticeWire(index){
   const row=practiceWiringRows[index],wireId=row?.wireIds.find(id=>project.wires.some(w=>w.id===id));if(!wireId){toast('此连接没有可定位的导线，请点击端子接线。');return;}
-  resetRuntime();pendingEndpoint=null;wirePointer=null;selection={type:'wire',id:wireId};setBenchView('circuit');renderCircuit();renderInspector();renderCode();showConsole('connections');$('circuitSvg').scrollIntoView({block:'center',behavior:'smooth'});
+  resetRuntime();pendingEndpoint=null;wirePointer=null;selection={type:'wire',id:wireId};setBenchView('circuit');renderCircuit();renderInspector();renderCode();showConsole('connections');scrollWorkspaceTo($('circuitSvg'),{block:'center',behavior:'smooth'});
 }
 
 function renderRover(){
@@ -419,14 +420,14 @@ function renderRoverWiring(){
 }
 function openWiringEndpoint(endpoint){
   if(!endpointPoint(endpoint)){toast('这个端子的元件已移除，请撤销删除或先恢复元件。');return;}
-  resetRuntime();pendingEndpoint=null;wirePointer=null;setBenchView('circuit');chooseEndpoint(endpoint);$('circuitSvg').scrollIntoView({block:'center',behavior:'smooth'});
+  resetRuntime();pendingEndpoint=null;wirePointer=null;setBenchView('circuit');chooseEndpoint(endpoint);scrollWorkspaceTo($('circuitSvg'),{block:'center',behavior:'smooth'});
 }
 function locateWiringRow(id){
   const row=wiringModel?.rows.find(r=>r.id===id);if(!row)return;
   const wireId=[...(row.wireIds||[]),...(row.relatedWireIds||[])].find(id=>project.wires.some(w=>w.id===id));
   if(!wireId){openWiringEndpoint(row.from);return;}
   resetRuntime();pendingEndpoint=null;wirePointer=null;selection={type:'wire',id:wireId};setBenchView('circuit');renderCircuit();renderInspector();showConsole('connections');
-  $('wireHint').textContent='已选中接线。按 Delete 删除，或在下方导线面板操作，再点击两端重接。';$('circuitSvg').scrollIntoView({block:'center',behavior:'smooth'});
+  $('wireHint').textContent='已选中接线。按 Delete 删除，或在下方导线面板操作，再点击两端重接。';scrollWorkspaceTo($('circuitSvg'),{block:'center',behavior:'smooth'});
 }
 function editRoverCell(row,col){
   if(!roverWorld.enabled||roverEditMode==='observe')return;
@@ -438,14 +439,57 @@ function editRoverCell(row,col){
   roverWorld.configure(c);roverWorld.setStatus('地图已更新，点击运行重新计算并驾驶。');syncRoverSensor();dirty=true;scheduleSave();renderCircuit();updateHistoryButtons();
 }
 
+// Keep navigation and workbench scroll positions independent.
+function rememberSidebarPosition(kind){
+  const isLesson=kind==='lessons',panel=$(isLesson?'lessonList':'partsList');
+  if(panel.hidden)return;
+  const scroller=$(isLesson?'lessonList':'partCatalogCards');
+  sidebarPositions[kind]={top:scroller.scrollTop,left:scroller.scrollLeft};
+}
+function restoreSidebarPosition(kind){
+  const isLesson=kind==='lessons';
+  if($(isLesson?'lessonList':'partsList').hidden)return;
+  const scroller=$(isLesson?'lessonList':'partCatalogCards'),position=sidebarPositions[kind];
+  scroller.scrollTop=position.top;scroller.scrollLeft=position.left;
+}
+function scrollWorkspaceTo(target=null,{block='start',behavior='auto'}={}){
+  const main=$('workspaceMain');
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)behavior='auto';
+  if(window.matchMedia('(min-width: 651px)').matches){
+    let top=0;
+    if(target){
+      const bounds=target.getBoundingClientRect(),viewport=main.getBoundingClientRect();
+      const inset=block==='center'?Math.max(16,(main.clientHeight-bounds.height)/2):16;
+      top=main.scrollTop+bounds.top-viewport.top-inset;
+    }
+    main.scrollTo({top:Math.max(0,top),behavior});
+  }else{
+    (target||$('lessonTitle')).scrollIntoView({block,behavior});
+  }
+}
+function showSidebarPanel(kind){
+  rememberSidebarPosition('lessons');rememberSidebarPosition('parts');
+  const lessons=kind==='lessons';
+  $('lessonList').hidden=!lessons;$('partsList').hidden=lessons;
+  $('lessonsTab').classList.toggle('active',lessons);$('partsTab').classList.toggle('active',!lessons);
+  $('lessonsTab').setAttribute('aria-selected',String(lessons));$('partsTab').setAttribute('aria-selected',String(!lessons));
+  restoreSidebarPosition(kind);
+}
+
 function renderSidebar(){
+  rememberSidebarPosition('lessons');
+  const focusedLesson=$('lessonList').contains(document.activeElement)?document.activeElement.closest('[data-lesson]')?.dataset.lesson:null;
   $('lessonList').innerHTML=LESSONS.map((l,i)=>`<button class="lesson-item ${l.id===lesson.id?'active':''}" data-lesson="${l.id}" aria-current="${l.id===lesson.id?'page':'false'}"><span class="lesson-number">${String(i+1).padStart(2,'0')}</span><span><span class="lesson-name">${escapeHTML(l.title)}</span><span class="lesson-detail">${l.level} · 约 ${l.minutes} 分钟</span></span>${stored.completed.includes(l.id)?'<span class="lesson-tick">✓</span>':''}</button>`).join('');
   renderPartCatalog();
   const done=LESSONS.filter(l=>stored.completed.includes(l.id)).length;$('progressText').textContent=`${done} / ${LESSONS.length}`;$('progressBar').style.width=`${done/LESSONS.length*100}%`;
   const completed=stored.completed.includes(lesson.id);$('completeBtn').textContent=completed?'✓ 已学会':'标记学会';$('completeBtn').classList.toggle('is-complete',completed);
+  if(focusedLesson)$('lessonList').querySelector(`[data-lesson="${focusedLesson}"]`)?.focus({preventScroll:true});
+  restoreSidebarPosition('lessons');
 }
 function componentName(c){return catalogById.get(c.catalogId)?.name||COMPONENTS[c.type].label;}
 function renderPartCatalog(){
+  rememberSidebarPosition('parts');
+  const focusedPart=$('partCatalogCards').contains(document.activeElement)?document.activeElement.closest('[data-catalog-id]')?.dataset.catalogId:null;
   const query=catalogQuery.trim().toLowerCase();
   const items=PART_CATALOG.filter(p=>(catalogCategory==='all'||p.category===catalogCategory)&&(!query||[p.name,p.type,p.description,...(p.keywords||[])].join(' ').toLowerCase().includes(query)));
   $('partCount').textContent=`${items.length} / ${PART_CATALOG.length} 个`;
@@ -454,12 +498,11 @@ function renderPartCatalog(){
     const groupItems=items.filter(p=>p.category===group.id);if(!groupItems.length)return '';
     return `<section class="catalog-group"><h3>${escapeHTML(group.label)} <span>${groupItems.length}</span></h3>${groupItems.map(p=>`<button class="part-card" data-catalog-id="${p.id}" draggable="false" title="${escapeHTML(p.description+' · 拖入画布或点击添加')}" aria-label="添加 ${escapeHTML(p.name)}"><span class="part-thumbnail">${partIcon(p.type,p.props,COMPONENTS[p.type])}</span><span class="part-card-copy"><strong>${escapeHTML(p.name)}</strong><span class="capability-badge ${p.capability}">${capability[p.capability]||'接线学习'}</span></span><span class="part-drag-handle" aria-hidden="true">⠿</span></button>`).join('')}</section>`;
   }).join(''):'<div class="catalog-empty">没有匹配的元件。<br>试试 LED、按钮、LCD 或电阻。</div>';
+  if(focusedPart)$('partCatalogCards').querySelector(`[data-catalog-id="${focusedPart}"]`)?.focus({preventScroll:true});
+  restoreSidebarPosition('parts');
 }
-function showParts(){
-  $('lessonList').hidden=true;$('partsList').hidden=false;
-  $('lessonsTab').classList.remove('active');$('partsTab').classList.add('active');
-  $('lessonsTab').setAttribute('aria-selected','false');$('partsTab').setAttribute('aria-selected','true');
-}
+function showParts(){showSidebarPanel('parts');}
+
 function renderPendingWire(){
   const pending=pendingEndpoint?endpointPoint(pendingEndpoint):null;
   if(!pending){$('pendingLayer').innerHTML='';return;}
@@ -689,7 +732,7 @@ function addComponent(type,point=null,catalogId=null){
   const x=Math.max(15,Math.min(1050-meta.width,point?point.x-meta.width/2:630+(i%2)*190));
   const y=Math.max(60,Math.min(590-meta.height,point?point.y-meta.height/2:110+(i%3)*145));
   mutate(()=>project.components.push({id,type,...(entry?{catalogId:entry.id}:{}),x,y,props:{...clone(meta.defaults),...(entry?.props||{})}}));
-  selection={type:'component',id};pendingEndpoint=null;wirePointer=null;renderCircuit();renderInspector();
+  selection={type:'component',id};pendingEndpoint=null;wirePointer=null;setBenchView('circuit');renderCircuit();renderInspector();if(!point)scrollWorkspaceTo($('circuitSvg'),{block:'center'});
   toast(`已添加${entry?.name||meta.label}，点击引脚即可接线。`);
 }
 function toggleSwitch(id){const c=project.components.find(c=>c.id===id&&c.type==='switch');if(!c)return;mutate(()=>c.props.closed=!c.props.closed);selection={type:'component',id};renderInspector();}
@@ -704,7 +747,7 @@ function moveCatalogDrag(event){
   if(!d.moved&&Math.hypot(event.clientX-d.startX,event.clientY-d.startY)<6)return;
   event.preventDefault();
   if(!d.moved){
-    d.moved=true;pendingEndpoint=null;wirePointer=null;d.button.classList.add('dragging');$('circuitTab').click();
+    d.moved=true;pendingEndpoint=null;wirePointer=null;d.button.classList.add('dragging');$('circuitTab').click();scrollWorkspaceTo($('circuitSvg'),{block:'center'});
     const entry=catalogById.get(d.id);d.ghost=document.createElement('div');d.ghost.className='catalog-drag-preview';d.ghost.setAttribute('aria-hidden','true');d.ghost.innerHTML=`${partIcon(entry.type,entry.props,COMPONENTS[entry.type])}<span>${escapeHTML(entry.name)}</span>`;document.body.append(d.ghost);
   }
   d.ghost.style.left=`${event.clientX+14}px`;d.ghost.style.top=`${event.clientY+14}px`;
@@ -733,14 +776,14 @@ $('partsList').addEventListener('click',e=>{const b=e.target.closest('[data-cata
 $('partSearch').addEventListener('input',e=>{catalogQuery=e.target.value;renderPartCatalog();});
 $('partCategory').innerHTML='<option value="all">全部分类</option>'+PART_CATEGORIES.map(c=>`<option value="${c.id}">${escapeHTML(c.label)}</option>`).join('');
 $('partCategory').onchange=e=>{catalogCategory=e.target.value;renderPartCatalog();};
-$('openPartsBtn').onclick=()=>{showParts();$('partSearch').focus();};
+$('openPartsBtn').onclick=()=>{showParts();$('partSearch').focus({preventScroll:true});};
 $('partsList').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-catalog-id]');if(!b||e.button!==0||!e.isPrimary)return;e.preventDefault();b.focus({preventScroll:true});catalogDrag={id:b.dataset.catalogId,pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,moved:false,button:b,ghost:null};b.setPointerCapture(e.pointerId);});
 document.addEventListener('pointermove',moveCatalogDrag);
 window.addEventListener('pointerup',e=>finishCatalogDrag(e,true));
 window.addEventListener('pointercancel',e=>finishCatalogDrag(e));
 window.addEventListener('blur',()=>finishCatalogDrag());
 $('circuitSvg').addEventListener('pointermove',e=>{if(pendingEndpoint&&!drag){wirePointer=svgPoint(e);renderPendingWire();}});
-$('lessonsTab').onclick=()=>{ $('lessonList').hidden=false;$('partsList').hidden=true;$('lessonsTab').classList.add('active');$('partsTab').classList.remove('active');$('lessonsTab').setAttribute('aria-selected','true');$('partsTab').setAttribute('aria-selected','false');};
+$('lessonsTab').onclick=()=>showSidebarPanel('lessons');
 $('partsTab').onclick=showParts;
 $('completeBtn').onclick=()=>{const index=stored.completed.indexOf(lesson.id);if(index<0)stored.completed.push(lesson.id);else stored.completed.splice(index,1);saveNow();renderSidebar();};
 $('newProjectBtn').onclick=()=>loadLesson('blank');
@@ -754,7 +797,7 @@ $('resetBtn').onclick=()=>{if(confirm('恢复这门课程的初始接线与代�
 $('circuitTab').onclick=()=>setBenchView('circuit');
 $('pinoutTab').onclick=()=>setBenchView('pinout');
 $('boardTab').onclick=()=>setBenchView('board');
-$('boardCompareBtn').onclick=()=>{setBenchView('board');$('boardPanel').scrollIntoView({block:'start'});};
+$('boardCompareBtn').onclick=()=>{setBenchView('board');scrollWorkspaceTo($('boardPanel'));};
 $('boardSelect').onchange=e=>switchBoard(e.target.value);
 $('boardPanel').addEventListener('click',e=>{
   const endpoint=e.target.closest('[data-board-endpoint]');if(endpoint){openWiringEndpoint(endpoint.dataset.boardEndpoint);return;}

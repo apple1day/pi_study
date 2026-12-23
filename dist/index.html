@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#12251e">
   <title>Pi Lab · 树莓派 4B / Pi 5 元件实验台</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23168663'/%3E%3Cpath d='M18 45V20h14a8 8 0 0 1 0 16H18m26-16v25' fill='none' stroke='white' stroke-width='6'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./styles.css?v=1.5.0">
+  <link rel="stylesheet" href="./styles.css?v=1.5.1">
 </head>
 <body>
   <header class="topbar">
@@ -20,11 +20,11 @@
     <aside class="sidebar">
       <div class="sidebar-heading"><span class="eyebrow">LEARN BY BUILDING</span><h2>从连接开始</h2><p>让你的第一行代码，点亮一颗灯。</p></div>
       <div class="side-tabs" role="tablist" aria-label="实验导航"><button class="active" id="lessonsTab" role="tab" aria-selected="true">实验课程</button><button id="partsTab" role="tab" aria-selected="false">元件库</button></div>
-      <nav id="lessonList" class="lesson-list" aria-label="课程"></nav>
-      <section id="partsList" class="parts-panel" hidden aria-label="元件库"><div class="catalog-controls"><label class="catalog-search"><span>⌕</span><input id="partSearch" type="search" placeholder="搜索名称、型号或引脚" aria-label="搜索元件"></label><select id="partCategory" aria-label="元件分类"></select><div class="catalog-caption"><span id="partCount"></span><span>拖入画布 · 或点击添加</span></div></div><div id="partCatalogCards" class="part-catalog"></div></section>
+      <nav id="lessonList" class="lesson-list" aria-label="课程" tabindex="0"></nav>
+      <section id="partsList" class="parts-panel" hidden aria-label="元件库"><div class="catalog-controls"><label class="catalog-search"><span>⌕</span><input id="partSearch" type="search" placeholder="搜索名称、型号或引脚" aria-label="搜索元件"></label><select id="partCategory" aria-label="元件分类"></select><div class="catalog-caption"><span id="partCount"></span><span>拖入画布 · 或点击添加</span></div></div><div id="partCatalogCards" class="part-catalog" aria-label="元件目录" tabindex="0"></div></section>
       <div class="side-bottom"><div class="progress-caption"><span>我的学习进度</span><span id="progressText">0 / 18</span></div><div class="progress-track"><span id="progressBar"></span></div><p>完成后手动标记，保存在此浏览器。</p><button id="newProjectBtn" class="new-project">＋ 空白实验</button></div>
     </aside>
-    <main>
+    <main id="workspaceMain" aria-label="实验工作区" tabindex="0">
       <section class="lesson-header"><div><div class="eyebrow" id="lessonMeta">实验课程 · GPIO 输出</div><h1 id="lessonTitle">点亮第一颗 LED</h1><p id="lessonSubtitle">认识 GPIO，把程序和电路连接起来。</p></div><div class="lesson-header-actions"><button id="lessonGuideBtn" class="button subtle">实验指南</button><button id="completeBtn" class="button">标记学会</button></div></section>
       <section class="lab" aria-label="树莓派模拟实验台">
         <div class="lab-main">
@@ -117,6 +117,6 @@
   <dialog id="infoDialog"><div class="dialog-header"><div><span class="eyebrow" id="dialogEyebrow">PI LAB</span><h2 id="dialogTitle">实验指南</h2></div><button id="closeDialog" aria-label="关闭">×</button></div><div id="dialogBody"></div></dialog>
   <div id="toast" role="status" hidden></div>
   <noscript>此实验台需要浏览器启用 JavaScript。</noscript>
-  <script type="module" src="./app.js?v=1.5.0"></script>
+  <script type="module" src="./app.js?v=1.5.1"></script>
 </body>
 </html>
