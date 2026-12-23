@@ -2,8 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PART_CATALOG, PART_CATEGORIES } from '../dist/catalog.js';
 import { WIRING_COMPONENTS } from '../dist/extra-components.js';
+import { DIGITAL_SENSOR_TYPES, PROTOCOL_SENSOR_TYPES } from '../dist/design-components.js';
+import { CAMERA_COMPONENTS } from '../dist/camera-design.js';
 import { COMPONENTS, Circuit } from '../dist/simulator.js';
 import { PythonRunner } from '../dist/python.js';
+import { partIcon } from '../dist/part-icons.js';
 
 const copy = value => JSON.parse(JSON.stringify(value));
 const near = (actual, expected, tolerance = 1e-6) =>
@@ -48,6 +51,9 @@ function run(circuit, source) {
 test('catalog IDs, categories, terminal IDs and preset properties are compatible with persisted Circuit instances', () => {
   const categories = new Set(PART_CATEGORIES.map(c => c.id));
   assert.equal(categories.size, PART_CATEGORIES.length);
+  assert.equal(categories.size, 6);
+  assert.equal(PART_CATALOG.length, 51);
+  assert.equal(new Set(PART_CATALOG.map(card => card.type)).size, 39);
   const ids = new Set();
   for (const card of PART_CATALOG) {
     assert.match(card.id, /^[\w-]{1,60}$/);
@@ -55,8 +61,10 @@ test('catalog IDs, categories, terminal IDs and preset properties are compatible
     ids.add(card.id);
     assert.ok(categories.has(card.category), `${card.id} has a known category`);
     assert.ok(Object.hasOwn(COMPONENTS, card.type), `${card.id} resolves to a real component type`);
-    assert.ok(['simulation', 'identification', 'wiring'].includes(card.capability));
-    assert.equal(card.capability === 'wiring', Object.hasOwn(WIRING_COMPONENTS, card.type));
+    assert.ok(['simulation', 'identification', 'wiring', 'interface'].includes(card.capability));
+    assert.equal(card.capability === 'wiring', Object.hasOwn(WIRING_COMPONENTS, card.type) || PROTOCOL_SENSOR_TYPES.includes(card.type));
+    assert.equal(card.capability === 'interface', Object.hasOwn(CAMERA_COMPONENTS, card.type));
+    if (card.capability === 'interface') assert.equal(card.category, 'cameras');
     const meta = COMPONENTS[card.type];
     const terminals = new Set();
     for (const terminal of meta.terminals) {
@@ -85,6 +93,60 @@ test('every catalog preset can be serialized, connected by its metadata endpoint
     assert.ok(Object.hasOwn(result.components, component.id), `${card.id} produces a model result`);
     assert.ok(!result.diagnostics.some(d => ['UNKNOWN_COMPONENT', 'UNKNOWN_TERMINAL'].includes(d.code)), card.id);
     if (card.capability === 'wiring') assert.equal(result.components.part1.wiringOnly, true, card.id);
+  }
+});
+
+test('new sensor and camera presets have explicit capabilities and specific icons', () => {
+  const newTypes = [...DIGITAL_SENSOR_TYPES, ...PROTOCOL_SENSOR_TYPES, ...Object.keys(CAMERA_COMPONENTS)];
+  const icons = new Set();
+  for (const type of newTypes) {
+    const cards = PART_CATALOG.filter(card => card.type === type);
+    assert.equal(cards.length, 1, type);
+    const card = cards[0], meta = COMPONENTS[type];
+    const expected = DIGITAL_SENSOR_TYPES.includes(type) ? 'simulation' : PROTOCOL_SENSOR_TYPES.includes(type) ? 'wiring' : 'interface';
+    assert.equal(card.capability, expected, type);
+    assert.ok(card.keywords.length >= 4, type);
+    const icon = partIcon(type, card.props, meta);
+    assert.match(icon, /^<svg viewBox="0 0 90 64"/);
+    assert.notEqual(icon, partIcon('unknown-component'), type);
+    assert.notEqual(icon, partIcon('oled'), type);
+    assert.ok(!icon.includes('NaN') && !icon.includes('undefined'), type);
+    icons.add(icon);
+  }
+  assert.equal(icons.size, newTypes.length);
+  assert.notEqual(partIcon('unknown-component'), partIcon('oled'), 'unknown parts must not appear as a working display');
+});
+
+test('catalog digital-sensor presets feed DigitalInputDevice through real power and OUT wires', () => {
+  for (const type of DIGITAL_SENSOR_TYPES) {
+    const component = fromCard(PART_CATALOG.find(card => card.type === type), 'sensor');
+    const project = { board: 'pi5', components: [component], wires: [] };
+    wirePower(project, component); addWire(project, 'sensor:OUT', 'pi:11');
+    const circuit = new Circuit(project);
+    const { runner, logs } = run(circuit, `from gpiozero import DigitalInputDevice\nfrom time import sleep\nsensor = DigitalInputDevice(17, pull_up=${component.props.activeLow ? 'True' : 'False'})\nprint(sensor.value)\nsleep(1)\nprint(sensor.value)`);
+    assert.equal(runner.lastError, null, type);
+    assert.deepEqual(logs, ['0']);
+    component.props.triggered = true;
+    runner.tick(1.001);
+    assert.equal(runner.lastError, null, type);
+    assert.deepEqual(logs, ['0', '1']);
+  }
+});
+
+test('camera cards persist interface selection without manufacturing GPIO pins or bus responses', () => {
+  for (const board of ['pi4b', 'pi5']) for (const card of PART_CATALOG.filter(card => card.capability === 'interface')) {
+    const component = fromCard(card, 'camera');
+    assert.equal(component.props.port, 'auto');
+    assert.deepEqual(COMPONENTS[card.type].terminals, []);
+    const project = copy({ board, components: [component], wires: [] });
+    const circuit = new Circuit(project), state = circuit.evaluate().components.camera;
+    assert.equal(state.connected, true, `${board} ${card.id}`);
+    assert.equal(state.wiringOnly, true);
+    assert.equal(state.cameraDesign, true);
+    assert.equal(state.on, false);
+    assert.equal(state.voltage, null);
+    assert.deepEqual(circuit.getI2CAddresses(), []);
+    assert.deepEqual(project.wires, []);
   }
 });
 

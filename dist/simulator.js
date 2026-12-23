@@ -7,10 +7,12 @@
  * by duty cycle, so the displayed voltage/current is a teaching average.
  */
 
-import { WIRING_COMPONENTS } from './extra-components.js?v=1.6.0';
-import { NAVIGATION_COMPONENTS, navigationWiringModel } from './navigation-sensors.js?v=1.6.0';
-import { ROVER_COMPONENTS } from './rover-components.js?v=1.6.0';
-import { MECHANISM_COMPONENTS } from './mechanism-components.js?v=1.6.0';
+import { WIRING_COMPONENTS } from './extra-components.js?v=1.7.0';
+import { NAVIGATION_COMPONENTS, navigationWiringModel } from './navigation-sensors.js?v=1.7.0';
+import { ROVER_COMPONENTS } from './rover-components.js?v=1.7.0';
+import { MECHANISM_COMPONENTS } from './mechanism-components.js?v=1.7.0';
+import { DESIGN_COMPONENTS, DIGITAL_SENSOR_TYPES } from './design-components.js?v=1.7.0';
+import { CAMERA_COMPONENTS, cameraConnections } from './camera-design.js?v=1.7.0';
 
 const pin = (physical, bcm, label, kind, functions = []) => ({ physical, bcm, label, kind, functions });
 export const PINS = Object.freeze([
@@ -70,6 +72,8 @@ export const COMPONENTS = Object.freeze({
   ...ROVER_COMPONENTS,
   ...NAVIGATION_COMPONENTS,
   ...MECHANISM_COMPONENTS,
+  ...DESIGN_COMPONENTS,
+  ...CAMERA_COMPONENTS,
 });
 
 const pinByBcm = new Map(PINS.filter(p => p.bcm !== null).map(p => [p.bcm, p]));
@@ -391,6 +395,65 @@ export class Circuit {
         resistors.push({ a: net(`${c.id}:W`), b: net(`${c.id}:B`), resistance: Math.max(0.01, r * position), drop: 0, id: `${c.id}:wb`, kind: c.type });
       }
     }
+    // A digital sensor drives its physical OUT net. A prop is never returned
+    // directly by readPin: supply, common ground, wires, resistors and GPIO
+    // configuration still determine what an input can read.
+    const digitalSensors = new Map();
+    const digitalComponents = knownComponents.filter(c => DIGITAL_SENSOR_TYPES.includes(c.type));
+    const railNodes = new Set(['pi:1', 'pi:2', 'pi:6'].map(net));
+    const signalNodes = endpoint => {
+      const start = net(endpoint), seen = new Set([start]), queue = [start];
+      while (queue.length) {
+        const root = queue.pop();
+        if (railNodes.has(root)) continue;
+        for (const r of resistors) {
+          const other = r.a === root ? r.b : r.b === root ? r.a : null;
+          if (other !== null && !railNodes.has(other) && !seen.has(other)) { seen.add(other); queue.push(other); }
+        }
+      }
+      return seen;
+    };
+    const drivenEndpoints = knownComponents.flatMap(c => {
+      const terminals = DIGITAL_SENSOR_TYPES.includes(c.type) ? ['OUT']
+        : c.type === 'tb6612' ? ['AO1', 'AO2', 'BO1', 'BO2']
+        : c.type === 'hc_sr04' ? ['ECHO']
+        : ['battery', 'supply_5v'].includes(c.type) ? ['P'] : [];
+      return terminals.map(name => ({ id: c.id, endpoint: `${c.id}:${name}` }));
+    });
+    for (const c of digitalComponents) {
+      const p = propsOf(c), meta = COMPONENTS[c.type], output = `${c.id}:OUT`;
+      const roots = signalNodes(output), supplySources = sourceList.get(net(`${c.id}:VCC`)) || [];
+      const supplyVoltage = strong.get(net(`${c.id}:VCC`)) ?? null;
+      const supplyValid = supplySources.some(s => ['power3', 'power5', 'supply_5v'].includes(s.pin.kind) && Math.abs(s.voltage - meta.power.voltage) < EPS);
+      const s = {
+        id: c.id, triggered: p.triggered === true, activeLow: p.activeLow === true,
+        supplyVoltage, powered: supplyValid && supplyVoltage === meta.power.voltage && same(`${c.id}:GND`, 'pi:6'),
+        inputBcMs: PINS.filter(pin => pin.kind === 'gpio' && roots.has(net(`pi:${pin.physical}`))).map(pin => pin.bcm),
+        outputLevel: null, connected: false, error: null,
+      };
+      digitalSensors.set(c.id, s);
+      const issue = (code, message, fatal = false, severity = 'error') => {
+        s.error = s.error || message;
+        diagnostic(severity, code, `${c.id}：${message}`, c.id);
+        if (fatal) boardFault = true;
+      };
+      if (components.filter(other => other.id === c.id).length !== 1) issue('DIGITAL_SENSOR_ID', '元件 ID 重复，不能确定数字输出来源。', true);
+      if (typeof p.triggered !== 'boolean' || typeof p.activeLow !== 'boolean') issue('DIGITAL_SENSOR_CONFIG', 'triggered 与 activeLow 必须为布尔值；无效参数不会产生传感器信号。');
+      if (!s.powered) issue('DIGITAL_SENSOR_SUPPLY', `VCC 需要有效的 ${meta.power.voltage}V 电源，GND 必须与 Pi 共地；断电后 OUT 为高阻。`, false, wired(`${c.id}:VCC`) && wired(`${c.id}:GND`) ? 'error' : 'info');
+      if (railNodes.has(net(output))) issue('DIGITAL_SENSOR_OUTPUT_SHORT', 'OUT 不能直接短接电源或 GND；请连接输入 GPIO。', true);
+      if (drivenEndpoints.some(other => other.id !== c.id && roots.has(net(other.endpoint)))) issue('DIGITAL_SENSOR_OUTPUT_CONFLICT', 'OUT 不能并接其他传感器、电源或电机驱动的输出。', true);
+      const drivenPins = s.inputBcMs.filter(bcm => this.configs.get(bcm)?.mode === 'out');
+      if (drivenPins.length) issue('DIGITAL_SENSOR_GPIO_MODE', `OUT 所接 ${drivenPins.map(bcm => `GPIO${bcm}`).join('、')} 已配置为输出；即使电平相同也不能连接两个推挽输出。`, true);
+      const inputsReady = s.inputBcMs.some(bcm => this.configs.get(bcm)?.mode === 'in');
+      if (!inputsReady && !drivenPins.length) diagnostic('info', 'DIGITAL_SENSOR_INPUT', `${c.id}：OUT 需接配置为输入的 GPIO，才能通过 DigitalInputDevice 读取。`, c.id);
+      s.driveReady = s.powered && !s.error;
+      s.connected = s.driveReady && inputsReady;
+      if (s.driveReady) {
+        s.outputLevel = Number(s.triggered !== s.activeLow);
+        addSource(output, s.outputLevel * meta.outputVoltage, 1, 'digital-sensor', c.id);
+      }
+    }
+    if (digitalComponents.length) refreshSources();
     const drivers = new Map();
     const bridgeOutputs = new Map();
     for (const c of knownComponents.filter(c => c.type === 'tb6612')) for (const name of ['AO1', 'AO2', 'BO1', 'BO2']) {
@@ -616,10 +679,36 @@ export class Circuit {
       if (error) { boardFault = true;diagnostic('error', 'SERVO_SIGNAL_CONFLICT', `${c.id}：${error}`, c.id); }
     }
     const navigationWiring = navigationWiringModel(this.project);
+    const cameraModel = cameraConnections(this.project);
+    for (const d of cameraModel.diagnostics) diagnostic(d.severity || 'info', d.code || 'CAMERA_DESIGN', d.message, d.componentId);
     const outputs = {}, i2c = [];
     for (const c of knownComponents) {
       const p = propsOf(c);
       const out = { on: false, brightness: 0, currentMa: 0, voltage: null, connected: false, error: null };
+      if (digitalSensors.has(c.id) && DIGITAL_SENSOR_TYPES.includes(c.type)) {
+        const s = digitalSensors.get(c.id);
+        out.triggered = s.triggered; out.activeLow = s.activeLow;
+        out.powered = s.powered && !boardFault;
+        out.connected = s.connected && !boardFault;
+        out.outputLevel = s.driveReady && !boardFault ? s.outputLevel : null;
+        out.outputVoltage = out.outputLevel === null ? null : out.outputLevel * COMPONENTS[c.type].outputVoltage;
+        out.voltage = out.powered ? s.supplyVoltage : null;
+        out.inputBcMs = [...s.inputBcMs]; out.currentMa = null; out.currentModeled = false;
+        out.on = s.triggered && s.driveReady && !boardFault;
+        out.state = s.error || boardFault ? 'error' : !out.connected ? 'unwired' : out.on ? 'triggered' : 'idle';
+        out.error = s.error;
+        out.info = `数字教学模型：${COMPONENTS[c.type].power.voltage}V 供电、3.3V OUT；${s.activeLow ? '低电平' : '高电平'}有效。未模拟感应范围、预热、去抖或输出电流。`;
+      }
+      if (Object.hasOwn(CAMERA_COMPONENTS, c.type)) {
+        const connection = cameraModel.connections.find(item => item.componentId === c.id);
+        out.cameraDesign = true; out.wiringOnly = true;
+        out.connected = !!connection?.compatible && connection.status === 'assigned';
+        out.state = connection?.status || 'unassigned';
+        out.connection = connection || null;
+        out.currentMa = null; out.currentModeled = false;
+        out.info = `${connection?.note || '请选择与主板匹配的摄像头接口。'} 仅接口与排线设计，未模拟 USB/CSI 数据、视频或摄像头驱动。`;
+        if (connection && !out.connected && connection.status !== 'unassigned') out.error = connection.note || '摄像头接口分配不兼容或存在冲突。';
+      }
       if (c.type === 'battery') {
         const b = batteries.get(c.id);
         out.voltage = b.valid ? b.voltage : null;
@@ -828,7 +917,7 @@ export class Circuit {
         } else out.text = out.on ? String(p.text || 'I2C OLED\n0x3C 已连接') : '';
         if (!out.connected) diagnostic('info', 'I2C_WIRING', `${c.id}：需 3.3V、GND、SDA 接物理3、SCL 接物理5；GPIO2/3 不应配置为数字输出。`, c.id);
       }
-      if (COMPONENTS[c.type].capability === 'wiring') {
+      if (COMPONENTS[c.type].capability === 'wiring' && !Object.hasOwn(CAMERA_COMPONENTS, c.type)) {
         const power = COMPONENTS[c.type].power;
         const positive = power ? voltage(`${c.id}:${power.positive}`) : null;
         const ground = power ? voltage(`${c.id}:${power.ground}`) : null;
@@ -839,7 +928,8 @@ export class Circuit {
         // this module to I2C: no device commands or display behaviour exist.
         out.connected = out.powered; out.on = false;
         out.state = 'wiring-only';
-        diagnostic('info', 'WIRING_ONLY', `${c.id} 仅供接线与供电练习；驱动、总线响应和显示/灯光功能未实现。`, c.id);
+        out.info = COMPONENTS[c.type].wiringNote || '仅供接线与供电练习；驱动、总线响应和显示/灯光功能未实现。';
+        diagnostic('info', 'WIRING_ONLY', `${c.id}：${out.info}`, c.id);
         if (out.supplyVoltage !== null && Math.abs(out.supplyVoltage - power.voltage) > .25) {
           out.error = `供电应为 ${power.voltage}V，当前模型读数为 ${out.supplyVoltage.toFixed(2)}V。`;
           diagnostic('warning', 'WIRING_SUPPLY', `${c.id}：${out.error}`, c.id);

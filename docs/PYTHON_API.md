@@ -112,7 +112,7 @@ GPIO0/1 虽然存在于映射中，但界面将它们标为 HAT EEPROM 用途；
 
 ## 4. `gpiozero` 教学接口
 
-可导入：`LED`、`PWMLED`、`Button`、`Buzzer`、`Servo`、`DigitalOutputDevice`、`Motor`、`Robot`、`DistanceSensor`。这些是明确实现的教学适配器，不是完整 GPIO Zero 包。
+可导入：`LED`、`PWMLED`、`Button`、`Buzzer`、`Servo`、`DigitalOutputDevice`、`DigitalInputDevice`、`Motor`、`Robot`、`DistanceSensor`。这些是明确实现的教学适配器，不是完整 GPIO Zero 包。
 
 ### 4.1 LED、PWMLED 和 Buzzer
 
@@ -220,7 +220,9 @@ while True:
 
 电位器和光敏电阻由电路模型计算电阻及节点电压，没有对应的新 Python 设备类。Raspberry Pi 4B / Pi 5 的标准 GPIO 没有内建通用 ADC，本运行器也没有 `analogRead()` 一类模拟量读取接口。把滑动端或分压中点接到 GPIO 后，`GPIO.input()` / `Button` 一类接口只能得到模型阈值判断后的数字状态，不能返回连续的电压或光照测量值。需要模拟量采样的实物方案应另接 ADC；当前模型没有实现外接 ADC 的转换协议和读取接口。
 
-元件库中标为“仅接线”的显示屏、NeoPixel 等模块用于认识引脚和连接，未提供显示驱动、像素写入或相应总线响应。添加它们不会自动启用 `neopixel`、显示库、`spidev` 或其他 Python 包；现有导入白名单及不支持 API 的报错规则保持不变。支持的 I²C 地址识别仍以 BME280/SSD1306 等已实现模型为准，不能靠导线完整就推断一个仅接线模块会响应扫描。
+元件库中标为“仅接线”的显示屏、NeoPixel 和 DHT22 / DS18B20 / BH1750 / VL53L0X 等模块用于认识引脚和连接，未提供显示驱动、像素写入、测量读数或相应总线响应。添加它们不会自动启用 `neopixel`、显示库、`spidev` 或其他 Python 包；现有导入白名单及不支持 API 的报错规则保持不变。支持的 I²C 地址识别仍以 BME280/SSD1306 等已实现模型为准，不能靠导线完整就推断一个仅接线模块会响应扫描。
+
+CSI / USB 摄像头是接口设计元件，没有 GPIO 端子；选择摄像头不会启用 `picamera2`、`cv2`、`libcamera` 或任何视频 API。专用连接不参与 Python 输入读取，也不向小车导航提供位置。
 
 ### 4.2 Button
 
@@ -257,6 +259,47 @@ while True:
         led.off()
     sleep(0.05)
 ```
+
+### 4.2.1 DigitalInputDevice
+
+v1.7.0 增加通用数字输入适配器，用于 PIR、红外、霍尔的教学 OUT，也可读取已有数字接线。它读取当前 `Circuit` 求得的引脚电平，不直接读取元件的 `triggered` 属性。
+
+```python
+sensor = DigitalInputDevice(17, pull_up=False)
+```
+
+| 接口 / 参数 | 当前行为 |
+| --- | --- |
+| `pin` | BCM GPIO 编号；配置为输入 |
+| `pull_up=False` | 默认值；内部下拉，高电平解释为有效 |
+| `pull_up=True` | 内部上拉，低电平解释为有效 |
+| `pull_up=None` | 不启用内部拉电阻，必须同时指定布尔 `active_state` |
+| `active_state` | 只在 `pull_up=None` 时显式设为 `True` / `False`；启用内部拉电阻时由 `pull_up` 决定 |
+| `.value` | 只读逻辑状态：有效为 1，无效为 0；不返回模拟电压 |
+| `.is_active` | 只读布尔状态，与 `.value` 的逻辑含义相同 |
+| `.wait_for_active(timeout=None)` | 协作等待有效电平；超时后继续执行 |
+| `.wait_for_inactive(timeout=None)` | 协作等待无效电平；超时后继续执行 |
+| `.close()` / `.closed` | 关闭时将该 GPIO 设为无上拉 / 下拉的输入；可以重复关闭；`.closed` 返回关闭状态 |
+
+等待使用仿真时间，`timeout` 为非负秒数或 `None`；等待成功和超时都返回 `None`，如需区分，应再读 `.is_active`。关闭后读取 `.value`、`.is_active` 或调用等待方法会报错，`.closed` 和重复 `.close()` 仍可使用。
+
+`bounce_time` 只允许省略或设为 `None`，其他值明确报不支持；没有去抖、平滑采样、`when_activated` / `when_deactivated` 回调、线程、`hold_time` 或触发范围模型。`MotionSensor`、`LineSensor` 等完整 GPIO Zero 类没有加入浏览器导入清单。
+
+**可运行示例：PIR 感应灯。**使用“人体感应灯”模板：PIR VCC 接 5V、GND 共地、3.3V OUT 接 GPIO17；LED 经 330Ω 串联电阻接 GPIO27。
+
+```python
+from gpiozero import DigitalInputDevice, LED
+from time import sleep
+
+sensor = DigitalInputDevice(17, pull_up=False)
+led = LED(27)
+
+while True:
+    led.value = sensor.value
+    sleep(0.05)
+```
+
+红外 / 霍尔模型默认低电平有效，应使用 `pull_up=True`，使触发对应 `.value == 1`。更改元件的“低电平有效”后，需要同步调整代码。断电后的 OUT 为高阻，引脚读数可能由上拉 / 下拉决定；读到某个值并不证明传感器已供电。输出短接或与另一个输出冲突时，界面的电气检查会阻止继续把输入当作有效反馈。接线与模型约定见 [CUSTOM_DESIGN.md](CUSTOM_DESIGN.md)。
 
 ### 4.3 Servo
 

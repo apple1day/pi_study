@@ -1,12 +1,14 @@
 # Pi Lab · 树莓派 4B / Pi 5 元件实验台
 
-一个支持 **Raspberry Pi 4 Model B / Raspberry Pi 5（均采用 4GB 教学配置）** 的中文 GPIO 学习模拟器。在浏览器里连接元器件、编辑 Python 教学程序，观察引脚电平、元件响应，并用树莓派控制二维场景中的差速小车、自动避障、A* 寻路、编码器反馈导航、机械夹爪、道闸和双轴云台。
+一个支持 **Raspberry Pi 4 Model B / Raspberry Pi 5（均采用 4GB 教学配置）** 的中文硬件设计与 GPIO 学习实验台。在浏览器里创建、命名并保存自己的设计，安排摄像头接口，连接感应器件，编辑 Python 教学程序，观察引脚电平与元件响应。课程还提供二维场景中的差速小车、自动避障、A* 寻路、编码器反馈导航、机械夹爪、道闸和双轴云台。
 
 **定位：40 针 GPIO 行为模型 + 简化电路模型 + Python 教学子集。** 本项目不启动 Raspberry Pi OS / Linux，不仿真 BCM2711 / BCM2712 指令集、RP1 寄存器或 4GB 内存，也不提供完整 CPython。4GB 是目标主板的配置说明。
 
 仓库：[apple1day/pi_study](https://github.com/apple1day/pi_study)。界面、课程与模拟实现为本项目编写；本项目不是 Wokwi 或 Raspberry Pi 官方产品。
 
-**v1.6.0 开发版**新增第19课“编码器小车：反馈定位与自主导航”，保留原有18课。详细原理、接线和迁移步骤见 [ENCODER_NAVIGATION.md](docs/ENCODER_NAVIGATION.md)。
+**v1.7.0**增加独立保存的自定义设计、6 个起步模板与 9 类新器件：CSI / USB 摄像头、PIR / 红外 / 霍尔数字输入，以及 DHT22 / DS18B20 / BH1750 / VL53L0X 接线示意。摄像头提供专用接口分配、冲突检查和排线提示，不采集图像；数字感应器通过实际接线影响 GPIO。详细操作见 [CUSTOM_DESIGN.md](docs/CUSTOM_DESIGN.md)。
+
+原有 19 课全部保留，包括第19课“编码器小车：反馈定位与自主导航”。反馈定位原理、接线和实机迁移步骤继续见 [ENCODER_NAVIGATION.md](docs/ENCODER_NAVIGATION.md)。
 
 ## 快速运行
 
@@ -15,12 +17,13 @@
 ```bash
 git clone https://github.com/apple1day/pi_study.git
 cd pi_study
+git switch --track origin/feature/custom-hardware-design
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-本次改动位于 `feature/encoder-navigation`，尚未合并 `main`。从新克隆的仓库体验时，先执行 `git switch --track origin/feature/encoder-navigation`，再启动上面的静态服务。
+本次开发对应 `feature/custom-hardware-design` 分支；上面的新克隆步骤会切到该分支。已经有本地分支时，改用 `git switch feature/custom-hardware-design`。
 
-打开 **[http://localhost:8000](http://localhost:8000)**，选择第一节课并点击“运行”。在启动服务的终端按 `Ctrl+C` 可停止服务。
+打开 **[http://localhost:8000](http://localhost:8000)**，首次使用从空白设计开始；也可打开“我的设计”选择模板，或进入实验课程后点击“运行”。在启动服务的终端按 `Ctrl+C` 可停止服务。
 
 Windows 可使用：
 
@@ -28,7 +31,7 @@ Windows 可使用：
 py -3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-也可以在 GitHub 页面选择 **Code → Download ZIP**，解压后在项目根目录执行对应命令。不要直接双击 `dist/index.html`：应用需要通过 HTTP 加载 ES modules。
+也可以在 GitHub 页面先选择需要的分支，再点击 **Code → Download ZIP**，解压后在项目根目录执行对应静态服务命令。不要直接双击 `dist/index.html`：应用需要通过 HTTP 加载 ES modules。
 
 详细操作与常见问题见 **[how_to_use.md](how_to_use.md)**。
 
@@ -39,7 +42,10 @@ py -3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 | 浏览课程 | 桌面左侧列表与右侧实验区独立滚动；选课保留左侧位置，仅将右侧回到顶部，课程 / 元件页签分别记住位置 |
 | 认识主板 | 4B / Pi 5 版本切换、对应芯片与接口示意、40 针物理编号 / BCM 编号、随板型更新的复用说明 |
 | 两代实机对照 | “主板与实机”中的硬件差异、当前实验接线、代码迁移提示；可下载实机操作说明 |
-| 元件库 | 42 张卡片、30 种类型、5 个分类，提供型号 / 名称搜索、缩略图、点击添加与拖入画布 |
+| 自定义设计 | 选择主板与模板，为设计命名，分别保存、打开、复制与导入；课程草稿与自定义设计独立保留 |
+| 元件库 | 51 张卡片、39 种类型、6 个分类；提供搜索、缩略图、点击添加与拖入画布，本版新增 9 类摄像头和感应器件 |
+| 摄像头接口设计 | Pi 4B 的独立 CSI、Pi 5 的双 CAM/DISP，以及两板 USB 口分配；检查冲突、容量和排线，不生成视频 |
+| 数字感应器 | PIR、红外、霍尔输入的供电、公共地、OUT、触发状态和有效电平；可通过 `DigitalInputDevice` 控制 LED |
 | 接线实验 | 点击引脚开始拉线，再点另一引脚完成；移动 / 删除元件，参数修改、撤销与重做 |
 | 程序运行 | 编辑当前 Python 源码，运行、暂停、继续、停止、0.1 秒仿真步进、速度调整 |
 | 电路响应 | 连通关系、LED 极性与串联电阻、数字输入输出、PWM 平均效果、RGB 共阴极、二极管、可调电阻与保持开关 |
@@ -52,7 +58,7 @@ py -3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 | 机械场景 | 单舵机夹爪、超声波道闸、双轴云台；角度来自真实接线后的舵机模型，开合与双轴动作可观察 |
 | 机械调参 | 打开 / 闭合 / 目标角度、动作时间、GPIO、物块宽度与几何接触；试动生成 Python，代码可显式写入和撤回 |
 | 常见学习场景 | 双按钮开合、光控夜灯、保持开关门磁报警、三路 PWM 的共阴 RGB 混色 |
-| 实验保存 | 每课浏览器草稿、含主板选择及小车 / 机械场景参数的项目 JSON 导入导出、Python 文件下载、手动学习进度 |
+| 实验保存 | 每课草稿与多个自定义设计、本地自动保存、含主板 / 接口 / 场景参数的 JSON 导入导出、Python 文件下载、手动学习进度 |
 
 LED 左右端子常驻显示“＋ 阳极 A”和“− 阴极 K”；NPN 三极管显示 E 发射极、B 基极、C 集电极，点选后可查看引脚职责和开关状态。引脚位置是教学图示，实物按具体型号核对。
 
@@ -68,15 +74,35 @@ LED 左右端子常驻显示“＋ 阳极 A”和“− 阴极 K”；NPN 三极
 
 ### 元件卡片与能力标签
 
-42 张卡片包含不同 LED 颜色、电阻值等预设，底层共有 30 种类型；选择更多卡片不等于增加同样数量的独立驱动模型。目录用三个标签说明当前支持范围：
+元件卡片包含不同 LED 颜色、电阻值等预设；卡片数量不等于独立驱动模型数量。目录的能力标签用于说明当前支持范围：
 
-| 标签 | 卡片数 | 当前含义 |
-| --- | ---: | --- |
-| 功能模拟 `simulation` | 30 | 有明确的简化电路或逻辑响应，例如 LED/RGB、电阻、开关、电位器、LDR、二极管和 NPN |
-| 接线与识别 `identification` | 2 | BME280 的有限身份读取、SSD1306 的地址识别；不包含完整测量或显示驱动 |
-| 接线学习 `wiring` | 10 | 显示屏、点阵、NeoPixel 等的端点与供电示意；没有设备驱动、图像/颜色控制或总线地址响应 |
+| 标签 | 当前含义 |
+| --- | --- |
+| 功能模拟 `simulation` | 有明确的简化电路或逻辑响应，例如 LED/RGB、电阻、开关、电位器、LDR、二极管、NPN，以及数字感应输入 |
+| 接线与识别 `identification` | BME280 的有限身份读取、SSD1306 的地址识别；不包含完整测量或显示驱动 |
+| 接线学习 `wiring` | 显示屏、点阵、NeoPixel、协议传感器等的端点与供电示意；没有相应驱动或测量值 |
+| 接口设计 `interface` | CSI / USB 摄像头的专用主板口、排线与冲突检查；不检测实物、采集图像或解码协议 |
 
-仅接线模块显示“供电已连接”，只代表教学供电检查通过。它不代表数据线、驱动或设备功能已经工作。完整条目与边界见 [COMPONENT_LIBRARY.md](docs/COMPONENT_LIBRARY.md)。
+仅接线模块显示“供电已连接”，只代表教学供电检查通过；摄像头显示“设计连接”，只代表接口安排。两者都不表示实物已检测或设备驱动已经工作。完整条目与边界见 [COMPONENT_LIBRARY.md](docs/COMPONENT_LIBRARY.md) 与 [CUSTOM_DESIGN.md](docs/CUSTOM_DESIGN.md)。
+
+## 直接创建自己的硬件设计
+
+打开自定义设计入口，填写名称、选择 Pi 4B 或 Pi 5，再选一个模板。每个设计独立保存自己的主板、代码、元件位置、导线与接口参数，可以打开已有设计继续修改，也可以复制后比较不同方案。
+
+| 起步模板 | 可以先做什么 |
+| --- | --- |
+| 空白设计 | 从元件库自由添加器件并接线 |
+| 人体感应灯 | 运行程序，切换 PIR 感应状态，观察 LED |
+| 红外障碍提示 | 观察低电平有效输入与 LED 联动 |
+| CSI 摄像头设计 | 切换主板，对照 CSI / CAM/DISP 插座和相机排线 |
+| USB 摄像头设计 | 为相机指定 USB 口，检查重复占用 |
+| 摄像头＋人体感应 | 规划相机接口并运行感应灯；程序只控制 LED，没有拍照 |
+
+两个感应灯模板使用 GPIO17 输入、GPIO27 经 330Ω 电阻控制 LED。PIR 教学模型为 5V 供电、3.3V OUT，默认高电平有效；红外 / 霍尔为 3.3V 供电，默认低电平有效。属性面板可以切换感应状态与有效电平，Python 通过 `DigitalInputDevice` 读取对应状态。模块的供电电压和 OUT 电压要分别检查。
+
+CSI 摄像头默认自动分配接口。Pi 4B 只有一个独立 15 针 CSI；Pi 5 有两个 22 针 CAM/DISP，连接本模型的 15 针相机端需要 Standard–Mini 相机排线。相机没有普通 GPIO 端子，专用设计连接不会变成 GPIO 导线。重复选同一口或摄像头超过直接接口容量时会提示问题。接口依据见 [树莓派官方摄像头安装说明](https://www.raspberrypi.com/documentation/accessories/camera-software.html#install-a-raspberry-pi-camera)。
+
+使用“导出项目”备份当前设计。所有项目 JSON，包括旧课程导出，均导入为新的独立设计，现有设计与课程草稿保留。保存发生在当前浏览器的当前站点；换设备、清除浏览器数据或换站点地址时，需要通过 JSON 迁移。DHT22、DS18B20、BH1750 和 VL53L0X 目前只用于接口与供电设计，不返回温度、湿度、照度或距离。完整步骤、示例 JSON 和实机边界见 **[自定义硬件设计指南](docs/CUSTOM_DESIGN.md)**。
 
 ## 十九个实验：入门、寻路、反馈定位与机械控制
 
@@ -140,6 +166,7 @@ LED 左右端子常驻显示“＋ 阳极 A”和“− 阴极 K”；NPN 三极
 | --- | --- |
 | [how_to_use.md](how_to_use.md) | 第一次安装运行、界面操作、保存、常见问题 |
 | [docs/BOARD_COMPARISON.md](docs/BOARD_COMPARISON.md) | 切换 4B / Pi 5，对照共同接线、RP1、UART / PWM 与实机 GPIO 库 |
+| [docs/CUSTOM_DESIGN.md](docs/CUSTOM_DESIGN.md) | 新建自己的设计、选择模板、安排摄像头接口、连接数字感应器与了解实机边界 |
 | [docs/COMPONENT_LIBRARY.md](docs/COMPONENT_LIBRARY.md) | 查看卡片、类型、分类、引脚与实际支持级别；新增反馈器件详见第19课指南 |
 | [docs/LESSONS.md](docs/LESSONS.md) | 按顺序学习 19 个实验、核对接线 |
 | [docs/ENCODER_NAVIGATION.md](docs/ENCODER_NAVIGATION.md) | 第19课接线、传感器定位、闭环控制、漂移实验、实机参考与验证边界 |
@@ -168,6 +195,11 @@ pi_study/
     board-profiles.js
     board-learning.js
     board-drawing.js
+    custom-projects.js
+    design-templates.js
+    design-components.js
+    design-view.js
+    camera-design.js
     catalog.js
     extra-components.js
     part-icons.js
@@ -199,6 +231,9 @@ pi_study/
     python.test.mjs
     lessons.test.mjs
     catalog.test.mjs
+    custom-projects.test.mjs
+    design-components.test.mjs
+    camera-design.test.mjs
     rover-world.test.mjs
     rover-lessons.test.mjs
     rover-controls.test.mjs
@@ -229,7 +264,9 @@ npm run test:hardware
 node --test --test-concurrency=1 tests/*.test.mjs
 ```
 
-**v1.6.0 当前验证：269 项 JavaScript 回归测试与21项 Python 实机参考的无硬件测试通过。** `npm test` 串行运行，减少生产预算测试受多个测试进程争用 CPU 的影响。新增测试覆盖传感器模型、接线、真实课程控制、动态障碍、漂移及失效停车。浏览器预览环境本次未能连通，尚未完成新界面的浏览器交互验收；没有进行真实硬件测试。
+v1.7.0 新增自定义项目存储、摄像头接口分配、数字感应器和 Python 输入等测试。摄像头专项测试覆盖两代接口位置、排线差异、自动分配、冲突、容量、换板和伪造 GPIO 端子。完整执行结果与浏览器验收范围见 [TESTING.md](docs/TESTING.md)；没有进行真实硬件测试。
+
+**v1.6.0 历史验证：269 项 JavaScript 回归测试与21项 Python 实机参考的无硬件测试通过。** `npm test` 串行运行，减少生产预算测试受多个测试进程争用 CPU 的影响。该版本新增测试覆盖传感器模型、接线、真实课程控制、动态障碍、漂移及失效停车；当时浏览器预览环境未能连通，未完成第19课界面的浏览器交互验收。
 
 v1.5.0 自动化验证 **221 项全部通过，0 失败、0 取消、0 跳过**；原有 196 项回归及新增主板档案 10 项、直连表 / 实机说明 8 项、主板图形 7 项通过。`npm run check` 对 21 个 JavaScript 模块的语法检查通过。课程测试执行真实 Python 源码，再检查当前电路和世界结果；主板对照测试还检查共用针脚、18 课的跨板型教学响应、板型校验及迁移提示边界。完整覆盖与浏览器记录见 [TESTING.md](docs/TESTING.md)。
 
@@ -250,11 +287,12 @@ v1.1.1 浏览器实测已验证 NPN 导通与观察面板、电位器卡片拖�
 - 蜂鸣器仅显示状态；OLED 仅支持接线 / 地址识别；BME280 课程用于芯片识别，未实现完整测量和补偿。
 - RGB 为共阴极，三个通道各需独立限流电阻，可用三个 `LED` / `PWMLED` 控制；当前没有 `RGBLED` Python 类。电位器与 LDR 计算电阻和电压，Pi GPIO 仍只作数字判断，没有内建或外接 ADC 模型。
 - 标为“接线学习”的屏幕、点阵和 NeoPixel 不显示程序图像、不解码协议，也不响应总线扫描。
+- PIR、红外、霍尔使用人为设置的数字触发状态，不测量真实环境或模拟传感器预热、反射率、磁场阈值。DHT22、DS18B20、BH1750、VL53L0X 仅提供接线设计，没有相应协议或测量读数。
 - NPN 目前限定 E 接公共地的低侧数字开关；未实现 PNP、线性放大、高频响应或通用三极管器件模型。
 - 第11课继续从 `pi_lab.arena` 读取已知地图与理想位姿；第19课使用独立的 `pi_lab.navigation` 传感器接口进行里程计与动态重规划。两课都不是 SLAM，也没有实现视觉定位；`pi_lab` 不能直接拿到实机上导入。
 - 小车采用简化差速运动和几何测距；第19课可注入比例速度误差、编码器偏差、打滑与陀螺仪零偏，但未模拟真实轮胎动力学、惯性、超声波脉冲时序或电机电流；固定 6V 电源是本课模型组合，不是所有实物的通用规格。
 - 机械夹爪、道闸、云台是舵机姿态示意；物块只做几何接触，不计算夹持力、摩擦、转矩、限位或物体搬运。外部 5V 为固定教学电源，不核算真实供电能力。
-- 不模拟 USB、摄像头、HDMI、完整 SPI / UART、操作系统与硬件驱动。
+- CSI / USB 摄像头支持接口设计，不模拟视频、设备枚举或 CSI / USB 协议；没有 HDMI 输出、完整 SPI / UART、操作系统与硬件驱动。接口分配也不验证真实供电预算、带宽或其他外设占用。
 - 电流、亮度、舵机位置和 PWM 均为教学估算，不作为实物的功率、温升、电源能力或实时性能验证。
 - 普通元件实验的有限程序完成后保留最后 GPIO 状态供观察；小车实验完成、停止或运行错误时复位 GPIO，使电机停止。真实 Python 进程退出时，库的清理行为可能不同。
 - 草稿保存在当前浏览器的当前站点，不会自动跨设备同步。导出 JSON 适合备份完整实验；下载 `.py` 只包含代码。
@@ -268,6 +306,9 @@ v1.1.1 浏览器实测已验证 NPN 导通与观察面板、电位器卡片拖�
 - [Raspberry Pi 4 Model B 官方规格](https://www.raspberrypi.com/products/raspberry-pi-4-model-b/)
 - [Raspberry Pi 5 官方规格](https://www.raspberrypi.com/products/raspberry-pi-5/)
 - [Raspberry Pi GPIO 与硬件文档](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio)
+- [Raspberry Pi 摄像头安装、排线与 USB 摄像头](https://www.raspberrypi.com/documentation/accessories/camera-software.html)
+- [Raspberry Pi 摄像头接口硬件](https://www.raspberrypi.com/documentation/accessories/camera.html)
+- [GPIO Zero 数字输入、PIR 与循迹模块](https://gpiozero.readthedocs.io/en/stable/api_input.html)
 - [GPIO Zero 后端与 Pi 5 支持](https://gpiozero.readthedocs.io/en/stable/api_pins.html)
 - [rpi-lgpio 安装与同名模块冲突](https://rpi-lgpio.readthedocs.io/en/latest/install.html)
 - [GPIO Zero 基础示例](https://gpiozero.readthedocs.io/en/stable/recipes.html)
