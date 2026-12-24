@@ -1,4 +1,4 @@
-import { getBoardProfile } from './board-profiles.js?v=1.7.2';
+import { getBoardProfile } from './board-profiles.js?v=1.8.0';
 
 /**
  * Connector planning only: no image capture, camera detection, GPIO terminals,

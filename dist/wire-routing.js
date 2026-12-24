@@ -13,7 +13,7 @@
  * cannot be separated by routing. Such cases keep their exact endpoints and
  * return clear:false with an explanation and a best-effort visible path.
  */
-import {normalizeWireWaypoints} from './wire-layout.js?v=1.7.2';
+import {normalizeWireWaypoints} from './wire-layout.js?v=1.8.0';
 
 const HEADER_X = 108, PITCH = 19, TOP_Y = 248, BOTTOM_Y = 272;
 const PAD_HALF = 5; // 4px half-size + 1px outline.

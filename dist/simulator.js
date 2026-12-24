@@ -7,12 +7,12 @@
  * by duty cycle, so the displayed voltage/current is a teaching average.
  */
 
-import { WIRING_COMPONENTS } from './extra-components.js?v=1.7.2';
-import { NAVIGATION_COMPONENTS, navigationWiringModel } from './navigation-sensors.js?v=1.7.2';
-import { ROVER_COMPONENTS } from './rover-components.js?v=1.7.2';
-import { MECHANISM_COMPONENTS } from './mechanism-components.js?v=1.7.2';
-import { DESIGN_COMPONENTS, DIGITAL_SENSOR_TYPES } from './design-components.js?v=1.7.2';
-import { CAMERA_COMPONENTS, cameraConnections } from './camera-design.js?v=1.7.2';
+import { WIRING_COMPONENTS } from './extra-components.js?v=1.8.0';
+import { NAVIGATION_COMPONENTS, navigationWiringModel } from './navigation-sensors.js?v=1.8.0';
+import { ROVER_COMPONENTS } from './rover-components.js?v=1.8.0';
+import { MECHANISM_COMPONENTS } from './mechanism-components.js?v=1.8.0';
+import { DESIGN_COMPONENTS, DIGITAL_SENSOR_TYPES } from './design-components.js?v=1.8.0';
+import { CAMERA_COMPONENTS, cameraConnections } from './camera-design.js?v=1.8.0';
 
 const pin = (physical, bcm, label, kind, functions = []) => ({ physical, bcm, label, kind, functions });
 export const PINS = Object.freeze([
