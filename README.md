@@ -1,6 +1,6 @@
 # Pi Lab · 树莓派 4B / Pi 5 元件实验台
 
-一个支持 **Raspberry Pi 4 Model B / Raspberry Pi 5（均采用 4GB 教学配置）** 的中文 GPIO 学习模拟器。在浏览器里连接元器件、编辑 Python 教学程序，观察引脚电平、元件响应，并用树莓派控制二维场景中的差速小车、自动避障、A* 寻路、机械夹爪、道闸和双轴云台。
+一个支持 **Raspberry Pi 4 Model B / Raspberry Pi 5（均采用 4GB 教学配置）** 的中文 GPIO 学习模拟器。在浏览器里连接元器件、编辑 Python 教学程序，观察引脚电平、元件响应，并用树莓派控制二维场景中的差速小车、自动避障、A* 寻路、视觉巡线、机械夹爪、道闸和双轴云台。
 
 **定位：40 针 GPIO 行为模型 + 简化电路模型 + Python 教学子集。** 本项目不启动 Raspberry Pi OS / Linux，不仿真 BCM2711 / BCM2712 指令集、RP1 寄存器或 4GB 内存，也不提供完整 CPython。4GB 是目标主板的配置说明。
 
@@ -73,7 +73,7 @@ LED 左右端子常驻显示“＋ 阳极 A”和“− 阴极 K”；NPN 三极
 
 仅接线模块显示“供电已连接”，只代表教学供电检查通过。它不代表数据线、驱动或设备功能已经工作。完整条目与边界见 [COMPONENT_LIBRARY.md](docs/COMPONENT_LIBRARY.md)。
 
-## 十八个实验：入门、寻路与机械控制
+## 十九个实验：入门、寻路、机械与视觉
 
 | 顺序 | 课程 | 主要知识 |
 | --- | --- | --- |
@@ -95,6 +95,7 @@ LED 左右端子常驻显示“＋ 阳极 A”和“− 阴极 K”；NPN 三极
 | 16 | 智能夜灯：光暗自动开关 | LDR 分压、数字阈值、条件输出 |
 | 17 | 门磁报警：开门亮灯提示 | 保持开关、上拉输入、LED 与蜂鸣器状态 |
 | 18 | RGB 情景灯：三路亮度混色 | 共阴极、每色独立限流、三路 PWMLED |
+| 19 | 视觉巡线小车：车载摄像头 | 虚拟相机画面、黑线位置误差修正、终点二维码识别 |
 
 每课接线、操作、观察与修改练习见 **[docs/LESSONS.md](docs/LESSONS.md)**。预计时长是体验建议，“学会”由学习者手动标记。
 
@@ -127,7 +128,7 @@ LED 左右端子常驻显示“＋ 阳极 A”和“− 阴极 K”；NPN 三极
 | [how_to_use.md](how_to_use.md) | 第一次安装运行、界面操作、保存、常见问题 |
 | [docs/BOARD_COMPARISON.md](docs/BOARD_COMPARISON.md) | 切换 4B / Pi 5，对照共同接线、RP1、UART / PWM 与实机 GPIO 库 |
 | [docs/COMPONENT_LIBRARY.md](docs/COMPONENT_LIBRARY.md) | 查看 40 张卡片、28 种类型、分类、引脚与实际支持级别 |
-| [docs/LESSONS.md](docs/LESSONS.md) | 按顺序学习 18 个实验、核对接线 |
+| [docs/LESSONS.md](docs/LESSONS.md) | 按顺序学习 19 个实验、核对接线 |
 | [docs/ROVER_GUIDE.md](docs/ROVER_GUIDE.md) | 小车完整接线、三层控制方案、真实树莓派迁移与后续定位 / SLAM |
 | [docs/MECHANISMS_AND_SCENARIOS.md](docs/MECHANISMS_AND_SCENARIOS.md) | 夹爪、道闸、云台及常见场景的接线、参数、程序和实物边界 |
 | [docs/HARDWARE.md](docs/HARDWARE.md) | 理解主板、针脚、电平、元件和实物接线 |

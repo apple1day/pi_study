@@ -1,4 +1,5 @@
 const esc = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+import { CAMERA_VIEW } from './camera-bridge.js?v=1.6.0';
 
 /** Original SVG view. The renderer never plans a route or changes the vehicle pose. */
 export function roverSceneSVG(world, editMode='observe') {
@@ -11,10 +12,13 @@ export function roverSceneSVG(world, editMode='observe') {
   const arrival=world.arrived&&c.scenario==='path';
   return `<rect x="-2" y="-2" width="${world.width+4}" height="${world.height+4}" rx="3" fill="#d5e0d7"/>${grid}
     <g pointer-events="none"><circle cx="${(c.start.col+.5)*size}" cy="${(c.start.row+.5)*size}" r="${size*.23}" fill="#fff" stroke="#81958c" stroke-width="1"/><text x="${(c.start.col+.5)*size}" y="${(c.start.row+.5)*size+2.8}" font-size="8" fill="#607b6e" text-anchor="middle">起</text>
+    ${c.track?`<polyline points="${c.track.map(([x,y])=>`${x},${y}`).join(' ')}" stroke="#33443c" stroke-width="${CAMERA_VIEW.lineHalfWidthCm*2}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`:''}
     ${planned?`<polyline points="${planned}" stroke="#4f95bf" stroke-width="2" stroke-dasharray="4 2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`:''}
     <polyline points="${trace}" stroke="#dc9d4c" stroke-width="1.5" opacity=".9" fill="none" stroke-linecap="round"/>
+    ${(c.qr||[]).map(tag=>`<g transform="translate(${tag.x} ${tag.y})"><rect x="-3.2" y="-3.2" width="6.4" height="6.4" fill="#fff" stroke="#111" stroke-width=".8"/><rect x="-1.3" y="-1.3" width="2.6" height="2.6" fill="#111"/><text y="8.5" font-size="7" text-anchor="middle" fill="#3c4a43">${esc(tag.text)}</text></g>`).join('')}
     ${c.scenario==='path'?`<circle cx="${goalX}" cy="${goalY}" r="${size*.31}" fill="${arrival?'#198760':'#e9f5ea'}" stroke="#3d9367" stroke-width="1.1"/><text x="${goalX}" y="${goalY+3}" text-anchor="middle" fill="${arrival?'#fff':'#32774f'}" font-size="9">${arrival?'✓':'终'}</text>`:''}
     <g transform="translate(${world.x} ${world.y}) rotate(${world.heading*180/Math.PI})">
+      ${c.scenario==='line'?`<rect x="${CAMERA_VIEW.nearCm}" y="${-CAMERA_VIEW.viewWidthCm/2}" width="${CAMERA_VIEW.farCm-CAMERA_VIEW.nearCm}" height="${CAMERA_VIEW.viewWidthCm}" fill="#9cc4e8" opacity=".10" stroke="#5e9bab" stroke-width=".7" stroke-dasharray="3 2"/>`:''}
       <path d="M${nose} 0L${nose+range} ${-spread}A${range} ${range} 0 0 1 ${nose+range} ${spread}Z" fill="#6cb5c7" opacity=".16"/>
       <line x1="${nose}" x2="${nose+range}" y1="0" y2="0" stroke="#5e9bab" stroke-width=".65" stroke-dasharray="2 1.5"/>
       <rect x="-7" y="-10" width="12" height="4" rx="1.2" fill="#2b4137"/><rect x="-7" y="6" width="12" height="4" rx="1.2" fill="#2b4137"/>
@@ -26,5 +30,5 @@ export function roverSceneSVG(world, editMode='observe') {
 }
 
 export function roverModeLabel(mode) {
-  return esc({drive:'差速驾驶场',avoid:'超声波避障场',path:'已知地图 · A* 寻路'}[mode]||'小车场景');
+  return esc({drive:'差速驾驶场',avoid:'超声波避障场',path:'已知地图 · A* 寻路',line:'视觉巡线场 · 车载摄像头'}[mode]||'小车场景');
 }

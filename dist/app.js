@@ -1,19 +1,20 @@
-import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.5.0';
-import { PythonRunner, API_SUPPORTED } from './python.js?v=1.5.0';
-import { LESSONS, SOURCES } from './lessons.js?v=1.5.0';
-import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.5.0';
-import { partIcon } from './part-icons.js?v=1.5.0';
-import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.5.0';
-import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.5.0';
-import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.5.0';
-import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.5.0';
-import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.5.0';
-import { mechanismCommand } from './mechanism-controls.js?v=1.5.0';
-import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.5.0';
+import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.6.0';
+import { PythonRunner, API_SUPPORTED } from './python.js?v=1.6.0';
+import { LESSONS, SOURCES } from './lessons.js?v=1.6.0';
+import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.6.0';
+import { partIcon } from './part-icons.js?v=1.6.0';
+import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.6.0';
+import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.6.0';
+import { renderCameraFrame, qrTextInView } from './camera-bridge.js?v=1.6.0';
+import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.6.0';
+import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.6.0';
+import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.6.0';
+import { mechanismCommand } from './mechanism-controls.js?v=1.6.0';
+import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.6.0';
 
-import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.5.0';
-import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.5.0';
-import { boardConnectionRows, boardGuideMarkdown } from './board-learning.js?v=1.5.0';
+import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.6.0';
+import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.6.0';
+import { boardConnectionRows, boardGuideMarkdown } from './board-learning.js?v=1.6.0';
 
 const $ = id => document.getElementById(id);
 const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -53,6 +54,8 @@ const runner = new PythonRunner({
   readI2C:(addr,reg,length)=>circuit.readI2C(addr,reg,length),
   readDistance:(trigger,echo)=>{syncRoverSensor();return circuit.readDistance(trigger,echo);},
   getArena:()=>roverWorld.getArena(),
+  cameraFrame:()=>{const frame=renderCameraFrame(roverWorld);if(!frame)throw new Error('当前实验没有小车场景，无法读取车载摄像头。');return frame;},
+  cameraQRText:()=>qrTextInView(roverWorld),
   showPath:path=>{roverWorld.setPath(path);dirty=true;},
   arenaStatus:text=>{roverWorld.setStatus(text);dirty=true;},
   log:message=>addLog(String(message),runner.lastError?'error':'normal'),
@@ -334,15 +337,22 @@ function renderRover(){
   $('roverPosition').textContent=`${roverWorld.x.toFixed(0)} / ${roverWorld.y.toFixed(0)} cm`;
   $('roverCollisions').textContent=`${roverWorld.collisionCount} 次`;
   $('roverStatus').textContent=roverBindingError()||(programState==='error'?'程序已停止，请查看运行输出中的错误。':result?.fault?'接线异常：小车已停止，请查看接线检查。':roverWorld.status);
-  if(runner.running&&roverWorld.status==='点击运行，观察程序控制小车。'&&!roverBindingError()&&!result?.fault)$('roverStatus').textContent=c.scenario==='avoid'?'程序正在读取距离，并控制前进或转向。':c.scenario==='drive'?'差速程序正在依次控制前进、转向与后退。':'正在准备地图与寻路数据。';
-  $('roverPathCount').textContent=roverWorld.path.length?`${roverWorld.path.length} 个航点`:c.scenario==='path'?'尚未规划':'轮速驱动';
-  $('roverScope').textContent=c.scenario==='path'?'已知地图 + 理想定位。蓝线由 Python 的 A* 计算，橙线来自电机实际驱动；本课不包含 SLAM。':'距离随场景变化；轮速是简化控制效果。正值前进、负值后退，不模拟真实电流和惯性。';
+  if(runner.running&&roverWorld.status==='点击运行，观察程序控制小车。'&&!roverBindingError()&&!result?.fault)$('roverStatus').textContent=c.scenario==='avoid'?'程序正在读取距离，并控制前进或转向。':c.scenario==='drive'?'差速程序正在依次控制前进、转向与后退。':c.scenario==='line'?'程序正在读取车载相机画面，修正左右轮速。':'正在准备地图与寻路数据。';
+  $('roverPathCount').textContent=roverWorld.path.length?`${roverWorld.path.length} 个航点`:c.scenario==='path'?'尚未规划':c.scenario==='line'?'视觉巡线':'轮速驱动';
+  $('roverScope').textContent=c.scenario==='path'?'已知地图 + 理想定位。蓝线由 Python 的 A* 计算，橙线来自电机实际驱动；本课不包含 SLAM。':c.scenario==='line'?'画面由小车前方的虚拟相机生成；黑线位置来自画面，轮速由 Python 计算。不模拟真实光学、图像传感器或二维码硬件。':'距离随场景变化；轮速是简化控制效果。正值前进、负值后退，不模拟真实电流和惯性。';
   $('roverEditHint').textContent={observe:c.scenario==='path'?`终点：第 ${c.goal.row+1} 行 / 第 ${c.goal.col+1} 列`:'运行后观察距离和轮速',goal:'点击空地设置终点，再运行',obstacle:'点击格子切换障碍，再运行'}[roverEditMode];
   document.querySelectorAll('[data-rover-mode]').forEach(b=>{b.classList.toggle('active',b.dataset.roverMode===roverEditMode);b.hidden=b.dataset.roverMode==='goal'&&c.scenario!=='path';});
   document.querySelectorAll('[data-rover-pane]').forEach(b=>{const active=b.dataset.roverPane===roverPane;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active));});
   $('roverDrivePane').hidden=roverPane!=='drive';$('roverWiringPane').hidden=roverPane!=='wiring';
   document.querySelectorAll('[data-rover-command]').forEach(b=>b.classList.toggle('running',runtimeMode==='manual'&&runner.running&&b.dataset.roverCommand===manualAction));
   if(roverPane==='wiring'&&benchView==='rover')renderRoverWiring();
+  const cameraBox=$('roverCameraBox');if(cameraBox){cameraBox.hidden=c.scenario!=='line';if(!cameraBox.hidden)drawCameraView();}
+}
+function drawCameraView(){
+  const canvas=$('roverCameraCanvas');if(!canvas)return;
+  const frame=renderCameraFrame(roverWorld);if(!frame)return;
+  canvas.width=frame.width;canvas.height=frame.height;
+  canvas.getContext('2d').putImageData(new ImageData(frame.data,frame.width,frame.height),0,0);
 }
 
 function readRoverControls(){
@@ -763,7 +773,7 @@ function press(id,value){const c=project.components.find(c=>c.id===id&&c.type===
 
 function openDialog(title,body,eyebrow='PI LAB'){$('dialogTitle').textContent=title;$('dialogEyebrow').textContent=eyebrow;$('dialogBody').innerHTML=body;$('infoDialog').showModal();}
 function showGuide(){openDialog(lesson.title,`<p>${escapeHTML(lesson.subtitle)}</p><h3>这一课学什么</h3><ul>${lesson.goals.map(g=>`<li>${escapeHTML(g)}</li>`).join('')}</ul><h3>动手做一遍</h3><ol class="guide-steps">${lesson.steps.map(s=>`<li>${escapeHTML(s)}</li>`).join('')}</ol><h3>它为什么这样工作</h3><p>${escapeHTML(lesson.explanation)}</p><h3>迁移到真实树莓派</h3><div class="note">${escapeHTML(lesson.realWorld)}</div>`,lesson.concept);}
-function showHelp(){openDialog('这台实验室能模拟什么',`<p>Pi Lab 是你的 <strong>树莓派 4B / Pi 5 · GPIO 学习实验台</strong>。你可以修改接线和 Python 代码，观察引脚电平、元件状态与错误诊断。</p><table><thead><tr><th>已实现</th><th>范围</th></tr></thead><tbody><tr><td>40 针排针</td><td>物理针脚 / BCM 编号、电源、地与复用功能查询</td></tr><tr><td>Python 教学运行器</td><td>直接解释当前代码，支持所列的 gpiozero、RPi.GPIO 和 smbus2 子集</td></tr><tr><td>电路模型</td><td>数字 GPIO、LED / RGB LED、电阻 / 二极管、按钮 / 开关、电位器 / 光敏电阻、PWM 平均效果、舵机与 NPN 低侧开关</td></tr><tr><td>小车与寻路</td><td>TB6612、电池、直流电机、超声波测距；差速控制、反应避障、Python A* 已知地图导航</td></tr><tr><td>机械与生活应用</td><td>独立 5V 供电、机械夹爪、按钮夹爪、感应道闸、双轴云台、光控夜灯、门磁报警、RGB 混色</td></tr><tr><td>I²C 入门</td><td>BME280 芯片 ID、设备接线与地址探测；OLED 接线与地址识别</td></tr></tbody></table><h3>如何切换主板</h3><p>顶部“主板版本”可切换 Raspberry Pi 4B 与 Raspberry Pi 5，使用 4GB 参考配置。切换会停止运行、复位 GPIO 并取消未完成接线，保留元件、导线、代码与参数；可撤销 / 重做。两代共用标准 40 针位置，但 GPIO 控制器、部分复用和实机后端不同。</p><p>打开“主板与实机”查看差异、当前实际直连导线、源码迁移提示和终端命令，也可下载操作说明。官方名称是 Raspberry Pi 5。4GB 只标注目标 RAM 配置，不分配或模拟内存。</p><h3>元件库与接线</h3><p>打开元件库可搜索名称、型号和引脚，按类别筛选。拖入画布可按落点摆放，点击卡片也能添加。直接点击一个引脚开始拉线，再点击另一个引脚完成；Esc 取消。</p><p>“功能模拟”表示有对应教学行为；“接线与识别”仅实现所述身份读取；“接线学习”提供端子和供电练习，显示屏和 NeoPixel 类的新模型尚未实现图像或数据驱动。</p><h3>元件引脚怎么看</h3><p>LED 固定左脚为 ＋ 阳极 A、右脚为 − 阴极 K。NPN 三极管显示左 E 发射极、中 B 基极、右 C 集电极；E 接公共地、B 经电阻接控制信号、C 接负载。三极管不能简单按正负两极理解，实物的排列需要按具体型号数据手册确认。</p><h3>模型边界</h3><p>本版不启动 ARM CPU、Raspberry Pi OS 或 Linux；没有终端 Shell、pip、USB、摄像头、HDMI 输出或完整 SPI / UART 仿真。Python 是明确列出能力的教学子集，不是完整 CPython。电路采用简化模型，不能验证实物的启动电流、功率、温升或精确时序。NPN 本版只支持低侧数字开关，不模拟 PNP、线性放大和高频特性。</p><p>蜂鸣器以图形显示状态。BME280 仅用于识别芯片，OLED 仅用于接线 / 地址实验，不会假装完成未实现的测量或绘图指令。</p><h3>小车场景的边界</h3><p>小车的位置只随实际接线后的电机输出改变。前方测距由场景生成，再通过正确接线的超声波接口读取。A* 代码运行在编辑器中；pi_lab.arena 提供已知地图与理想位置，不代表真实硬件已经具备定位、SLAM 或相机识别。场景未模拟惯性、轮胎打滑、供电衰减与精确超声脉冲时序。</p><h3>机械与应用场景的边界</h3><p>机构姿态只随实际接线的舵机输出变化。试动通过生成的 Python 控制 GPIO；完成后保持目标，点击停止释放输出。0–180° 是教学映射，真实舵机需校准。夹爪物块只作几何参照，不反馈阻挡、夹紧力或抓取成功；断电保留图上姿态不表示实物可保持负载。光照滑块不代表 lux 或 ADC，云台不模拟摄像头画面。</p><h3>你的项目保存在什么地方</h3><p>主板版本、代码、接线、地图、参数和手动学习进度自动保存在<strong>当前浏览器</strong>。每门课程保留自己的草稿。导出项目会下载 JSON，导入可在另一台电脑继续；下载 .py 只包含当前代码。应用的源代码已独立保存，实验数据不会自动同步到其他浏览器。</p><h3>实物接线需要核对</h3><p>树莓派 GPIO 使用 3.3V 逻辑，不耐 5V。给电机和较大负载选择独立驱动与合适电源，并共地；GPIO 本身没有通用模拟电压输入，模拟传感器需要外接 ADC。</p><h3>下载与自行运行</h3><p><a href="https://github.com/apple1day/pi_study" target="_blank" rel="noopener noreferrer">GitHub 源码仓库</a>包含完整网页源码、${LESSONS.length} 个课程、测试和中文文档。可以<a href="https://github.com/apple1day/pi_study/archive/refs/heads/main.zip" target="_blank" rel="noopener noreferrer">下载 main 分支源码 ZIP</a>，解压后按 README 启动本地 HTTP 服务。</p><h3>官方参考</h3><ul>${SOURCES.map(s=>`<li><a href="${escapeHTML(s.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(s.title||s.label||s.name)}</a></li>`).join('')}</ul>`,'范围与原理');}
+function showHelp(){openDialog('这台实验室能模拟什么',`<p>Pi Lab 是你的 <strong>树莓派 4B / Pi 5 · GPIO 学习实验台</strong>。你可以修改接线和 Python 代码，观察引脚电平、元件状态与错误诊断。</p><table><thead><tr><th>已实现</th><th>范围</th></tr></thead><tbody><tr><td>40 针排针</td><td>物理针脚 / BCM 编号、电源、地与复用功能查询</td></tr><tr><td>Python 教学运行器</td><td>直接解释当前代码，支持所列的 gpiozero、RPi.GPIO 和 smbus2 子集</td></tr><tr><td>电路模型</td><td>数字 GPIO、LED / RGB LED、电阻 / 二极管、按钮 / 开关、电位器 / 光敏电阻、PWM 平均效果、舵机与 NPN 低侧开关</td></tr><tr><td>小车与寻路</td><td>TB6612、电池、直流电机、超声波测距；差速控制、反应避障、Python A* 已知地图导航</td></tr><tr><td>机械与生活应用</td><td>独立 5V 供电、机械夹爪、按钮夹爪、感应道闸、双轴云台、光控夜灯、门磁报警、RGB 混色</td></tr><tr><td>视觉巡线</td><td>车载虚拟相机 pi_lab.camera：画面、黑线位置、色块与二维码读数，配合差速控制完成巡线</td></tr><tr><td>I²C 入门</td><td>BME280 芯片 ID、设备接线与地址探测；OLED 接线与地址识别</td></tr></tbody></table><h3>如何切换主板</h3><p>顶部“主板版本”可切换 Raspberry Pi 4B 与 Raspberry Pi 5，使用 4GB 参考配置。切换会停止运行、复位 GPIO 并取消未完成接线，保留元件、导线、代码与参数；可撤销 / 重做。两代共用标准 40 针位置，但 GPIO 控制器、部分复用和实机后端不同。</p><p>打开“主板与实机”查看差异、当前实际直连导线、源码迁移提示和终端命令，也可下载操作说明。官方名称是 Raspberry Pi 5。4GB 只标注目标 RAM 配置，不分配或模拟内存。</p><h3>元件库与接线</h3><p>打开元件库可搜索名称、型号和引脚，按类别筛选。拖入画布可按落点摆放，点击卡片也能添加。直接点击一个引脚开始拉线，再点击另一个引脚完成；Esc 取消。</p><p>“功能模拟”表示有对应教学行为；“接线与识别”仅实现所述身份读取；“接线学习”提供端子和供电练习，显示屏和 NeoPixel 类的新模型尚未实现图像或数据驱动。</p><h3>元件引脚怎么看</h3><p>LED 固定左脚为 ＋ 阳极 A、右脚为 − 阴极 K。NPN 三极管显示左 E 发射极、中 B 基极、右 C 集电极；E 接公共地、B 经电阻接控制信号、C 接负载。三极管不能简单按正负两极理解，实物的排列需要按具体型号数据手册确认。</p><h3>模型边界</h3><p>本版不启动 ARM CPU、Raspberry Pi OS 或 Linux；没有终端 Shell、pip、USB、HDMI 输出或完整 SPI / UART 仿真。车载摄像头是教学虚拟相机（pi_lab.camera），渲染小车前方的场景并给出简化读数，不模拟真实光学、图像传感器或二维码硬件。Python 是明确列出能力的教学子集，不是完整 CPython。电路采用简化模型，不能验证实物的启动电流、功率、温升或精确时序。NPN 本版只支持低侧数字开关，不模拟 PNP、线性放大和高频特性。</p><p>蜂鸣器以图形显示状态。BME280 仅用于识别芯片，OLED 仅用于接线 / 地址实验，不会假装完成未实现的测量或绘图指令。</p><h3>小车场景的边界</h3><p>小车的位置只随实际接线后的电机输出改变。前方测距由场景生成，再通过正确接线的超声波接口读取。A* 代码运行在编辑器中；pi_lab.arena 提供已知地图与理想位置，不代表真实硬件已经具备定位、SLAM 或相机识别。视觉巡线课的 pi_lab.camera 画面同样来自教学渲染，不是摄像头驱动。场景未模拟惯性、轮胎打滑、供电衰减与精确超声脉冲时序。</p><h3>机械与应用场景的边界</h3><p>机构姿态只随实际接线的舵机输出变化。试动通过生成的 Python 控制 GPIO；完成后保持目标，点击停止释放输出。0–180° 是教学映射，真实舵机需校准。夹爪物块只作几何参照，不反馈阻挡、夹紧力或抓取成功；断电保留图上姿态不表示实物可保持负载。光照滑块不代表 lux 或 ADC，云台不模拟摄像头画面。</p><h3>你的项目保存在什么地方</h3><p>主板版本、代码、接线、地图、参数和手动学习进度自动保存在<strong>当前浏览器</strong>。每门课程保留自己的草稿。导出项目会下载 JSON，导入可在另一台电脑继续；下载 .py 只包含当前代码。应用的源代码已独立保存，实验数据不会自动同步到其他浏览器。</p><h3>实物接线需要核对</h3><p>树莓派 GPIO 使用 3.3V 逻辑，不耐 5V。给电机和较大负载选择独立驱动与合适电源，并共地；GPIO 本身没有通用模拟电压输入，模拟传感器需要外接 ADC。</p><h3>下载与自行运行</h3><p><a href="https://github.com/apple1day/pi_study" target="_blank" rel="noopener noreferrer">GitHub 源码仓库</a>包含完整网页源码、${LESSONS.length} 个课程、测试和中文文档。可以<a href="https://github.com/apple1day/pi_study/archive/refs/heads/main.zip" target="_blank" rel="noopener noreferrer">下载 main 分支源码 ZIP</a>，解压后按 README 启动本地 HTTP 服务。</p><h3>官方参考</h3><ul>${SOURCES.map(s=>`<li><a href="${escapeHTML(s.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(s.title||s.label||s.name)}</a></li>`).join('')}</ul>`,'范围与原理');}
 function showAPI(){
   const sections=[['syntax','语法'],['gpiozero','gpiozero'],['gpio','RPi.GPIO'],['i2c','smbus2 / I²C'],['math','math 数学函数'],['arena','pi_lab 小车场景（模拟专用）'],['unsupported','暂不支持']];
   openDialog('Python 教学子集',`<p>${escapeHTML(API_SUPPORTED.description||'本运行器支持下列教学语法。未支持的语法和库会给出带行号的错误。')}</p>${sections.map(([key,title])=>`<h3>${title}</h3><ul>${(Array.isArray(API_SUPPORTED[key])?API_SUPPORTED[key]:[]).map(s=>`<li>${escapeHTML(s)}</li>`).join('')}</ul>`).join('')}<h3>编号示例</h3><pre>from gpiozero import LED\nled = LED(17)   # BCM 17，也就是物理针脚 11\nled.on()</pre><p>运行时编辑代码，按钮会变成「重新运行」。点击后，新代码从头执行。暂停和继续会保留原程序进度。</p>`,'运行器说明');

@@ -71,3 +71,11 @@
   .side-bottom .progress-caption,.side-bottom .progress-track{display:none}
   .sidebar .side-bottom{padding:8px 12px}
 }
+
+.rover-camera-box{display:flex;align-items:center;gap:16px;margin-top:10px;padding:11px 13px;border:1px solid #d2dfd0;border-radius:9px;background:#f0f5ec;flex-wrap:wrap}
+.rover-camera-head{display:flex;flex-direction:column;gap:3px;min-width:150px}
+.rover-camera-head strong{font-size:14px;font-weight:650;color:#315b46}
+.rover-camera-head span{font:10px var(--mono);letter-spacing:1.2px;color:#779489}
+.rover-camera-box canvas{width:264px;height:198px;border:1px solid #c9d6cc;border-radius:6px;background:#eef2ea;image-rendering:pixelated;flex:none}
+.rover-camera-box .rover-control-note{flex:1;min-width:230px;margin:0;font-size:12.5px}
+@media(max-width:650px){.rover-camera-box{gap:10px;padding:9px}.rover-camera-box canvas{width:100%;height:auto}}

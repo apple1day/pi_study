@@ -48,7 +48,7 @@ Pi Lab 在浏览器中使用 JavaScript 词法分析器、语法分析器和解�
 | 循环 | `while 条件:`、`for x in range(...):`；也可遍历列表或字符串 | 无循环 `else`、迭代器协议和生成器表达式 |
 | 循环控制 | `break`、`continue`、`pass` | `break/continue` 只能在循环内 |
 | 调用 | 位置参数、关键字参数、方法调用 | 无 `*args`、`**kwargs` 展开 |
-| 导入 | `import time`、`import RPi.GPIO as GPIO`、`from gpiozero import Motor, Robot`、`from math import atan2`、`from pi_lab import arena`、导入别名 | 模块仅限本文列出的白名单；无 `import *` |
+| 导入 | `import time`、`import RPi.GPIO as GPIO`、`from gpiozero import Motor, Robot`、`from math import atan2`、`from pi_lab import arena`、`from pi_lab import camera`、导入别名 | 模块仅限本文列出的白名单；无 `import *` |
 
 带逗号的括号表达式会被当前解析器表示成列表，不构成独立、不可变的 Python tuple 类型；课程代码统一使用列表。
 
@@ -603,6 +603,29 @@ show_path([[arena.row, arena.col]])
 真正的 A* 在 [rover-lessons.js](../dist/rover-lessons.js) 的 Python 源码里使用列表执行。搜索完成后，代码通过 `Robot` 控制 GPIO；场景根据连接后的电机输出更新位置。路径显示、传感器读取和电机控制是分别实现的接口。
 
 编辑障碍或目标会先停止当前程序，随后重新运行时再次取得地图与起点。当前课程没有实现行驶中的动态建图、定位误差估计、地图更新后自动重规划或 SLAM。
+
+### 车载虚拟相机
+
+```python
+from pi_lab import camera
+
+cx = camera.line_center()          # 黑线在画面中的水平位置：0 最左、1 最右；看不到线时为 None
+color = camera.average_color(0.0, 0.0, 1.0, 1.0)   # 区域平均 [r, g, b]，每通道 0–255 整数
+blob = camera.blob_center(255, 0, 0, 60)           # 红色色块质心 [x, y]，0–1；找不到为 None
+text = camera.qr_text()            # 画面内二维码文本；没有可见二维码时为 None
+bright = camera.luminance()        # 画面整体亮度，0 全黑、1 全白
+```
+
+| 成员 | 含义 |
+| --- | --- |
+| `width`、`height` | 虚拟画面分辨率，当前为 96 × 72 |
+| `luminance()` | 全画面平均亮度，0–1 |
+| `average_color(x1, y1, x2, y2)` | 归一化区域（0–1）内的平均颜色，返回 `[r, g, b]` 0–255 整数；要求 `x1 < x2` 且 `y1 < y2` |
+| `line_center()` | 画面下方区域里深色黑线的水平位置，0–1；找不到返回 `None` |
+| `blob_center(r, g, b, tolerance)` | 与给定颜色（0–255）在容差内的像素质心 `[x, y]`，0–1；像素过少返回 `None` |
+| `qr_text()` | 完全进入画面的第一个二维码标记的文本，否则 `None` |
+
+`pi_lab.camera` 是第 19 课视觉巡线场景专用的教学接口：小车前方的地面、轨道黑线、障碍格与二维码标记按理想几何投影渲染成画面，再给出上述简化读数。它不启动摄像头、不做真实光学成像或解码，也不能在真实树莓派上导入。没有加载小车场景或场景不含相机模型时，任何读取都会报错；二维码只有在场景配置了标记（`rover.qr`）时才有意义。实机对应物是摄像头采集加图像处理（如 OpenCV 的 `cv2.inRange` 与质心计算），左右轮速的修正逻辑可以原样迁移。
 
 ## 10. 错误与行号
 

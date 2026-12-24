@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#12251e">
   <title>Pi Lab · 树莓派 4B / Pi 5 元件实验台</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23168663'/%3E%3Cpath d='M18 45V20h14a8 8 0 0 1 0 16H18m26-16v25' fill='none' stroke='white' stroke-width='6'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./styles.css?v=1.5.1">
+  <link rel="stylesheet" href="./styles.css?v=1.6.0">
 </head>
 <body>
   <header class="topbar">
@@ -38,6 +38,11 @@
             <div id="roverDrivePane" role="tabpanel" aria-labelledby="roverDriveTab">
             <div class="rover-tools" aria-label="场景编辑"><button data-rover-mode="observe" class="active">观察</button><button data-rover-mode="goal">设置终点</button><button data-rover-mode="obstacle">编辑障碍</button><span id="roverEditHint">运行后观察距离和轮速</span></div>
             <div class="rover-map-wrap"><svg id="roverSvg" role="group" aria-label="小车、障碍物、规划路线与实际轨迹" viewBox="-4 -4 308 208"></svg></div>
+            <div id="roverCameraBox" class="rover-camera-box" hidden aria-label="虚拟车载摄像头画面">
+              <div class="rover-camera-head"><strong>车载摄像头画面</strong><span>pi_lab.camera · 教学虚拟相机</span></div>
+              <canvas id="roverCameraCanvas" width="96" height="72" role="img" aria-label="小车前方的虚拟画面，黑线为轨道，白色方块为二维码标记"></canvas>
+              <p class="rover-control-note">画面由小车前方的虚拟相机生成。camera.line_center() 返回黑线在画面中的水平位置（0 最左、1 最右），看不到线时返回 None；camera.qr_text() 读取进入画面的二维码文本。</p>
+            </div>
             <div class="rover-legend"><span><i class="planned"></i>规划路线</span><span><i class="travelled"></i>实际轨迹</span><span><i class="sonar"></i>前方测距</span><span id="roverPathCount">尚未规划</span></div>
             <div class="rover-telemetry"><div><span>前方距离</span><strong id="roverDistance">—</strong></div><div><span>左轮 / 右轮</span><strong id="roverWheels">0% / 0%</strong></div><div><span>位置 x / y</span><strong id="roverPosition">—</strong></div><div><span>碰撞接触</span><strong id="roverCollisions">0 次</strong></div></div>
             <p id="roverStatus" class="rover-status" role="status">点击运行，观察程序控制小车。</p><p id="roverScope" class="rover-scope"></p>
@@ -117,6 +122,6 @@
   <dialog id="infoDialog"><div class="dialog-header"><div><span class="eyebrow" id="dialogEyebrow">PI LAB</span><h2 id="dialogTitle">实验指南</h2></div><button id="closeDialog" aria-label="关闭">×</button></div><div id="dialogBody"></div></dialog>
   <div id="toast" role="status" hidden></div>
   <noscript>此实验台需要浏览器启用 JavaScript。</noscript>
-  <script type="module" src="./app.js?v=1.5.1"></script>
+  <script type="module" src="./app.js?v=1.6.0"></script>
 </body>
 </html>

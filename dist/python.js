@@ -4,6 +4,8 @@
  * Cooperative generators keep even a `while True: pass` program interruptible.
  */
 
+import { CAMERA_VIEW, frameLuminance, frameAverageColor, frameLineCenter, frameBlobCenter } from './camera-bridge.js?v=1.6.0';
+
 export const API_SUPPORTED = Object.freeze({
   title: 'Python 教学子集',
   description: '本地解释受支持的 Python 语法并驱动虚拟 GPIO；不启动 Linux，不执行任意 Python 包。',
@@ -13,6 +15,7 @@ export const API_SUPPORTED = Object.freeze({
   i2c: ['SMBus(1)', 'read_byte / write_quick（地址探测）', 'read_byte_data / read_i2c_block_data（由元件模型提供的寄存器）'],
   math: ['pi、tau、e', 'sin、cos、tan、atan2、sqrt、hypot、floor、ceil、radians、degrees'],
   arena: ['pi_lab.arena：只读动态 grid、rows、cols、goal_row、goal_col、x、y、heading、row、col、cell_size', 'arena.show_path / show_path、arena.status / status；仅显示 Python 提供的路径和文字', 'pi_lab 是模拟器教学真值接口，不是实物树莓派定位、传感器或自动路径规划库'],
+  camera: ['pi_lab.camera：width、height；luminance、average_color(x1,y1,x2,y2)、line_center、blob_center(r,g,b,tolerance)、qr_text', '画面来自小车场景前方的虚拟相机；line_center / blob_center 返回 0–1 归一化位置，看不到目标时返回 None', '这是教学视觉接口，不是真实图像传感器、OpenCV 或 pi_camera 库'],
   unsupported: ['def / class', '异常捕获 try / except', '回调 when_pressed', '任意 pip 包、文件、网络或操作系统访问', '列表推导式和 f-string'],
 });
 
@@ -563,6 +566,10 @@ export class PythonRunner {
         return name === 'distance' ? distance : name === 'value' ? distance / object.maxDistance : name === 'in_range' ? distance <= object.threshold : distance > object.threshold;
       }
       if (own(object.methods, name)) return object.methods[name];
+    } else if (object?.tag === 'camera') {
+      if (name === 'width') return CAMERA_VIEW.width;
+      if (name === 'height') return CAMERA_VIEW.height;
+      if (own(object.methods, name)) return object.methods[name];
     } else if (object?.tag === 'arena') {
       if (own(object.methods, name)) return object.methods[name];
       return this.arenaAttribute(name);
@@ -751,6 +758,53 @@ export class PythonRunner {
     });
     return { tag: 'arena', name: 'pi_lab.arena', methods };
   }
+  cameraFrame() {
+    if (typeof this.callbacks.cameraFrame !== 'function') this.fail('pi_lab.camera 需要已加载的小车场景；当前没有场景。');
+    let frame;
+    try { frame = this.callbacks.cameraFrame(); }
+    catch (error) { this.fail(error?.message || '无法读取车载摄像头画面。'); }
+    if (!frame || typeof frame !== 'object' || !Number.isSafeInteger(frame.width) || !Number.isSafeInteger(frame.height) || frame.width < 1 || frame.height < 1 || !frame.data || frame.data.length !== frame.width * frame.height * 4) this.fail('摄像头模型没有返回有效的画面。');
+    return frame;
+  }
+  createCamera() {
+    const methods = Object.create(null);
+    methods.luminance = native('camera.luminance', (a, k) => {
+      this.args(a, k, []);
+      return frameLuminance(this.cameraFrame());
+    });
+    methods.average_color = native('camera.average_color', (a, k) => {
+      const p = this.args(a, k, ['x1', 'y1', 'x2', 'y2']);
+      for (const key of ['x1', 'y1', 'x2', 'y2']) {
+        const value = this.number(this.require(p[key], key), key);
+        if (value < 0 || value > 1) this.fail('average_color 的区域坐标应在 0 到 1 之间。', 'ValueError');
+      }
+      if (p.x1 >= p.x2 || p.y1 >= p.y2) this.fail('average_color 的区域需要 x1 < x2 且 y1 < y2。', 'ValueError');
+      return frameAverageColor(this.cameraFrame(), p.x1, p.y1, p.x2, p.y2);
+    });
+    methods.line_center = native('camera.line_center', (a, k) => {
+      this.args(a, k, []);
+      return frameLineCenter(this.cameraFrame());
+    });
+    methods.blob_center = native('camera.blob_center', (a, k) => {
+      const p = this.args(a, k, ['r', 'g', 'b', 'tolerance'], { tolerance: 60 });
+      for (const key of ['r', 'g', 'b', 'tolerance']) {
+        const value = this.number(this.require(p[key], key), key);
+        if (value < 0 || value > 255) this.fail('blob_center 的颜色与容差应在 0 到 255 之间。', 'ValueError');
+      }
+      return frameBlobCenter(this.cameraFrame(), p.r, p.g, p.b, p.tolerance);
+    });
+    methods.qr_text = native('camera.qr_text', (a, k) => {
+      this.args(a, k, []);
+      if (typeof this.callbacks.cameraQRText !== 'function') this.fail('当前场景没有二维码模型。');
+      let text;
+      try { text = this.callbacks.cameraQRText(); }
+      catch (error) { this.fail(error?.message || '无法读取车载二维码画面。'); }
+      if (text === null) return null;
+      if (typeof text !== 'string' || !text.length) this.fail('二维码模型返回了无效内容。');
+      return text;
+    });
+    return { tag: 'camera', name: 'pi_lab.camera', methods };
+  }
   createDevice(kind, args, kwargs) {
     const button = kind === 'Button', servo = kind === 'Servo';
     const names = button ? ['pin','pull_up','active_state','bounce_time','hold_time','hold_repeat'] : servo ? ['pin','initial_value','min_pulse_width','max_pulse_width','frame_width'] : kind === 'PWMLED' ? ['pin','active_high','initial_value','frequency'] : ['pin','active_high','initial_value'];
@@ -828,6 +882,7 @@ export class PythonRunner {
       return value;
     });
     const arena = this.createArena();
+    const camera = this.createCamera();
     const zero = Object.create(null);
     for (const kind of ['LED','PWMLED','Button','Buzzer','Servo','DigitalOutputDevice']) zero[kind]=native(kind,(a,k)=>this.createDevice(kind,a,k));
     zero.Motor = native('Motor', (a, k) => this.createMotor(a, k));
@@ -857,6 +912,6 @@ export class PythonRunner {
       const read=(address,register,length)=>{const addr=check(address);const reg=this.integer(register,'寄存器');const len=this.integer(length,'读取长度');if(reg<0||reg>255||len<1||len>32)this.fail('寄存器范围 0–255，读取长度范围 1–32。','ValueError');const result=this.callbacks.readI2C?.(addr,reg,len);if(result===undefined||result===null)this.fail('此元件模型未实现该寄存器读取。','OSError');return Array.isArray(result)||ArrayBuffer.isView(result)?Array.from(result):[result];};
       return {tag:'bus',members:{read_byte:native('SMBus.read_byte',(a,k)=>{const p=this.args(a,k,['i2c_addr']);check(this.require(p.i2c_addr,'i2c_addr'));return 0;}),write_quick:native('SMBus.write_quick',(a,k)=>{const p=this.args(a,k,['i2c_addr']);check(this.require(p.i2c_addr,'i2c_addr'));}),read_byte_data:native('SMBus.read_byte_data',(a,k)=>{const p=this.args(a,k,['i2c_addr','register']);return read(this.require(p.i2c_addr,'i2c_addr'),this.require(p.register,'register'),1)[0];}),read_i2c_block_data:native('SMBus.read_i2c_block_data',(a,k)=>{const p=this.args(a,k,['i2c_addr','register','length']);return read(this.require(p.i2c_addr,'i2c_addr'),this.require(p.register,'register'),this.require(p.length,'length'));}),close:native('SMBus.close',(a,k)=>{this.args(a,k,[]);closed=true;})}};
     });
-    return {time,math:moduleObject('math',mathMembers),pi_lab:moduleObject('pi_lab',{arena,show_path:arena.methods.show_path,status:arena.methods.status}),gpiozero:moduleObject('gpiozero',zero),'RPi.GPIO':moduleObject('RPi.GPIO',gpio),smbus2:moduleObject('smbus2',{SMBus}),smbus:moduleObject('smbus',{SMBus})};
+    return {time,math:moduleObject('math',mathMembers),pi_lab:moduleObject('pi_lab',{arena,camera,show_path:arena.methods.show_path,status:arena.methods.status}),gpiozero:moduleObject('gpiozero',zero),'RPi.GPIO':moduleObject('RPi.GPIO',gpio),smbus2:moduleObject('smbus2',{SMBus}),smbus:moduleObject('smbus',{SMBus})};
   }
 }

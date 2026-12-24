@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { PythonRunner, API_SUPPORTED, PythonError } from '../dist/python.js';
 
 const source = await readFile(new URL('../dist/python.js', import.meta.url), 'utf8');
-const { PythonRunner, API_SUPPORTED, PythonError } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 
 function fixture(extra = {}) {
   const outputs = new Map(), configs = new Map(), readings = new Map(), logs = [], stops = [], lines = [];

@@ -1,10 +1,10 @@
-# 十八个 GPIO、小车与机械场景实验的学习指南
+# 十九个 GPIO、小车、机械与视觉场景实验的学习指南
 
 这些实验面向树莓派 4B / Pi 5 共同的标准 40 针接口。接线图使用**物理针脚号**，`gpiozero` 的整数参数使用 **BCM GPIO 号**。例如 `LED(17)` 控制 GPIO17，它位于两代的物理第 11 针；物理第 17 针实际是 3.3V 电源。
 
 顶部“主板版本”可切换两代，课程接线与源码保持相同；切换停止 GPIO 输出，点击运行重新开始。课程切换和重置本课沿用当前板型。准备实物时，在“主板与实机”查看当前排针直连表与软件提示，尤其区分 Pi 5 的 RP1 / lgpio 后端和 UART 默认设备；详见 [BOARD_COMPARISON.md](BOARD_COMPARISON.md)。
 
-前八课的默认接线与完整代码以 [dist/lessons.js](../dist/lessons.js) 为准，第九至十一课见 [dist/rover-lessons.js](../dist/rover-lessons.js)，第十二至十八课见 [dist/practical-lessons.js](../dist/practical-lessons.js)。元件端子、引脚映射与电路规则见 [dist/simulator.js](../dist/simulator.js)；编号和实物注意事项见 [HARDWARE.md](HARDWARE.md)，小车完整原理见 [ROVER_GUIDE.md](ROVER_GUIDE.md)。
+前八课的默认接线与完整代码以 [dist/lessons.js](../dist/lessons.js) 为准，第九至十一课与第十九课见 [dist/rover-lessons.js](../dist/rover-lessons.js)，第十二至十八课见 [dist/practical-lessons.js](../dist/practical-lessons.js)。元件端子、引脚映射与电路规则见 [dist/simulator.js](../dist/simulator.js)；编号和实物注意事项见 [HARDWARE.md](HARDWARE.md)，小车完整原理见 [ROVER_GUIDE.md](ROVER_GUIDE.md)，虚拟相机边界见 [PYTHON_API.md](PYTHON_API.md) 与 [SIMULATION_LIMITS.md](SIMULATION_LIMITS.md)。
 
 ## 开始前的操作约定
 
@@ -48,6 +48,7 @@
 | 智能夜灯：光暗自动开关 | `night_light` | 光敏分压、数字判断 | GPIO27 输入，GPIO17 输出 |
 | 门磁报警：开门亮灯提示 | `door_alarm` | 保持输入、状态语义、两路输出 | GPIO27 输入，LED 17、蜂鸣器 22 |
 | RGB 情景灯：三路亮度混色 | `rgb_mixer` | 三路 PWM、独立限流 | R/G/B 为 GPIO17/27/22 |
+| 视觉巡线小车：车载摄像头 | `rover_line` | 虚拟相机黑线位置、误差修正、终点二维码 | 同一驱动接线，相机由场景渲染 |
 
 ## 1. 第一颗闪烁的 LED
 
@@ -585,6 +586,37 @@ GPIO Zero 的 `Motor` 在两个方向输入上产生调速值，可选 `enable` 
 这是四脚共阴 RGB，不是 WS2812 或共阳 RGB。当前没有 `RGBLED` 教学类；显示颜色是近似混色，不用于实物色彩校准。
 
 第 12–18 课的参数操作、完整接线解释与迁移边界统一见 [MECHANISMS_AND_SCENARIOS.md](MECHANISMS_AND_SCENARIOS.md)。
+
+## 19. 视觉巡线小车：车载摄像头
+
+### 学习目标
+
+理解 `pi_lab.camera` 的虚拟画面与读数，用画面中心 0.5 与黑线位置做误差修正，让左右轮速变成循线动作，并识别终点二维码完成视觉控制闭环。
+
+### 默认接线
+
+| 起点 | 终点 | 说明 |
+| --- | --- | --- |
+| 物理 11／GPIO17 | `driver1:AIN1` | 左轮前进 |
+| 物理 12／GPIO18 | `driver1:AIN2` | 左轮后退 |
+| 物理 15／GPIO22 | `driver1:BIN1` | 右轮前进 |
+| 物理 16／GPIO23 | `driver1:BIN2` | 右轮后退 |
+| 物理 13／GPIO27 | `driver1:STBY` | 驱动使能 |
+| 独立电池 +/− | `driver1:VM` / 共地 | 电机电源与逻辑共地 |
+
+接线与第 9 课相同；超声波传感器保持连接但本课代码不读取。车载相机不接 GPIO——画面由场景渲染，`pi_lab.camera` 读取的是虚拟读数。
+
+### 操作与观察
+
+1. 运行后观察场地中的虚线取景框与“车载摄像头画面”：黑线是轨道，白色方块是终点二维码 FINISH。
+2. 观察 `err = cx - 0.5` 的误差修正：线偏左时左轮减速右轮加速，小车左转；反向同理。轮速被限制在 0.15–0.6。
+3. 修改修正强度（例如把 `err` 乘 1.5），比较过弯时的摆动；改得过大会冲出画面触发“连续 3 次看不到黑线，停车”。
+4. 导出项目后编辑 `rover.track` 坐标点再导入，画出自己的赛道；`rover.qr` 的 `text` 可改成任意文字，观察终点识别条件。
+5. 把起点朝向改为 180°，观察倒车巡线时的画面翻转。
+
+### 场景与边界
+
+画面是 96×72 的教学渲染：`camera.line_center()` 取画面下方区域的黑线水平位置（0 最左、1 最右，看不到返回 `None`），`camera.qr_text()` 返回完全进入画面的二维码文本。没有真实光学、光照、阴影、噪声或图像传感器；实机巡线需用摄像头加 OpenCV（如 `cv2.inRange` 与按行质心）替换读数来源，左右轮控制逻辑可以迁移。完整接口见 [PYTHON_API.md](PYTHON_API.md)，边界见 [SIMULATION_LIMITS.md](SIMULATION_LIMITS.md)。
 
 ## 建议的复盘方式
 
