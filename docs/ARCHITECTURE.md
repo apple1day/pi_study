@@ -667,9 +667,9 @@ localStorage 键为 `pi-lab-learning-v1`，数据大致为：
 
 第八课的稳定 ID 为 `transistor`，预接线使用 `q1`（`type: 'npn'`）、`rb`（1kΩ 基极电阻）、`r1`（330Ω LED 电阻）和 `led1`。BCM GPIO17 对应 `pi:11`，控制 B；LED 从 3.3V 经电阻接到 C，E 接地。代码仅改变 GPIO 输出，集电极负载状态由同一套电路求值路径得出。
 
-第 9～11 课由 `rover-lessons.js` 提供，稳定 ID 为 `rover_drive/rover_avoid/rover_path`；课程沿用同一驱动/电机/超声波接线，区别在 Python 控制策略和地图。`project.rover` 的电机与传感器 ID 必须与实际实例匹配，不应把场景的速度直接绑定到课程名称或程序变量。
+第 9～12 课由 `rover-lessons.js` 提供，稳定 ID 为 `rover_drive/rover_avoid/rover_path/rover_line`；课程沿用同一驱动/电机/超声波接线，区别在 Python 控制策略、地图或轨道。`rover_line` 额外使用 `project.rover.track` 轨道点与可选的 `project.rover.qr` 二维码标记，画面与读数由 `camera-bridge.js` 的纯函数渲染，不绕过电路。`project.rover` 的电机与传感器 ID 必须与实际实例匹配，不应把场景的速度直接绑定到课程名称或程序变量。
 
-第 12–18 课由 `practical-lessons.js` 提供，稳定 ID 为 `gripper/gripper_buttons/servo_gate/pan_tilt/night_light/door_alarm/rgb_mixer`。机械四课额外使用 `project.mechanism`；夜灯、门磁和 RGB 沿用现有 LDR、保持开关与 RGB 电路模型。新增课程应直接测试 Python 源码与实际接线，不按 lesson ID 返回预定结果。
+第 13–19 课由 `practical-lessons.js` 提供，稳定 ID 为 `gripper/gripper_buttons/servo_gate/pan_tilt/night_light/door_alarm/rgb_mixer`。机械四课额外使用 `project.mechanism`；夜灯、门磁和 RGB 沿用现有 LDR、保持开关与 RGB 电路模型。新增课程应直接测试 Python 源码与实际接线，不按 lesson ID 返回预定结果。
 
 ## 11. 运行与测试
 
