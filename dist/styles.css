@@ -79,3 +79,15 @@
 .rover-camera-box canvas{width:264px;height:198px;border:1px solid #c9d6cc;border-radius:6px;background:#eef2ea;image-rendering:pixelated;flex:none}
 .rover-camera-box .rover-control-note{flex:1;min-width:230px;margin:0;font-size:12.5px}
 @media(max-width:650px){.rover-camera-box{gap:10px;padding:9px}.rover-camera-box canvas{width:100%;height:auto}}
+.board-select{position:relative}
+.board-select-button{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1c352a;border:1px solid #466051;color:#edf4f0;border-radius:6px;padding:8px 12px;font-size:14px;min-width:172px}
+.board-select-button:hover{background:#24432f;border-color:#54775f}
+.board-select-caret{font-size:10px;color:#9db5a4;transition:transform .12s;line-height:1}
+.board-select.open .board-select-caret{transform:rotate(180deg)}
+.board-select-menu{position:absolute;top:calc(100% + 6px);left:0;min-width:100%;background:#10241b;border:1px solid #2c4a39;border-radius:8px;box-shadow:0 14px 34px #00000066;padding:5px;z-index:40}
+.board-select-option{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:9px 12px;border-radius:5px;color:#d8e6dd;font-size:14px;background:transparent}
+.board-select-option small{font-size:11px;color:#7fa08b;font-family:var(--mono)}
+.board-select-option:hover,.board-select-option:focus-visible{background:#1d3b2c;outline:0}
+.board-select-option[aria-checked="true"]{background:#1b8964;color:#eafff3}
+.board-select-option[aria-checked="true"] small{color:#c9eeda}
+.board-select-option[aria-checked="true"]:after{content:'✓';font-size:12px;margin-left:auto}

@@ -7,12 +7,12 @@
   <meta name="theme-color" content="#12251e">
   <title>Pi Lab · 树莓派 4B / Pi 5 元件实验台</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23168663'/%3E%3Cpath d='M18 45V20h14a8 8 0 0 1 0 16H18m26-16v25' fill='none' stroke='white' stroke-width='6'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./styles.css?v=1.6.0">
+  <link rel="stylesheet" href="./styles.css?v=1.6.1">
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="./" aria-label="Pi Lab 首页"><span class="brand-mark">π</span><span>Pi Lab<span class="brand-sub">我的硬件实验台</span></span></a>
-    <div class="board-badge"><label for="boardSelect">主板版本</label><select id="boardSelect" aria-label="主板版本"><option value="pi4b">Raspberry Pi 4B</option><option value="pi5">Raspberry Pi 5</option></select><span id="boardRamBadge" class="ram-badge">4 GB</span><button id="boardCompareBtn" class="board-compare-button">主板对比</button></div>
+    <div class="board-badge"><label for="boardSelectBtn">主板版本</label><div class="board-select" id="boardSelectWrap"><button type="button" class="board-select-button" id="boardSelectBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="boardSelectMenu"><span class="board-select-value" id="boardSelectLabel">Raspberry Pi 4B</span><span class="board-select-caret" aria-hidden="true">▾</span></button><div class="board-select-menu" id="boardSelectMenu" role="listbox" aria-labelledby="boardSelectBtn" hidden></div></div><span id="boardRamBadge" class="ram-badge">4 GB</span><button id="boardCompareBtn" class="board-compare-button">主板对比</button></div>
     <div class="top-actions"><span id="saveStatus" class="save-status">本地自动保存</span><button id="helpBtn" class="top-link">模拟范围</button><button id="exportBtn" class="top-button">导出项目</button><button id="importBtn" class="top-button">导入</button></div>
     <input type="file" id="importFile" accept="application/json,.json" hidden>
   </header>
@@ -122,6 +122,6 @@
   <dialog id="infoDialog"><div class="dialog-header"><div><span class="eyebrow" id="dialogEyebrow">PI LAB</span><h2 id="dialogTitle">实验指南</h2></div><button id="closeDialog" aria-label="关闭">×</button></div><div id="dialogBody"></div></dialog>
   <div id="toast" role="status" hidden></div>
   <noscript>此实验台需要浏览器启用 JavaScript。</noscript>
-  <script type="module" src="./app.js?v=1.6.0"></script>
+  <script type="module" src="./app.js?v=1.6.1"></script>
 </body>
 </html>

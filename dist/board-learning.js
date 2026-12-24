@@ -1,5 +1,5 @@
-import { PINS, COMPONENTS } from './simulator.js?v=1.6.0';
-import { getBoardProfile, boardPinInfo, BOARD_COMPARISON_ROWS, BOARD_SOURCES, hardwareGuidanceForBoard } from './board-profiles.js?v=1.6.0';
+import { PINS, COMPONENTS } from './simulator.js?v=1.6.1';
+import { getBoardProfile, boardPinInfo, BOARD_COMPARISON_ROWS, BOARD_SOURCES, hardwareGuidanceForBoard } from './board-profiles.js?v=1.6.1';
 
 const byPhysical = new Map(PINS.map(pin => [pin.physical, pin]));
 const md = value => String(value ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');

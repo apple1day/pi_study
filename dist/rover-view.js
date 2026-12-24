@@ -1,5 +1,5 @@
 const esc = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-import { CAMERA_VIEW } from './camera-bridge.js?v=1.6.0';
+import { CAMERA_VIEW } from './camera-bridge.js?v=1.6.1';
 
 /** Original SVG view. The renderer never plans a route or changes the vehicle pose. */
 export function roverSceneSVG(world, editMode='observe') {

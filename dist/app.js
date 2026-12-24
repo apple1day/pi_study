@@ -1,20 +1,20 @@
-import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.6.0';
-import { PythonRunner, API_SUPPORTED } from './python.js?v=1.6.0';
-import { LESSONS, SOURCES } from './lessons.js?v=1.6.0';
-import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.6.0';
-import { partIcon } from './part-icons.js?v=1.6.0';
-import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.6.0';
-import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.6.0';
-import { renderCameraFrame, qrTextInView } from './camera-bridge.js?v=1.6.0';
-import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.6.0';
-import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.6.0';
-import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.6.0';
-import { mechanismCommand } from './mechanism-controls.js?v=1.6.0';
-import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.6.0';
+import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.6.1';
+import { PythonRunner, API_SUPPORTED } from './python.js?v=1.6.1';
+import { LESSONS, SOURCES } from './lessons.js?v=1.6.1';
+import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.6.1';
+import { partIcon } from './part-icons.js?v=1.6.1';
+import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.6.1';
+import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.6.1';
+import { renderCameraFrame, qrTextInView } from './camera-bridge.js?v=1.6.1';
+import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.6.1';
+import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.6.1';
+import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.6.1';
+import { mechanismCommand } from './mechanism-controls.js?v=1.6.1';
+import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.6.1';
 
-import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.6.0';
-import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.6.0';
-import { boardConnectionRows, boardGuideMarkdown } from './board-learning.js?v=1.6.0';
+import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.6.1';
+import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.6.1';
+import { boardConnectionRows, boardGuideMarkdown } from './board-learning.js?v=1.6.1';
 
 const $ = id => document.getElementById(id);
 const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -120,13 +120,27 @@ function loadLesson(id,{reset=false}={}){
 
 
 function switchBoard(value){
-  let id;try{id=normalizeBoardId(value);}catch(error){$('boardSelect').value=project.board;toast(error.message);return;}
-  if(id===project.board)return;
+  let id;try{id=normalizeBoardId(value);}catch(error){renderBoardSelect();toast(error.message);return;}
+  if(id===project.board){renderBoardSelect();return;}
   commitPracticeInput();releasePointer();drag=null;finishCatalogDrag();resetRuntime();history();
   project.board=id;pendingEndpoint=null;wirePointer=null;wiringCacheKey='';practiceWiringKey='';boardPanelKey='';
   $('wireHint').textContent='点击引脚开始接线 · Esc 取消';
-  circuit.setProject(project);renderAll();saveNow();
+  circuit.setProject(project);
+  renderBoardSelect();renderHeader();renderCircuit();renderPinout();renderInspector();if(benchView==='board')renderBoardPanel();updateHistoryButtons();
+  saveNow();
   toast(`已切换 ${getBoardProfile(id).shortName}，接线与代码保留，GPIO 已复位。`);
+}
+function renderBoardSelect(){
+  const board=getBoardProfile(project.board);
+  $('boardSelectLabel').textContent=board.shortName;
+  $('boardSelectMenu').innerHTML=BOARD_PROFILES.map(b=>`<button type="button" class="board-select-option" role="option" data-board-option="${b.id}" aria-checked="${b.id===board.id?'true':'false'}" tabindex="${b.id===board.id?'0':'-1'}"><span>${escapeHTML(b.shortName)}</span><small>${escapeHTML(b.ramLabel)}</small></button>`).join('');
+}
+function closeBoardMenu(){if($('boardSelectMenu').hidden)return;$('boardSelectWrap').classList.remove('open');$('boardSelectBtn').setAttribute('aria-expanded','false');$('boardSelectMenu').hidden=true;}
+function toggleBoardMenu(open){
+  $('boardSelectWrap').classList.toggle('open',open);
+  $('boardSelectBtn').setAttribute('aria-expanded',String(open));
+  $('boardSelectMenu').hidden=!open;
+  if(open)$('boardSelectMenu').querySelector('[aria-checked="true"]')?.focus();
 }
 function showBoardPart(id){
   const info=boardPartInfo(project.board,id);if(!info)return;
@@ -519,7 +533,7 @@ function renderPendingWire(){
   const line=wirePointer?`<path d="M${pending.x} ${pending.y}L${wirePointer.x} ${wirePointer.y}" fill="none" stroke="${wireColor}" stroke-width="3" stroke-dasharray="7 5" pointer-events="none"/>`:'';
   $('pendingLayer').innerHTML=`${line}<circle cx="${pending.x}" cy="${pending.y}" r="10" fill="none" stroke="#1d9d70" stroke-width="2" stroke-dasharray="3 3" pointer-events="none"/>`;
 }
-function renderHeader(){const board=getBoardProfile(project.board);$('lessonTitle').textContent=lesson.title;$('lessonSubtitle').textContent=lesson.subtitle;$('lessonMeta').textContent=`${lesson.level}实验 · ${lesson.concept}`;$('boardSelect').value=board.id;$('boardRamBadge').textContent=board.ramLabel;$('boardCanvasLabel').textContent=`${board.shortName} · GPIO 教学模拟`;$('circuitSvg').setAttribute('aria-label',board.shortName+' 和元器件电路接线图');}
+function renderHeader(){const board=getBoardProfile(project.board);$('lessonTitle').textContent=lesson.title;$('lessonSubtitle').textContent=lesson.subtitle;$('lessonMeta').textContent=`${lesson.level}实验 · ${lesson.concept}`;renderBoardSelect();$('boardRamBadge').textContent=board.ramLabel;$('boardCanvasLabel').textContent=`${board.shortName} · GPIO 教学模拟`;$('circuitSvg').setAttribute('aria-label',board.shortName+' 和元器件电路接线图');}
 function setEditor(value){$('codeEditor').value=value;source=value;renderCode();}
 function highlight(code){
   const tokens=/(#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:from|import|as|while|for|in|if|elif|else|True|False|None|and|or|not|break|pass|def|return)\b|\b(?:0x[a-fA-F0-9]+|\d+(?:\.\d+)?)\b|\b(?:print|sleep|range|LED|PWMLED|Button|Servo|Buzzer|SMBus)\b)/g;
@@ -808,7 +822,18 @@ $('circuitTab').onclick=()=>setBenchView('circuit');
 $('pinoutTab').onclick=()=>setBenchView('pinout');
 $('boardTab').onclick=()=>setBenchView('board');
 $('boardCompareBtn').onclick=()=>{setBenchView('board');scrollWorkspaceTo($('boardPanel'));};
-$('boardSelect').onchange=e=>switchBoard(e.target.value);
+$('boardSelectBtn').addEventListener('click',()=>toggleBoardMenu($('boardSelectMenu').hidden));
+$('boardSelectMenu').addEventListener('click',e=>{const item=e.target.closest('[data-board-option]');if(!item)return;closeBoardMenu();$('boardSelectBtn').focus();if(item.dataset.boardOption!==project.board)switchBoard(item.dataset.boardOption);});
+$('boardSelectBtn').addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();toggleBoardMenu(true);}});
+$('boardSelectWrap').addEventListener('keydown',e=>{
+  const open=!$('boardSelectMenu').hidden;if(!open)return;
+  const items=[...$('boardSelectMenu').querySelectorAll('[data-board-option]')];
+  const idx=items.indexOf(document.activeElement);
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();e.stopPropagation();const next=items[(idx+(e.key==='ArrowDown'?1:-1)+items.length)%items.length];next.focus();return;}
+  if(e.key==='Home'||e.key==='End'){e.preventDefault();e.stopPropagation();items[e.key==='Home'?0:items.length-1].focus();return;}
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeBoardMenu();$('boardSelectBtn').focus();return;}
+});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#boardSelectWrap'))closeBoardMenu();});
 $('boardPanel').addEventListener('click',e=>{
   const endpoint=e.target.closest('[data-board-endpoint]');if(endpoint){openWiringEndpoint(endpoint.dataset.boardEndpoint);return;}
   const button=e.target.closest('[data-download-hardware]');if(button){download(`pi-lab-${lesson.id}-${project.board}-hardware.md`,boardGuideMarkdown({project,code:source,lessonTitle:lesson.title}),'text/markdown');toast('已下载当前主板、实际接线与实机操作说明。');}
@@ -915,5 +940,5 @@ function frame(now){
   }
   requestAnimationFrame(frame);
 }
-$('boardSelect').innerHTML=BOARD_PROFILES.map(board=>`<option value="${board.id}">${escapeHTML(board.shortName)}</option>`).join('');
+renderBoardSelect();
 setEditor(source);syncRoverForms();syncMechanismForms();renderAll();saveNow();requestAnimationFrame(frame);
