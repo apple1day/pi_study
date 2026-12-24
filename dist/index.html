@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="description" content="选择树莓派 4B 或 5B，自由添加摄像头、感应器、LED 和电机，保存自己的硬件设计，学习接线与 Python 联动。">
+    <meta name="description" content="选择树莓派 4B 或 Pi 5，设计摄像头接线，使用图片与本机摄像头进行颜色追踪、运动检测和视觉循迹实验。">
   <meta name="theme-color" content="#12251e">
   <title>Pi Lab · 树莓派 4B / Pi 5 元件实验台</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23168663'/%3E%3Cpath d='M18 45V20h14a8 8 0 0 1 0 16H18m26-16v25' fill='none' stroke='white' stroke-width='6'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./styles.css?v=1.7.2">
+  <link rel="stylesheet" href="./styles.css?v=1.8.0">
+    <link rel="stylesheet" href="./vision.css?v=1.8.0">
 </head>
 <body>
   <header class="topbar">
@@ -33,10 +34,11 @@
       </section>
       <section class="lab" aria-label="树莓派模拟实验台">
         <div class="lab-main">
-          <div class="bench-toolbar"><div class="view-tabs"><button id="circuitTab" class="active">电路实验台</button><button id="pinoutTab">40 针引脚图</button><button id="boardTab">主板与实机</button><button id="roverTab" hidden>小车场景</button><button id="practiceTab" hidden>应用场景</button></div><div class="tool-actions"><button id="openPartsBtn" class="add-parts-button" title="打开可拖拽元件库">＋ 元件</button><button id="selectTool" class="icon-button active" title="选择和拖动元件" aria-label="选择工具">选</button><button id="wireTool" class="icon-button" title="依次点击两个接线端子" aria-label="接线工具">线</button><button id="optimizeWiresBtn" class="optimize-wires-button" title="重新布置全部导线，包含手动折点；可撤销，连接端点不变" aria-label="一键优化布线，重新布置全部导线含手动折点，可撤销">一键优化布线</button><span class="tool-divider"></span><button id="undoBtn" class="icon-button" title="撤销接线或元件修改" aria-label="撤销">撤</button><button id="redoBtn" class="icon-button" title="重做" aria-label="重做">复</button><button id="resetBtn" class="text-tool">重置本课</button></div></div>
+          <div class="bench-toolbar"><div class="view-tabs"><button id="circuitTab" class="active">电路实验台</button><button id="pinoutTab">40 针引脚图</button><button id="boardTab">主板与实机</button><button id="visionTab">视觉感知</button><button id="roverTab" hidden>小车场景</button><button id="practiceTab" hidden>应用场景</button></div><div class="tool-actions"><button id="openPartsBtn" class="add-parts-button" title="打开可拖拽元件库">＋ 元件</button><button id="selectTool" class="icon-button active" title="选择和拖动元件" aria-label="选择工具">选</button><button id="wireTool" class="icon-button" title="依次点击两个接线端子" aria-label="接线工具">线</button><button id="optimizeWiresBtn" class="optimize-wires-button" title="重新布置全部导线，包含手动折点；可撤销，连接端点不变" aria-label="一键优化布线，重新布置全部导线含手动折点，可撤销">一键优化布线</button><span class="tool-divider"></span><button id="undoBtn" class="icon-button" title="撤销接线或元件修改" aria-label="撤销">撤</button><button id="redoBtn" class="icon-button" title="重做" aria-label="重做">复</button><button id="resetBtn" class="text-tool">重置本课</button></div></div>
           <div id="canvasWrap" class="canvas-wrap"><div class="canvas-topnote"><span id="boardCanvasLabel" class="model-label">Pi 4B · GPIO 教学模拟</span><span>点击端子接线 · 选中导线可调整折点</span></div><svg id="circuitSvg" viewBox="0 0 1100 650" role="group" aria-label="树莓派4B和元器件电路接线图"><defs><pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#cad4d3"/></pattern><filter id="boardShadow"><feDropShadow dx="0" dy="8" stdDeviation="9" flood-opacity=".16"/></filter><filter id="glow"><feGaussianBlur stdDeviation="5"/></filter></defs><rect width="1100" height="650" fill="url(#grid)"/><g id="boardLayer"></g><g id="cameraLayer"></g><g id="wireLayer"></g><g id="componentLayer"></g><g id="wireHandleLayer"></g><g id="terminalLayer"></g><g id="wireFocusLayer" pointer-events="none" aria-hidden="true"></g><g id="pendingLayer"></g></svg><div class="canvas-bottomnote"><span id="wireHint">点击引脚开始接线 · Esc 取消</span><div class="wire-colors" aria-label="导线颜色"><button data-color="#e8953c" class="selected" style="--wire-color:#e8953c" aria-label="橙色导线"></button><button data-color="#cf5a68" style="--wire-color:#cf5a68" aria-label="红色导线"></button><button data-color="#4b8bb7" style="--wire-color:#4b8bb7" aria-label="蓝色导线"></button><button data-color="#247f66" style="--wire-color:#247f66" aria-label="绿色导线"></button><button data-color="#526171" style="--wire-color:#526171" aria-label="灰色导线"></button></div></div><div id="pinTooltip" class="pin-tooltip" role="tooltip" hidden></div><div class="drop-prompt">松开放置元件</div></div>
           <div id="pinoutPanel" class="pinout-panel" hidden></div>
           <section id="boardPanel" class="board-panel" hidden aria-label="主板对比与当前课程实机操作"></section>
+          <section id="visionPanel" hidden aria-label="视觉感知实验"></section>
           <section id="roverPanel" class="rover-panel" hidden aria-label="小车模拟场景">
             <div class="rover-heading"><div><span class="rover-kicker">ROBOTICS LAB</span><strong id="roverTitle">小车场景</strong></div><button id="roverReset" class="button small">复位位置</button></div>
             <div class="rover-workspace-tabs" role="tablist" aria-label="小车学习视图"><button id="roverDriveTab" data-rover-pane="drive" class="active" role="tab" aria-selected="true" aria-controls="roverDrivePane">试车控制</button><button id="roverWiringTab" data-rover-pane="wiring" role="tab" aria-selected="false" aria-controls="roverWiringPane">接线详图</button><span>先看连接，再改变运动</span></div>
@@ -168,6 +170,6 @@
   </dialog>
   <div id="toast" role="status" hidden></div>
   <noscript>此实验台需要浏览器启用 JavaScript。</noscript>
-  <script type="module" src="./app.js?v=1.7.2"></script>
+  <script type="module" src="./app.js?v=1.8.0"></script>
 </body>
 </html>

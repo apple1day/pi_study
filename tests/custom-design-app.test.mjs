@@ -1,3 +1,4 @@
+import {normalizeVisionConfig} from '../dist/vision-model.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -72,7 +73,7 @@ function fixture(storage = memoryStorage(), {course = 'blink'} = {}) {
   const nodes = new Map(), notices = [], downloads = [];
   const blank = {id: 'blank', title: '我的自由实验'};
   const c = {
-    PINS, COMPONENTS, normalizeBoardId, validateRoverConfig, validateMechanismConfig,
+    PINS, COMPONENTS, normalizeBoardId, validateRoverConfig, validateMechanismConfig, normalizeVisionConfig,
     normalizeLearningState, mergeLearningState, loadCustomProjects, saveCustomProjects,
     createCustomProject, saveCustomProject, duplicateCustomProject, touchCustomProject,
     normalizeWireWaypoints,
@@ -390,4 +391,37 @@ test('actual document validation keeps legacy routing automatic and omits explic
   assert.equal(Object.hasOwn(empty.project.wires[0],'waypoints'),false);
   assert.equal(empty.project.wires[0].from,document.project.wires[0].from);
   assert.equal(empty.project.wires[0].to,document.project.wires[0].to);
+});
+
+
+test('vision settings survive course save, custom copy and JSON round trip without altering older drafts',async()=>{
+  const f=fixture(), olderDrafts=clone(f.storage.learning().drafts);
+  f.c.project.vision=normalizeVisionConfig({mode:'line',roiTop:0.7,lineThreshold:75});
+  assert.equal(f.c.saveNow(),true);
+  assert.equal(f.storage.learning().drafts.blink.project.vision.roiTop,0.7);
+  assert.deepEqual(f.storage.learning().drafts.button,olderDrafts.button);
+  f.c.copyCurrentDesign();
+  const copiedId=f.c.activeCustomId,expected=clone(f.c.project.vision);
+  assert.equal(expected.mode,'line');
+  f.nodes.get('exportBtn').onclick();
+  const exported=f.downloads.at(-1), text=exported.contents;
+  const target={files:[{size:Buffer.byteLength(text),text:async()=>text}],value:'vision.json'};
+  await f.nodes.get('importFile').onchange({target});
+  assert.notEqual(f.c.activeCustomId,copiedId);
+  assert.deepEqual(clone(f.c.project.vision),expected);
+  assert.deepEqual(f.storage.custom().projects.find(entry=>entry.id===copiedId).document.project.vision,expected);
+  assert.deepEqual(f.storage.learning().drafts.button,olderDrafts.button);
+});
+
+test('invalid or media-bearing vision settings are rejected before replacing any saved project',async()=>{
+  const f=fixture(),savedLearning=f.storage.getItem(STORAGE),savedCustom=f.storage.getItem(CUSTOM_PROJECTS_KEY),before=clone(f.c.snapshot());
+  for(const vision of [null,{mode:'face'},{hueTolerance:-1},{roiTop:1},{source:'camera'},{image:'data:image/png;base64,abc'}]){
+    const imported=courseDocument('blink');imported.project.vision=vision;
+    const text=JSON.stringify(imported),target={files:[{size:Buffer.byteLength(text),text:async()=>text}],value:'invalid-vision.json'};
+    await f.nodes.get('importFile').onchange({target});
+    assert.deepEqual(clone(f.c.snapshot()),before);
+    assert.equal(f.storage.getItem(STORAGE),savedLearning);
+    assert.equal(f.storage.getItem(CUSTOM_PROJECTS_KEY),savedCustom);
+    assert.match(f.notices.at(-1),/视觉/);
+  }
 });

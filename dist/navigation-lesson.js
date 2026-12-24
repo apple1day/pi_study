@@ -1,4 +1,4 @@
-import { ROVER_LESSONS } from './rover-lessons.js?v=1.7.2';
+import { ROVER_LESSONS } from './rover-lessons.js?v=1.8.0';
 
 /** This source is interpreted by PythonRunner. There is no native autopilot. */
 export const NAVIGATION_CODE = `from gpiozero import DigitalOutputDevice, Motor, Robot, DistanceSensor
