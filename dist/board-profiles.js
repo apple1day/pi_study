@@ -25,6 +25,15 @@ export const BOARD_SOURCES = freeze([
   {id:'gpiozero-install',title:'GPIO Zero 安装说明',url:'https://gpiozero.readthedocs.io/en/stable/installing.html'},
   {id:'rpi-lgpio-install',title:'rpi-lgpio 安装与 RPi.GPIO 命名冲突',url:'https://rpi-lgpio.readthedocs.io/en/latest/install.html'},
   {id:'rpi-lgpio-differences',title:'rpi-lgpio 与 RPi.GPIO 的差异',url:'https://rpi-lgpio.readthedocs.io/en/latest/differences.html'},
+  {id:'uno-product',title:'Arduino UNO R3 官方产品页',url:'https://www.arduino.cc/en/hardware'},
+  {id:'arduino-language',title:'Arduino 语言参考（pinMode / digitalWrite / analogWrite）',url:'https://www.arduino.cc/reference/en/'},
+  {id:'esp32-product',title:'乐鑫 ESP32 产品与数据手册',url:'https://www.espressif.com/en/products/socs/esp32'},
+  {id:'esp32-pinout',title:'ESP32 DevKit 常用引脚与限制',url:'https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-reference/peripherals/gpio.html'},
+  {id:'micropython-docs',title:'MicroPython 官方文档（machine.Pin / PWM / ADC）',url:'https://docs.micropython.org/en/latest/library/machine.html'},
+  {id:'stm32-product',title:'STM32F103C8T6 产品页',url:'https://www.st.com/en/microcontrollers-microprocessors/stm32f103c8.html'},
+  {id:'stm32duino',title:'STM32duino Arduino 核心与 Blue Pill 支持',url:'https://github.com/stm32duino/Arduino_Core_STM32'},
+  {id:'pico-product',title:'Raspberry Pi Pico 官方产品页',url:'https://www.raspberrypi.com/products/raspberry-pi-pico/'},
+  {id:'pico-pinout',title:'Pico 官方引脚图（GP0–GP28）',url:'https://www.raspberrypi.com/documentation/microcontrollers/raspberry-pi-pico.html'},
 ]);
 
 const gpiozeroCommands = () => [
@@ -77,6 +86,7 @@ export const BOARD_PROFILES = freeze([
     extras:'新增电源按钮、4 针风扇口、RTC 电池口、PCIe FPC 与独立 3 针调试 UART；USB / 网口布局有变化。',
     headerNote:'标准 40 针的电源、GND 和 BCM 位置保持兼容；排针 GPIO 由 RP1 管理，实机访问后端与部分复用配置不同。',
     simulationNote:'官方名称是 Raspberry Pi 5。本实验台保留 4GB 参考配置，不模拟 BCM2712、RP1 时序、操作系统或内存容量。',
+    vref:3.3,
     runtime:{
       recommendedApi:'gpiozero',pinFactory:'lgpio（GPIO Zero 后端）',
       guidance:[
@@ -87,6 +97,103 @@ export const BOARD_PROFILES = freeze([
         '默认 /dev/serial0 指向独立调试 UART（UART10），不是排针 8 / 10。使用 GPIO14 / GPIO15 的 RP1 UART 时需按当前系统文档配置。',
       ],
       commands:gpiozeroCommands(),
+    },
+  },
+  {
+    id:'uno',name:'Arduino UNO R3',shortName:'Arduino UNO',ramLabel:'ATmega328P',
+    soc:'ATmega328P',cpu:'8 位 AVR @ 16 MHz',ioController:'ATmega328P 数字 / 模拟引脚',
+    powerInput:'USB-B 或 DC 插孔（推荐 7–12V）',
+    usbPower:'5V 引脚来自板载稳压或 USB；负载电流按稳压器能力评估。',
+    cameraDisplay:'无板载显示 / 摄像头接口。',
+    audio:'无板载音频输出。',
+    extras:'14 路数字引脚（D0–D13，其中 6 路 PWM）、6 路模拟输入（A0–A5，可作数字引脚 14–19）。',
+    headerNote:'GPIO 为 5V 逻辑（教学模拟按 5V 参考，输入阈值不同）；D13 与板载 LED 相连。',
+    simulationNote:'教学模型使用 D0–D13 / A0–A5 编号，不仿真 AVR 指令集、bootloader 或 Fuse 位。',
+    vref:5,
+    builtinLed:{num:13,activeLow:false},
+    runtime:{
+      apiFile:'ino 文件',toolchain:'Arduino IDE', recommendedApi:'Arduino C++（setup / loop）',pinFactory:'Arduino 核心库（digitalWrite 等）',
+      guidance:[
+        '本实验台的教学子集支持 setup() / loop() 与 pinMode、digitalWrite、digitalRead、delay、analogWrite、analogRead。',
+        '真机在 Arduino IDE 中选择 Arduino UNO，通过 USB 上传；D13 与板载 LED 连接，写 HIGH 点亮。',
+        'Uno 的 GPIO 是 5V 逻辑；3.3V 器件需要电平匹配，LED 仍按电流选限流电阻。',
+      ],
+      commands:[
+        {label:'Arduino IDE 工作流',command:'1. 安装 Arduino IDE\n2. 工具 → 开发板 → Arduino UNO\n3. 用 USB 连接并选择端口\n4. 点击“上传”（→）',note:'教学运行器不执行上传；真机编译与烧录在 Arduino IDE 中完成。'},
+      ],
+    },
+  },
+  {
+    id:'esp32',name:'ESP32 DevKit V1（30 针）',shortName:'ESP32 DevKit',ramLabel:'双核 Xtensa LX6',
+    soc:'ESP32-WROOM-32',cpu:'双核 Xtensa LX6 @ 240 MHz',ioController:'ESP32 GPIO / ADC / DAC',
+    powerInput:'micro-USB · 5V；3V3 由板载稳压提供',
+    usbPower:'USB 仅供电与串口下载；大负载使用独立电源并共地。',
+    cameraDisplay:'无板载显示 / 摄像头接口。',
+    audio:'无板载音频接口。',
+    extras:'30 针开发板，GPIO 编号直接用于代码；部分引脚在上电时有电平要求（EN、GPIO0 下载模式）。',
+    headerNote:'GPIO 为 3.3V 逻辑；VP / VN（GPIO36 / 39）仅输入。GPIO2 与板载蓝色 LED 相连。',
+    simulationNote:'教学模型使用 GPIO 编号与 MicroPython / Arduino 风格 API，不仿真 FreeRTOS、Wi-Fi 射频或 ESP-IDF。',
+    vref:3.3,
+    builtinLed:{num:2,activeLow:false},
+    runtime:{
+      apiFile:'main.py（MicroPython）或 ino 文件（Arduino）',toolchain:'Thonny / esptool 或 Arduino IDE', recommendedApi:'MicroPython（machine.Pin）或 Arduino C++',pinFactory:'machine.Pin / Arduino 核心',
+      guidance:[
+        'MicroPython：led = Pin(2, Pin.OUT)；Arduino：pinMode(2, OUTPUT)。两种方式在本实验台都可运行。',
+        '真机使用 Thonny / esptool 烧录 MicroPython，或 Arduino IDE 选择 ESP32 Dev Module。',
+        'ESP32 所有可编程引脚为 3.3V；VP / VN 只作输入，EN 与 GPIO0 与启动模式有关。',
+      ],
+      commands:[
+        {label:'Arduino IDE 工作流',command:'1. 安装 ESP32 板卡包（开发板管理器）\n2. 选择 “ESP32 Dev Module”\n3. 连接 USB，选择端口并上传',note:'部分板子需要按住 BOOT（GPIO0）进入下载模式。'},
+        {label:'MicroPython 工作流',command:'1. esptool.py 擦除并烧录 MicroPython 固件\n2. Thonny / mpremote 连接 REPL\n3. 上传 main.py 并运行',note:'教学运行器不执行这些命令；它模拟 main.py 的教学子集。'},
+      ],
+    },
+  },
+  {
+    id:'stm32f103c8',name:'STM32F103C8T6 Blue Pill',shortName:'STM32 Blue Pill',ramLabel:'STM32F103C8T6',
+    soc:'STM32F103C8T6',cpu:'Arm Cortex-M3 @ 72 MHz',ioController:'GPIO 端口 A / B / C',
+    powerInput:'micro-USB · 5V；板上 3V3 稳压',
+    usbPower:'USB 供电 / 下载；负载使用独立电源并共地。',
+    cameraDisplay:'无板载显示 / 摄像头接口。',
+    audio:'无板载音频接口。',
+    extras:'40 针排针：PA0–PA15、PB0–PB15、PC13–PC15；PC13 与板载 LED 相连（低电平点亮）。',
+    headerNote:'GPIO 为 3.3V 逻辑，部分引脚容忍 5V（教学模拟不区分）；PC13 板载 LED 低电平点亮。',
+    simulationNote:'教学模型使用 Arduino 核心的引脚编号（PA0=0 … PC15=34），不仿真 Cortex-M3、HAL 寄存器或调试接口。',
+    vref:3.3,
+    builtinLed:{num:32,activeLow:true},
+    runtime:{
+      apiFile:'ino 文件',toolchain:'Arduino IDE（STM32 核心）或 PlatformIO', recommendedApi:'Arduino C++（setup / loop）',pinFactory:'STM32duino Arduino 核心',
+      guidance:[
+        '教学子集支持 setup() / loop() 与 pinMode、digitalWrite、delay；PC13（LED_BUILTIN）低电平点亮。',
+        '真机在 Arduino IDE 安装 STM32duino 核心，选择 Blue Pill（F103C8），通过 ST-Link 或串口 bootloader 上传。',
+        'Blue Pill 常见 PA 端口按 Arduino 核心编号 0–15，PB 为 16–31，PC13–15 为 32–34。',
+      ],
+      commands:[
+        {label:'Arduino IDE 工作流',command:'1. 安装 STM32duino 板卡包\n2. 选择 “Generic STM32F1 series” → Blue Pill F103C8\n3. 连接 ST-Link / USB-TTL 并上传',note:'教学运行器不执行上传；板载 LED 低电平点亮，与 Uno 的 D13 相反。'},
+      ],
+    },
+  },
+  {
+    id:'pico',name:'Raspberry Pi Pico',shortName:'Raspberry Pi Pico',ramLabel:'RP2040',
+    soc:'RP2040',cpu:'双核 Arm Cortex-M0+ @ 133 MHz',ioController:'RP2040 GPIO（GP0–GP28）',
+    powerInput:'micro-USB · 5V（VBUS）；板载 3V3 稳压',
+    usbPower:'VBUS 来自 USB 5V；外部供电经 VSYS，注意与 USB 不要同时接。',
+    cameraDisplay:'无板载显示 / 摄像头接口。',
+    audio:'无板载音频接口。',
+    extras:'40 针排针：GP0–GP28（GP26–28 可作 ADC）；GP25 与板载 LED 相连，不引出到排针。',
+    headerNote:'GPIO 为 3.3V 逻辑；GP25 板载 LED 只能通过代码点亮。',
+    simulationNote:'教学模型使用 GP 编号与 MicroPython（machine.Pin），不仿真 RP2040 双核、PIO 或 UF2 bootloader。',
+    vref:3.3,
+    builtinLed:{num:25,activeLow:false},
+    runtime:{
+      apiFile:'main.py',toolchain:'Thonny / mpremote（MicroPython）', recommendedApi:'MicroPython（machine.Pin）',pinFactory:'machine.Pin / PWM',
+      guidance:[
+        'led = Pin(25, Pin.OUT) 控制板载 LED；led = Pin("LED", Pin.OUT) 在真机 MicroPython 上等价。',
+        '真机按住 BOOTSEL 插入 USB 进入 UF2 模式，拖入 MicroPython 固件；用 Thonny 上传 main.py。',
+        '所有 GP 引脚为 3.3V；GP26–28 可作 ADC，板载 LED 在 GP25。',
+      ],
+      commands:[
+        {label:'MicroPython 工作流',command:'1. 按住 BOOTSEL 插 USB，拖入 MicroPython UF2\n2. Thonny 选择解释器并连接\n3. 保存 main.py 到 Pico 并运行',note:'教学运行器模拟 main.py 的教学子集，不执行固件烧录。'},
+      ],
     },
   },
 ]);
@@ -106,7 +213,7 @@ export const BOARD_COMPARISON_ROWS = freeze([
 
 export function normalizeBoardId(value) {
   if (value === undefined) return DEFAULT_BOARD_ID;
-  if (typeof value !== 'string' || !BOARD_PROFILES.some(board => board.id === value)) throw new Error('主板版本应为 pi4b 或 pi5。');
+  if (typeof value !== 'string' || !BOARD_PROFILES.some(board => board.id === value)) throw new Error('主板版本应为 pi4b、pi5、uno、esp32、stm32f103c8 或 pico。');
   return value;
 }
 
@@ -127,21 +234,32 @@ const commonFunctions = freeze({
 
 export function boardPinInfo(boardId, pinMeta) {
   const board=getBoardProfile(boardId);
-  if (!pinMeta || !Number.isInteger(pinMeta.physical) || pinMeta.physical<1 || pinMeta.physical>40 || !['gpio','gnd','power3','power5'].includes(pinMeta.kind)) throw new Error('请选择标准 40 针排针中的有效引脚。');
-  const functions=board.id==='pi4b' ? [...(pinMeta.functions||[])] : [...(commonFunctions[pinMeta.bcm]||[])];
-  if (board.id==='pi4b' && [12,13,18,19].includes(pinMeta.bcm)) {
-    const channel=[12,18].includes(pinMeta.bcm)?0:1;
+  if (!pinMeta || !Number.isInteger(pinMeta.physical) || pinMeta.physical<1) throw new Error('请选择当前主板排针中的有效引脚。');
+  const isPi=board.id==='pi4b'||board.id==='pi5';
+  if (isPi && (pinMeta.physical>40 || !['gpio','gnd','power3','power5'].includes(pinMeta.kind))) throw new Error('请选择标准 40 针排针中的有效引脚。');
+  const functions=isPi ? [...(commonFunctions[pinMeta.num]||[])] : [...(pinMeta.functions||[])];
+  if (board.id==='pi4b' && [12,13,18,19].includes(pinMeta.num)) {
+    const channel=[12,18].includes(pinMeta.num)?0:1;
     const i=functions.findIndex(label=>/^PWM/.test(label));
     if(i>=0)functions[i]=`PWM0 通道 ${channel}（BCM2711 复用）`;
   }
-  let note=pinMeta.kind==='gnd' ? '公共参考地；两代主板 GND 位置相同。' : pinMeta.kind==='power3' ? '3.3V 电源针，两代位置相同；与可编程 GPIO 区分。' : pinMeta.kind==='power5' ? '5V 电源针，两代位置相同；不要直接接入 3.3V GPIO。' : 'BCM 编号与物理针号在两代主板上对应相同。';
+  let note;
+  if (pinMeta.kind==='gnd') note='公共参考地（GND）。';
+  else if (pinMeta.kind==='power3') note='3.3V 电源针，与可编程 GPIO 区分。';
+  else if (pinMeta.kind==='power5') note='5V 电源针；可编程 GPIO 是 3.3V 逻辑，不要直接接入 5V 信号。';
+  else if (pinMeta.kind==='special') note='专用 / 保留针脚，不作为普通 GPIO 接线端子。';
+  else if (pinMeta.kind==='adc') note=pinMeta.inputOnly?'仅输入的 ADC 引脚，不能配置为输出。':'模拟输入（ADC）引脚，也可以按数字输入使用。';
+  else note=isPi?'BCM 编号与物理针号在两代主板上对应相同。':'代码使用主板的原生引脚编号。';
   if (pinMeta.kind==='gpio') {
     if (board.id==='pi5') note+=' 此针由 RP1 管理；这里仅标常用接口，不表示其它复用不可用。';
-    if ([0,1].includes(pinMeta.bcm)) note+=' 通常预留给 HAT EEPROM，普通实验优先使用其它 GPIO。';
-    if ([14,15].includes(pinMeta.bcm)) note+=board.id==='pi5' ? ' Pi 5 默认 /dev/serial0 位于独立调试 UART；排针 8 / 10 需配置 RP1 UART。' : ' UART 设备节点与蓝牙 / 系统配置有关，实机连接前核对。';
-    if ([12,13,18,19].includes(pinMeta.bcm)) note+=board.id==='pi5' ? ' RP1 在 GPIO12 / 13 / 18 / 19 上可分别选择硬件 PWM0 的四个通道；教学 PWM 不声明使用硬件 PWM。' : ' GPIO12 / 18 共享硬件 PWM0 通道 0，GPIO13 / 19 共享通道 1；教学 PWM 不声明使用硬件 PWM。';
+    if ([0,1].includes(pinMeta.num)&&isPi) note+=' 通常预留给 HAT EEPROM，普通实验优先使用其它 GPIO。';
+    if ([14,15].includes(pinMeta.num)&&isPi) note+=board.id==='pi5' ? ' Pi 5 默认 /dev/serial0 位于独立调试 UART；排针 8 / 10 需配置 RP1 UART。' : ' UART 设备节点与蓝牙 / 系统配置有关，实机连接前核对。';
+    if ([12,13,18,19].includes(pinMeta.num)&&isPi) note+=board.id==='pi5' ? ' RP1 在 GPIO12 / 13 / 18 / 19 上可分别选择硬件 PWM0 的四个通道；教学 PWM 不声明使用硬件 PWM。' : ' GPIO12 / 18 共享硬件 PWM0 通道 0，GPIO13 / 19 共享通道 1；教学 PWM 不声明使用硬件 PWM。';
+    if (board.id==='uno'&&pinMeta.num===13) note+=' D13 与板载 LED 相连。';
+    if (board.id==='esp32'&&pinMeta.num===2) note+=' GPIO2 与板载蓝色 LED 相连。';
+    if (board.id==='stm32f103c8'&&pinMeta.num===32) note+=' PC13 与板载 LED 相连，低电平点亮。';
   }
-  return {...pinMeta,functions,controller:pinMeta.kind==='gpio'?board.ioController:'电源 / 公共地',note};
+  return {...pinMeta,functions,controller:pinMeta.kind==='gpio'||pinMeta.kind==='adc'?board.ioController:'电源 / 公共地',note};
 }
 
 /** Remove strings/comments only to locate direct import statements; not a Python parser. */

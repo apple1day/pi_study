@@ -1,4 +1,4 @@
-import { PRACTICAL_LESSONS } from './practical-lessons.js?v=1.7.1';
+import { PRACTICAL_LESSONS } from './practical-lessons.js?v=1.8.0';
 // Pi Lab's original lessons. Pin endpoints always use physical header numbers.
 // gpiozero constructor arguments use BCM numbers, as on a real Raspberry Pi.
 
@@ -48,7 +48,7 @@ const trafficProject = { components: [], wires: [] };
   );
 });
 
-import { ROVER_LESSONS } from './rover-lessons.js?v=1.7.1';
+import { ROVER_LESSONS } from './rover-lessons.js?v=1.8.0';
 
 const CORE_LESSONS = [
   {
@@ -699,7 +699,169 @@ int main() {
   },
 ];
 
-export const LESSONS = [...CORE_LESSONS, ...ROVER_LESSONS, ...PRACTICAL_LESSONS];
+// Board-first lessons: start from the board's own built-in LED, no external parts.
+const ARDUINO_BLINK_CPP = `// 板载 LED：Uno 是 D13，ESP32 是 GPIO2，Blue Pill 是 PC13（低电平点亮）
+void setup() {
+    pinMode(LED_BUILTIN, OUTPUT);
+}
+
+void loop() {
+    digitalWrite(LED_BUILTIN, HIGH);
+    delay(500);
+    digitalWrite(LED_BUILTIN, LOW);
+    delay(500);
+}
+`;
+const STM32_BLINK_CPP = `// Blue Pill 的板载 LED 接在 PC13 上，低电平点亮
+void setup() {
+    pinMode(LED_BUILTIN, OUTPUT);
+}
+
+void loop() {
+    digitalWrite(LED_BUILTIN, LOW);   // 低电平 → 点亮
+    delay(500);
+    digitalWrite(LED_BUILTIN, HIGH);  // 高电平 → 熄灭
+    delay(500);
+}
+`;
+const ESP32_BLINK_PY = `from machine import Pin
+from time import sleep
+
+# ESP32 DevKit 的板载 LED 接在 GPIO2
+led = Pin(2, Pin.OUT)
+print("GPIO2 板载 LED 闪烁实验开始")
+
+while True:
+    led.on()
+    sleep(0.5)
+    led.off()
+    sleep(0.5)
+`;
+const PICO_BLINK_PY = `from machine import Pin
+from time import sleep
+
+# Raspberry Pi Pico 的板载 LED 接在 GP25
+led = Pin(25, Pin.OUT)
+print("GP25 板载 LED 闪烁实验开始")
+
+while True:
+    led.on()
+    sleep(0.5)
+    led.off()
+    sleep(0.5)
+`;
+const BOARD_LESSONS = [
+  {
+    id: 'uno-blink',
+    board: 'uno',
+    title: 'Arduino UNO · 板载 LED',
+    subtitle: '用 D13 点亮第一盏灯，认识 Uno 排针',
+    level: '入门',
+    minutes: 6,
+    concept: '新板入门 · 板载 LED · D 编号',
+    goals: [
+      '认识 Arduino UNO 的排针：数字 D0–D13 与模拟 A0–A5。',
+      '找到板载 LED，它直接连在 D13 上，不需要外部接线。',
+      '运行 setup() + loop() 程序，观察闪烁节奏。',
+    ],
+    steps: [
+      '在顶部「主板版本」选择 Arduino UNO，本课会自动载入。',
+      '点击运行，观察板载 LED 每隔半秒切换一次状态。',
+      '把两个 delay(500) 改成 delay(100)，重新运行，比较节奏。',
+      '打开「40 针引脚图」查看 D13 的位置，再点击主板上的板载 LED 认识它。',
+    ],
+    explanation: 'Uno 使用 Arduino 风格程序：setup() 在开始时运行一次，loop() 反复运行。LED_BUILTIN 指向当前主板的板载 LED（Uno 上是 D13）。板载 LED 已经焊在板上，不需要元件和导线就能完成本课；主板上方绿色的小圆点就是它。',
+    realWorld: '真实 Uno 通过 USB 供电，板载 LED 由 D13 驱动。给 Arduino 编程通常使用 Arduino IDE：写入代码、编译后上传到主板。教学平台只解释 GPIO 思路，不生成真实固件。',
+    code: '# 本课使用 C++（Arduino 风格）\n',
+    languages: ['cpp'],
+    cCode: ARDUINO_BLINK_CPP,
+    cppCode: ARDUINO_BLINK_CPP,
+    project: { components: [], wires: [] },
+  },
+  {
+    id: 'esp32-blink',
+    board: 'esp32',
+    title: 'ESP32 · 板载 LED',
+    subtitle: '用 GPIO2 点亮板载灯，初识 MicroPython',
+    level: '入门',
+    minutes: 6,
+    concept: '新板入门 · 板载 LED · GPIO 编号',
+    goals: [
+      '认识 ESP32 DevKit 的排针与 GPIO 编号。',
+      '找到板载 LED，它直接连在 GPIO2 上。',
+      '用 MicroPython 的 machine.Pin 控制 LED。',
+    ],
+    steps: [
+      '在顶部「主板版本」选择 ESP32，本课会自动载入。',
+      '点击运行，观察板载 LED 闪烁。',
+      '把两个 sleep(0.5) 改成 sleep(0.1)，重新运行，比较节奏。',
+      '在代码区右上角切换到 C++，用 Arduino 风格重写同样的闪烁。',
+    ],
+    explanation: 'ESP32 常用 MicroPython（machine 模块）或 Arduino C++ 编程，代码使用 GPIO 编号。GPIO2 上已经接好板载 LED，不需要外部接线。machine.Pin(2, Pin.OUT) 把 GPIO2 设为输出，on() 输出高电平、off() 输出低电平。',
+    realWorld: '真实 ESP32 DevKit 通过 micro-USB 供电和烧录。MicroPython 需要先烧录固件，Arduino 程序在 Arduino IDE 中编译上传。教学平台不模拟 Wi-Fi / 蓝牙，也不生成固件。',
+    code: ESP32_BLINK_PY,
+    languages: ['python', 'cpp'],
+    cCode: ARDUINO_BLINK_CPP,
+    cppCode: ARDUINO_BLINK_CPP,
+    project: { components: [], wires: [] },
+  },
+  {
+    id: 'stm32-blink',
+    board: 'stm32f103c8',
+    title: 'STM32 Blue Pill · 板载 LED',
+    subtitle: 'PC13 低电平点亮，认识 Blue Pill',
+    level: '入门',
+    minutes: 6,
+    concept: '新板入门 · 板载 LED · 低电平有效',
+    goals: [
+      '认识 STM32F103C8T6 Blue Pill 的排针。',
+      '找到板载 LED：接在 PC13 上，低电平点亮。',
+      '理解「低电平有效」与普通 LED 的差别。',
+    ],
+    steps: [
+      '在顶部「主板版本」选择 STM32 Blue Pill，本课会自动载入。',
+      '点击运行，观察板载 LED 每隔半秒切换一次。',
+      '把 digitalWrite(LED_BUILTIN, LOW) 改成 HIGH，观察灯是亮还是灭。',
+      '打开「40 针引脚图」查看 PC13 的位置与编号说明。',
+    ],
+    explanation: 'Blue Pill 的板载 LED 接在 PC13 上，这一路是低电平点亮：输出 LOW 时亮，输出 HIGH 时灭。LED_BUILTIN 自动指向 PC13。本课使用 Arduino 核心的引脚编号（PA0=0 … PC13=32），代码里直接写 LED_BUILTIN 即可，也可以写数字 32。',
+    realWorld: '真实 Blue Pill 通常用 STM32CubeIDE、PlatformIO 或 Arduino 核心编程，经 SWD 或串口下载。教学平台只解释 GPIO 思路，不模拟调试接口与固件烧录。',
+    code: '# 本课使用 C++（Arduino 风格）\n',
+    languages: ['cpp'],
+    cCode: STM32_BLINK_CPP,
+    cppCode: STM32_BLINK_CPP,
+    project: { components: [], wires: [] },
+  },
+  {
+    id: 'pico-blink',
+    board: 'pico',
+    title: 'Raspberry Pi Pico · 板载 LED',
+    subtitle: '用 GP25 点亮板载灯，初识 MicroPython',
+    level: '入门',
+    minutes: 6,
+    concept: '新板入门 · 板载 LED · GP 编号',
+    goals: [
+      '认识 Raspberry Pi Pico 的排针与 GP 编号。',
+      '找到板载 LED，它直接连在 GP25 上。',
+      '用 MicroPython 的 machine.Pin 控制 LED。',
+    ],
+    steps: [
+      '在顶部「主板版本」选择 Raspberry Pi Pico，本课会自动载入。',
+      '点击运行，观察板载 LED 闪烁。',
+      '把两个 sleep(0.5) 改成 sleep(0.1)，重新运行，比较节奏。',
+      '打开「40 针引脚图」对比 Pico 与树莓派 4B 的排针差异。',
+    ],
+    explanation: 'Pico 是微控制器开发板，通常用 MicroPython 编程，代码使用 GP 编号。板载 LED 接在 GP25 上，不需要外部接线。machine.Pin(25, Pin.OUT) 把 GP25 设为输出；它与树莓派 4B 的 40 针排针同为 2×20，但引脚功能完全不同，切换主板时要重新核对。',
+    realWorld: '真实 Pico 按住 BOOTSEL 插入 USB 进入 UF2 下载模式，烧录 MicroPython 固件后用 Thonny 等工具写代码。教学平台不模拟文件系统与固件烧录。',
+    code: PICO_BLINK_PY,
+    languages: ['python'],
+    cCode: ARDUINO_BLINK_CPP,
+    cppCode: ARDUINO_BLINK_CPP,
+    project: { components: [], wires: [] },
+  },
+];
+
+export const LESSONS = [...CORE_LESSONS, ...ROVER_LESSONS, ...PRACTICAL_LESSONS, ...BOARD_LESSONS];
 
 export const SOURCES = [
   { title: 'GPIO Zero 舵机、Servo.value 与 RGB LED', url: 'https://gpiozero.readthedocs.io/en/stable/api_output.html#servo' },

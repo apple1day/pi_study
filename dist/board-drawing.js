@@ -1,4 +1,4 @@
-import { getBoardProfile } from './board-profiles.js?v=1.7.1';
+import { getBoardProfile } from './board-profiles.js?v=1.8.0';
 
 /**
  * Board recognition artwork, not an engineering drawing or an extra circuit.
@@ -8,6 +8,8 @@ import { getBoardProfile } from './board-profiles.js?v=1.7.1';
  * https://www.raspberrypi.com/documentation/computers/images/rpi5.jpg
  * Specifications: https://www.raspberrypi.com/documentation/computers/sbcs.html
  */
+
+const isPiBoard = boardId => boardId === 'pi4b' || boardId === 'pi5';
 
 const escapeXML = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -78,11 +80,15 @@ function pi5Drawing(board) {
     +`<text x="130" y="467" class="board-wordmark">Raspberry Pi 5</text>${label(131,389,'RP1 GPIO · 3.3V',8,'#c8dfc9','start')}`;
 }
 
-/** Return artwork only. app.js draws and owns all 40 electrical terminals. */
+/** Return artwork only. app.js draws and owns all electrical terminals. */
 export function boardDrawingSVG(boardId) {
   const board=getBoardProfile(boardId);
   const traces=Array.from({length:14},(_,i)=>`<path d="M${130+i*19} 293v${16+i%3*10}l${i%2?23:-23} 22v${41+i%2*24}" fill="none" stroke="#57915d" stroke-width="1.25" opacity=".55"/>`).join('');
   const holes=[[79,240],[516,240],[79,498],[516,498]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="7" fill="#c9cd87"/><circle cx="${x}" cy="${y}" r="4" fill="#eaf0e7"/>`).join('');
+  if(boardId==='uno')return unoDrawing(board);
+  if(boardId==='esp32')return esp32Drawing(board);
+  if(boardId==='stm32f103c8')return stm32Drawing(board);
+  if(boardId==='pico')return picoDrawing(board);
   return `<g data-board-id="${board.id}" role="group" aria-label="${escapeXML(board.shortName+' 主板结构示意图')}">
     <text x="70" y="202" class="board-caption">主板俯视图 · USB / 网口朝右 · 教学布局，非比例</text>
     <g filter="url(#boardShadow)"><rect x="65" y="224" width="470" height="294" rx="15" fill="${board.id==='pi5'?'#347b4d':'#367746'}" stroke="#2a633d" stroke-width="2"/></g>
@@ -91,6 +97,85 @@ export function boardDrawingSVG(boardId) {
     <path d="M88 269l-7-5v10z" fill="#f2df91"/><text x="73" y="291" class="board-part-label">PIN 1</text>
     ${commonPorts(board)}${board.id==='pi5'?pi5Drawing(board):pi4Drawing(board)}
     <text x="70" y="552" class="svg-sub">代码使用 BCM 编号，导线连接物理针脚</text>
+    <text x="70" y="572" class="svg-sub">点击针脚接线 · 点击板载接口查看用途（仅位置教学）</text>
+  </g>`;
+}
+
+function headerRail(boardId, x, yTop, count, pitch) {
+  const h = count * pitch + 30;
+  return `<g>${part(boardId,'header',`<rect x="${x-14}" y="${yTop-16}" width="28" height="${h}" rx="3" fill="#172b20" stroke="#102118"/>`)}<path d="M${x-20} ${yTop+10}l-7-5v10z" fill="#f2df91"/><text x="${x-26}" y="${yTop+27}" class="board-part-label" text-anchor="end">PIN 1</text></g>`;
+}
+
+function builtinLed(boardId, num, x, y, activeLow, labelText) {
+  return `<g data-builtin-led="${num}" data-active-low="${activeLow?'1':'0'}"><circle cx="${x}" cy="${y}" r="6" fill="#12302a" stroke="#0e241f"/><text x="${x}" y="${y+20}" class="board-part-label">板载 LED${labelText?' · '+labelText:''}</text></g>`;
+}
+
+function chipPart(boardId, partId, x, y, w, h, fill, stroke, title) {
+  return part(boardId, partId, `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="2"/><text x="${x+w/2}" y="${y+h/2+5}" text-anchor="middle" fill="#e2ece4" font-size="12" font-family="monospace">${escapeXML(title)}</text>`);
+}
+
+function usbPart(boardId, partId, x, y, w, labelText) {
+  return part(boardId, partId, `<rect x="${x}" y="${y}" width="${w}" height="26" rx="4" fill="#b6c1ba" stroke="#71877a"/><path d="M${x+5} ${y+6}h${w-10}" stroke="#d8e1d9"/><rect x="${x+w-16}" y="${y+6}" width="12" height="14" rx="1" fill="#273932"/>${label(x+w/2,y-5,labelText,8)}`);
+}
+
+function unoDrawing(board) {
+  return `<g data-board-id="uno" role="group" aria-label="Arduino UNO 主板结构示意图">
+    <text x="70" y="202" class="board-caption">主板俯视图 · USB 朝下 · 教学布局，非比例</text>
+    <g filter="url(#boardShadow)"><rect x="65" y="224" width="470" height="294" rx="15" fill="#0b5c86" stroke="#084a6c" stroke-width="2"/></g>
+    <text x="150" y="300" class="board-wordmark">Arduino UNO</text>
+    ${headerRail('uno',132,252,13,20)}
+    ${headerRail('uno',466,244,16,17)}
+    ${chipPart('uno','chip',205,330,160,80,'#24313a','#16232b','ATmega328P')}
+    ${usbPart('uno','usb',255,476,80,'USB-B')}
+    ${part('uno','power-jack',`<circle cx="368" cy="488" r="13" fill="#1e3038" stroke="#141f26"/><circle cx="368" cy="488" r="6" fill="#4a5d66"/><text x="368" y="516" text-anchor="middle" class="board-part-label">DC 7–12V</text>`)}
+    ${builtinLed('uno',13,300,428,false,'D13')}
+    <text x="70" y="552" class="svg-sub">代码使用 D0–D13 / A0–A5 编号，导线连接物理针脚</text>
+    <text x="70" y="572" class="svg-sub">点击针脚接线 · 点击板载接口查看用途（仅位置教学）</text>
+  </g>`;
+}
+
+function esp32Drawing(board) {
+  return `<g data-board-id="esp32" role="group" aria-label="ESP32 DevKit 主板结构示意图">
+    <text x="70" y="202" class="board-caption">主板俯视图 · USB 朝下 · 教学布局，非比例</text>
+    <g filter="url(#boardShadow)"><rect x="65" y="224" width="470" height="294" rx="15" fill="#21242e" stroke="#15171f" stroke-width="2"/></g>
+    <text x="150" y="290" class="board-wordmark">ESP32 DevKit</text>
+    ${headerRail('esp32',132,248,15,19)}
+    ${headerRail('esp32',466,248,15,19)}
+    ${part('esp32','module',`<rect x="215" y="320" width="140" height="120" rx="6" fill="#8f979e" stroke="#5c636b"/><rect x="222" y="327" width="126" height="106" rx="4" fill="#c3c9cd" stroke="#a7adb1"/><text x="285" y="386" text-anchor="middle" fill="#5a626a" font-size="11" font-family="monospace">ESP32-WROOM-32</text>`)}
+    ${usbPart('esp32','usb',255,476,80,'micro-USB')}
+    ${builtinLed('esp32',2,290,470,false,'GPIO2')}
+    <text x="70" y="552" class="svg-sub">代码使用 GPIO 编号，导线连接物理针脚</text>
+    <text x="70" y="572" class="svg-sub">点击针脚接线 · 点击板载接口查看用途（仅位置教学）</text>
+  </g>`;
+}
+
+function stm32Drawing(board) {
+  return `<g data-board-id="stm32f103c8" role="group" aria-label="STM32 Blue Pill 主板结构示意图">
+    <text x="70" y="202" class="board-caption">主板俯视图 · USB 朝下 · 教学布局，非比例</text>
+    <g filter="url(#boardShadow)"><rect x="65" y="224" width="470" height="294" rx="15" fill="#2a5aa8" stroke="#1f4482" stroke-width="2"/></g>
+    <text x="150" y="288" class="board-wordmark">STM32 Blue Pill</text>
+    ${headerRail('stm32f103c8',132,244,20,13.5)}
+    ${headerRail('stm32f103c8',466,244,20,13.5)}
+    ${chipPart('stm32f103c8','chip',240,340,120,80,'#18222c','#0e141b','STM32F103C8T6')}
+    ${usbPart('stm32f103c8','usb',255,476,80,'micro-USB')}
+    ${builtinLed('stm32f103c8',32,290,320,true,'PC13 低电平')}
+    <text x="70" y="552" class="svg-sub">代码使用 Arduino 核心引脚号（PA0=0 … PC15=34），导线连接物理针脚</text>
+    <text x="70" y="572" class="svg-sub">点击针脚接线 · 点击板载接口查看用途（仅位置教学）</text>
+  </g>`;
+}
+
+function picoDrawing(board) {
+  return `<g data-board-id="pico" role="group" aria-label="Raspberry Pi Pico 主板结构示意图">
+    <text x="70" y="202" class="board-caption">主板俯视图 · USB 朝左 · 教学布局，非比例</text>
+    <g filter="url(#boardShadow)"><rect x="65" y="224" width="470" height="294" rx="15" fill="#0f7a48" stroke="#0b5f38" stroke-width="2"/></g>
+    <text x="150" y="290" class="board-wordmark">Raspberry Pi Pico</text>
+    ${headerRail('pico',132,244,20,13.5)}
+    ${headerRail('pico',466,244,20,13.5)}
+    ${chipPart('pico','chip',250,360,90,60,'#3d4348','#272c31','RP2040')}
+    ${usbPart('pico','usb',150,470,80,'micro-USB')}
+    ${part('pico','bootsel',`<rect x="330" y="330" width="46" height="22" rx="3" fill="#e2dec1" stroke="#a7a78d"/><text x="353" y="345" text-anchor="middle" fill="#6a6250" font-size="8" font-family="monospace">BOOTSEL</text>`)}
+    ${builtinLed('pico',25,240,480,false,'GP25')}
+    <text x="70" y="552" class="svg-sub">代码使用 GP 编号，导线连接物理针脚</text>
     <text x="70" y="572" class="svg-sub">点击针脚接线 · 点击板载接口查看用途（仅位置教学）</text>
   </g>`;
 }
@@ -125,5 +210,17 @@ export function boardPartInfo(boardId, partId) {
     audio:{title:'3.5 mm 音频 / 复合视频接口',text:['Pi 4B 的四极 3.5 mm 插孔可输出立体声音频及复合视频。Pi 5 取消了这一插孔，可按需要使用 HDMI、USB 等适配的音频输出方式。','这里用于识别主板差异，不模拟音频或复合视频。课程中的蜂鸣器通过 GPIO 元件模型学习控制，并不连接这个插孔。']},
   });
   if(partId==='usb') return {title:'USB 2.0 / USB 3.0 接口',text:['黑色为 USB 2.0，蓝色为 USB 3.0。两代均有各两个接口，但 USB 2.0 和以太网的上下位置互换。',`${board.usbPower} 当前实验台不模拟 USB 数据或设备枚举。`]};
-  return typeof partId==='string'&&Object.hasOwn(info,partId)?info[partId]:{title:`${board.shortName} 主板结构`,text:[board.headerNote,'这是一张教学布局示意图，不按工程比例绘制。40 针可用于实验接线；其他板载器件只提供用途和实机操作说明，不模拟相应协议、操作系统或硬件性能。']};
+  if(!isPiBoard(board.id)) {
+    const other = {
+      header:{title:'排针（数字 / 模拟 / 电源）',text:[board.headerNote,'排针按物理位置编号。代码使用主板的原生引脚编号（Uno 用 D0–D13 / A0–A5，ESP32 用 GPIO 编号，Pico 用 GP 编号，Blue Pill 用 Arduino 核心引脚号）；点击单个针脚可接线。']},
+      chip:{title:`${board.soc} 主芯片`,text:[`${board.shortName} 使用 ${board.soc}（${board.cpu}）。${board.ioController}。`,`${board.simulationNote} 浏览器执行的是教学子集，不仿真指令集、时钟与外设寄存器。`]},
+      usb:{title:'USB 接口',text:[`${board.powerInput}。USB 兼作供电与程序下载 / 调试串口。`,`${board.usbPower} 这里不模拟 USB 协议、下载流程或串口输出。`]},
+      module:{title:'ESP32-WROOM-32 模组',text:['板载模组内含 ESP32 芯片、晶振与天线等。GPIO 编号直接对应模组引脚。','本实验台只展示模组位置，不模拟 Wi-Fi / 蓝牙射频、天线匹配或固件分区。']},
+      'power-jack':{title:'DC 电源插孔',text:['Uno 可经 DC 插孔输入 7–12V，由板载稳压器转换后供 5V 使用。','教学模型不计算稳压效率、电流预算或发热；大负载建议独立供电。']},
+      bootsel:{title:'BOOTSEL 按键',text:['Pico 按住 BOOTSEL 插入 USB 可进入 UF2 下载模式，用于烧录 MicroPython 等固件。','这里只展示位置；教学程序不模拟固件烧录或文件系统。']},
+      led:{title:'板载 LED',text:['部分开发板把 LED 直接连在某个引脚上：Uno 是 D13、ESP32 是 GPIO2、Pico 是 GP25、Blue Pill 是 PC13（低电平点亮）。','教学模拟中，程序驱动对应引脚时板载 LED 同步点亮；它不占用外部导线。']},
+    };
+    if(Object.hasOwn(other,partId))return other[partId];
+  }
+  return typeof partId==='string'&&Object.hasOwn(info,partId)?info[partId]:{title:`${board.shortName} 主板结构`,text:[board.headerNote,'这是一张教学布局示意图，不按工程比例绘制。排针可用于实验接线；其他板载器件只提供用途和实机操作说明，不模拟相应协议、操作系统或硬件性能。']};
 }

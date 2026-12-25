@@ -1,8 +1,8 @@
-# Pi Lab · 树莓派 4B / Pi 5 元件实验台
+# Pi Lab · 多主板元件实验台
 
-一个支持 **Raspberry Pi 4 Model B / Raspberry Pi 5（均采用 4GB 教学配置）** 的中文 GPIO 学习模拟器。在浏览器里连接元器件、用 Python / C / C++ 编写教学程序，观察引脚电平、元件响应，并用树莓派控制二维场景中的差速小车、自动避障、A* 寻路、视觉巡线、机械夹爪、道闸和双轴云台。
+一个支持 **Raspberry Pi 4 Model B / Pi 5（均采用 4GB 教学配置）与 Arduino UNO、ESP32 DevKit、STM32F103C8T6（Blue Pill）、Raspberry Pi Pico** 的中文 GPIO 学习模拟器。在浏览器里连接元器件、用 Python / MicroPython / C / C++ 编写教学程序，观察引脚电平、元件响应，并用树莓派控制二维场景中的差速小车、自动避障、A* 寻路、视觉巡线、机械夹爪、道闸和双轴云台。
 
-**定位：40 针 GPIO 行为模型 + 简化电路模型 + Python / C / C++ 教学子集。** 本项目不启动 Raspberry Pi OS / Linux，不仿真 BCM2711 / BCM2712 指令集、RP1 寄存器或 4GB 内存，也不提供完整 CPython 或 C 编译环境。4GB 是目标主板的配置说明。
+**定位：排针 GPIO 行为模型 + 简化电路模型 + Python / MicroPython / C / C++ 教学子集。** 本项目不启动 Raspberry Pi OS / Linux，不仿真 BCM2711 / BCM2712 / ATmega328P / Xtensa / Cortex-M3 / RP2040 指令集或寄存器，也不提供完整 CPython 或 C 编译环境。4GB 是目标树莓派主板的配置说明。
 
 仓库：[apple1day/pi_study](https://github.com/apple1day/pi_study)。界面、课程与模拟实现为本项目编写；本项目不是 Wokwi 或 Raspberry Pi 官方产品。
 
@@ -33,7 +33,7 @@ py -3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 | 能力 | 当前实现 |
 | --- | --- |
 | 浏览课程 | 桌面左侧列表与右侧实验区独立滚动；选课保留左侧位置，仅将右侧回到顶部，课程 / 元件页签分别记住位置 |
-| 认识主板 | 4B / Pi 5 版本切换、对应芯片与接口示意、40 针物理编号 / BCM 编号、随板型更新的复用说明 |
+| 认识主板 | 4B / Pi 5 / UNO / ESP32 / Blue Pill / Pico 六板切换、对应芯片与接口示意、各板排针物理号 / 原生编号、随板型更新的复用说明 |
 | 两代实机对照 | “主板与实机”中的硬件差异、当前实验接线、代码迁移提示；可下载实机操作说明 |
 | 元件库 | 40 张卡片、28 种类型、5 个分类，提供型号 / 名称搜索、缩略图、点击添加与拖入画布 |
 | 接线实验 | 点击引脚开始拉线，再点另一引脚完成；移动 / 删除元件，参数修改、撤销与重做；「极简图」一键隐藏主板、只显示本课用到的针脚 |
@@ -57,6 +57,8 @@ LED 左右端子常驻显示“＋ 阳极 A”和“− 阴极 K”；NPN 三极
 
 在顶部“主板版本”选择 4B 或 Pi 5，再打开“主板对比”。切换会停止当前程序、清除 GPIO 输出并取消待接线，保留元件、参数、导线和 `main.py`，支持撤销 / 重做与刷新恢复。再次运行可在相同实验上学习两代差异；切换课程和重置本课沿用当前主板，导出 JSON 记录 `project.board`，旧 JSON 缺省为 4B。
 
+也可以切换到 Arduino UNO、ESP32 DevKit、STM32F103C8T6（Blue Pill）或 Raspberry Pi Pico：电路实验台与排针引脚图换成对应主板，代码使用各板原生编号（Uno 的 D0–D13 / A0–A5、ESP32 与 Pico 的 GPIO / GP、Blue Pill 的 Arduino 核心映射），语言支持随主板变化（UNO / Blue Pill 用 Arduino C++，ESP32 支持 MicroPython 与 C++，Pico 用 MicroPython，树莓派支持 Python / C / C++）。第 20–23 课是四块新板的“板载 LED”入门课，无需元件和导线即可运行；非树莓派主板暂无小车 / 机械场景。
+
 两代的标准 40 针物理号、BCM 编号和 3.3V GPIO 关系保持相同，因此 LED、按钮、TB6612 小车、舵机和 I²C 课程不需要因换板而重接。实机差异包括 Pi 5 的 RP1、主板供电与接口、PWM 复用通道，以及默认 `serial0` 指向独立调试口。原版 RPi.GPIO 不能直接用于 Pi 5；本项目实机说明优先介绍 GPIO Zero + `lgpio`，旧代码可另行评估 `rpi-lgpio` 兼容层。[硬件规格](https://www.raspberrypi.com/products/raspberry-pi-5/) · [GPIO Zero 后端支持](https://gpiozero.readthedocs.io/en/stable/api_pins.html)
 
 “主板与实机”按当前实验显示排针直连表和可识别的导入提示，并可下载实机操作说明（Markdown）。导线表不代替接线检查，说明不会自动改写代码或配置真实硬件。完整操作、UART / PWM 对照、安装命令和兼容边界见 **[BOARD_COMPARISON.md](docs/BOARD_COMPARISON.md)**。
@@ -73,7 +75,7 @@ LED 左右端子常驻显示“＋ 阳极 A”和“− 阴极 K”；NPN 三极
 
 仅接线模块显示“供电已连接”，只代表教学供电检查通过。它不代表数据线、驱动或设备功能已经工作。完整条目与边界见 [COMPONENT_LIBRARY.md](docs/COMPONENT_LIBRARY.md)。
 
-## 十九个实验：入门、寻路、机械与视觉
+## 二十三门实验：入门、新板、寻路、机械与视觉
 
 | 顺序 | 课程 | 主要知识 |
 | --- | --- | --- |
@@ -96,6 +98,10 @@ LED 左右端子常驻显示“＋ 阳极 A”和“− 阴极 K”；NPN 三极
 | 17 | 智能夜灯：光暗自动开关 | LDR 分压、数字阈值、条件输出 |
 | 18 | 门磁报警：开门亮灯提示 | 保持开关、上拉输入、LED 与蜂鸣器状态 |
 | 19 | RGB 情景灯：三路亮度混色 | 共阴极、每色独立限流、三路 PWMLED |
+| 20 | Arduino UNO · 板载 LED | D 编号、`setup()` / `loop()`、`LED_BUILTIN` = D13 |
+| 21 | ESP32 · 板载 LED | GPIO 编号、MicroPython `machine.Pin`、板载 LED GPIO2 |
+| 22 | STM32 Blue Pill · 板载 LED | Arduino 核心映射、PC13 低电平点亮 |
+| 23 | Raspberry Pi Pico · 板载 LED | GP 编号、MicroPython、板载 LED GP25 |
 
 每课接线、操作、观察与修改练习见 **[docs/LESSONS.md](docs/LESSONS.md)**。预计时长是体验建议，“学会”由学习者手动标记。
 

@@ -1,8 +1,8 @@
-import { getBoardProfile } from './board-profiles.js?v=1.7.1';
+import { getBoardProfile } from './board-profiles.js?v=1.8.0';
 /** Live wire-derived learning diagrams. Logical symbols are not package pin order. */
-import { PINS, COMPONENTS } from './simulator.js?v=1.7.1';
+import { PINS, COMPONENTS } from './simulator.js?v=1.8.0';
 const escape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const byBcm=new Map(PINS.filter(p=>p.bcm!==null).map(p=>[p.bcm,p]));
+const byNum=new Map(PINS.filter(p=>p.num!==null).map(p=>[p.num,p]));
 const byPhysical=new Map(PINS.map(p=>[p.physical,p]));
 const GROUPS=[
   {id:'power',label:'电源与使能',color:'#ad7134',description:'Pi 提供 3.3V 逻辑；独立电池给电机供电。Pi、驱动器与电池负极共地，STBY 为高才启用。'},
@@ -26,7 +26,7 @@ function wireGraph(project){
 /** The expected control-pin contract is compared with the current physical wire graph. */
 export function roverWiringModel(project={},result=null,controls=null){
   const graph=wireGraph(project),config=project.rover||{},pins={...DEFAULT_PINS,...(config.controls||{}),...(controls||{})};
-  const pi=bcm=>`pi:${byBcm.get(Number(bcm))?.physical??'missing'}`,ofType=type=>[...graph.components.values()].filter(p=>p.type===type);
+  const pi=bcm=>`pi:${byNum.get(Number(bcm))?.physical??'missing'}`,ofType=type=>[...graph.components.values()].filter(p=>p.type===type);
   const left=config.leftMotorId||'motor_left',right=config.rightMotorId||'motor_right',sensor=config.sensorId||'sonar1';
   const drivers=ofType('tb6612');
   const driver=drivers.find(p=>['AO1','AO2','BO1','BO2'].some(output=>[left,right].some(m=>['M1','M2'].some(pin=>graph.path(`${p.id}:${output}`,`${m}:${pin}`)))))?.id||drivers[0]?.id||'driver1';
@@ -88,7 +88,7 @@ export function roverWiringSVG(model,{group='left',selectedRow=''}={}){
   const footer=message=>text(25,575,message,12,'#64756e');
   const heading=active==='all'?'树莓派小车 · 连接总览':`${groups.get(active).label} · 逐根查看`;
   parts.push(`<rect width="1000" height="600" rx="12" fill="#f7faf7"/>${text(25,30,heading,18,'#254c40','font-weight="700"')}${text(25,53,'实线：与当前控制引脚约定连通　虚线：断开、改接或缺少元件',12,'#6a756b')}`);
-  const ids=model.ids,piLabel=value=>{const p=byBcm.get(Number(value));return p?`GPIO${p.bcm} · 物理 ${p.physical}`:'无效 GPIO';};
+  const ids=model.ids,piLabel=value=>{const p=byNum.get(Number(value));return p?`GPIO${p.num} · 物理 ${p.physical}`:'无效 GPIO';};
   if(active==='left'||active==='right'){
     const side=active,prefix=side==='left'?'A':'B',name=side==='left'?'左':'右',r1=rows.get(`${side}_forward`),r2=rows.get(`${side}_backward`),rp=rows.get(`${side}_pwm`),o1=rows.get(`${side}_output_1`),o2=rows.get(`${side}_output_2`);
     parts.push(box(35,105,275,320,model.boardName||'Raspberry Pi 4B','BCM 编号与物理针脚同时标注'),box(455,105,230,320,'TB6612','双 H 桥 · '+prefix+' 通道','#edf4f7'),box(815,210,160,170,`${name}电机`,'M1 / M2','#f4f0e8'));

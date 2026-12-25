@@ -1,12 +1,12 @@
-import { getBoardProfile } from './board-profiles.js?v=1.7.1';
+import { getBoardProfile } from './board-profiles.js?v=1.8.0';
 /** Read-only teaching views. Animation never writes GPIO or mechanical state. */
-import { PINS, COMPONENTS } from './simulator.js?v=1.7.1';
+import { PINS, COMPONENTS } from './simulator.js?v=1.8.0';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const number = (value, fallback = 0, min = -Infinity, max = Infinity) => Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
 const round = value => Number(number(value).toFixed(1));
 const shortLabel = (value, length = 20) => { const chars = Array.from(String(value ?? ''));return chars.length > length ? chars.slice(0,length-1).join('') + '…' : chars.join(''); };
-const byBcm = new Map(PINS.filter(p => p.bcm !== null).map(p => [p.bcm, p]));
+const byNum = new Map(PINS.filter(p => p.num !== null).map(p => [p.num, p]));
 const byPhysical = new Map(PINS.map(p => [p.physical, p]));
 const color = (value, fallback) => typeof value === 'string' && /^#[a-f\d]{6}$/i.test(value) ? value : fallback;
 const text = (x, y, value, size = 14, fill = '#365b4c', extra = '') => `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" ${extra}>${escape(value)}</text>`;
@@ -173,11 +173,11 @@ export function mechanismConnections(project = {}) {
   if (m.kind === 'gimbal') axes.push({id:m.secondServoId,pin:m.controls?.secondPin ?? 19,name:'俯仰舵机',variable:'second'});
   const append = (from, to, label, code, valid = true) => { const found = valid ? graph.path(from, to) : null;rows.push({from,to,label,code,connected:found !== null,wireIds:found || []}); };
   for (const axis of axes) {
-    const id = typeof axis.id === 'string' ? axis.id : '', p = Number.isInteger(axis.pin) ? byBcm.get(axis.pin) : null;
+    const id = typeof axis.id === 'string' ? axis.id : '', p = Number.isInteger(axis.pin) ? byNum.get(axis.pin) : null;
     const vcc = id ? `${id}:VCC` : '', signal = id ? `${id}:SIG` : '', ground = id ? `${id}:GND` : '', present = graph.parts.get(id)?.type === 'servo';
     const score = supply => (graph.path(`${supply.id}:P`, vcc) ? 8 : 0) + (graph.path(`${supply.id}:N`, 'pi:6') ? 4 : 0) + (graph.path(`${supply.id}:N`, ground) ? 2 : 0);
     const supply = supplies.slice().sort((a,b) => score(b) - score(a))[0], source = supply ? `${supply.id}:P` : '', negative = supply ? `${supply.id}:N` : '';
-    append(p ? `pi:${p.physical}` : '', signal, `${axis.name} SIG · BCM${axis.pin} / 物理 ${p?.physical ?? '—'}`, p ? `${axis.variable} = Servo(${p.bcm})` : '请设置有效 GPIO', present);
+    append(p ? `pi:${p.physical}` : '', signal, `${axis.name} SIG · BCM${axis.pin} / 物理 ${p?.physical ?? '—'}`, p ? `${axis.variable} = Servo(${p.num})` : '请设置有效 GPIO', present);
     append(source, vcc, `${axis.name} VCC · 独立 +5V`, supply ? '+5V → VCC' : '缺少独立 5V 电源', present);
     append(negative, 'pi:6', `${axis.name}供电负极与 Pi 共地`, '电源 N → GND · 物理 6');
     append(ground, 'pi:6', `${axis.name} GND · 信号公共参考`, '舵机 GND → Pi GND', present);
@@ -204,7 +204,7 @@ export function mechanismWiringSVG(project = {}, rows = mechanismConnections(pro
     if (!sig || !power || !common || !ground) return;
     const top = dual ? 49 + i * 132 : 88, sigY = top + 35, powerY = top + 63, groundY = top + 103, piY = 121 + i * 37;
     const id = sig.to.slice(0,sig.to.lastIndexOf(':')), supplyId = power.from.slice(0,power.from.lastIndexOf(':')), supply = supplies.get(supplyId) || [...supplies.values()][0];
-    const p = byPhysical.get(Number(sig.from.split(':')[1])), pinLabel = p ? `BCM${p.bcm} · 物理 ${p.physical}` : 'GPIO 未配置';
+    const p = byPhysical.get(Number(sig.from.split(':')[1])), pinLabel = p ? `BCM${p.num} · 物理 ${p.physical}` : 'GPIO 未配置';
     pieces.push(edge(sig, `M251 ${piY}H${330-i*20}V${sigY}H603`, '#3a8b6b'), edge(power, `M${supply.P.x} ${supply.P.y}H${554+i*20}V${powerY}H603`, '#cb7468'), edge(common, `M${supply.N.x} ${supply.N.y}H${279+i*10}V252H251`, '#718d91'), edge(ground, `M760 ${groundY}V${groundY+10}H${825-i*12}V306H279V252H251`, '#718d91'));
     pieces.push(`<rect x="603" y="${top}" width="211" height="103" rx="11" fill="#edf3f7" stroke="#bfd2dd"/>${text(617, top + 20, `${i === 1 ? '俯仰' : dual ? '水平' : '主'}舵机 · ${shortLabel(id,18) || '缺少元件'}`, 12, '#49768e', 'font-weight="600"')}<rect x="697" y="${top+38}" width="72" height="43" rx="6" fill="#7aa5c6" stroke="#527f9f"/><circle cx="732" cy="${top+49}" r="14" fill="#dde7e0"/><rect x="710" y="${top+45}" width="44" height="8" rx="4" fill="#f9fbef" stroke="#a6b8ab"/>`);
     pieces.push(endpoint(sig.from,251,piY,pinLabel,'right'),endpoint(sig.to,603,sigY,'SIG'),endpoint(power.to,603,powerY,'VCC +5V'),endpoint(ground.from,760,groundY,'GND','right'));

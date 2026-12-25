@@ -33,7 +33,7 @@ const prepareSonar = project => {
 test('Pi 4 forty physical pins map to the correct BCM numbers and rails', () => {
   assert.equal(PINS.length, 40);
   assert.equal(new Set(PINS.map(p => p.physical)).size, 40);
-  assert.deepEqual(PINS.map(p => p.bcm), [null,null,2,null,3,null,4,14,null,15,17,18,27,null,22,23,null,24,10,null,9,25,11,8,null,7,0,1,5,null,6,12,13,null,19,16,26,20,null,21]);
+  assert.deepEqual(PINS.map(p => p.num), [null,null,2,null,3,null,4,14,null,15,17,18,27,null,22,23,null,24,10,null,9,25,11,8,null,7,0,1,5,null,6,12,13,null,19,16,26,20,null,21]);
   assert.equal(PINS.filter(p => p.kind === 'gnd').length, 8);
   assert.equal(PINS[0].kind, 'power3'); assert.equal(PINS[1].kind, 'power5');
   assert.ok(COMPONENTS.led.terminals.find(t => t.id === 'A'));

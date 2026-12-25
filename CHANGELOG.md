@@ -1,5 +1,15 @@
 # 更新记录
 
+## 1.8.0 — 2026-12-25
+
+- 新增 4 块开发板：Arduino UNO、ESP32 DevKit、STM32F103C8T6（Blue Pill）、Raspberry Pi Pico。顶部「主板版本」可在 6 块主板间切换，各板带独立排针模型、SVG 板图与排针引脚图；端点统一使用 `pi:<物理针号>`，与已保存实验兼容。
+- 新板语言支持：UNO / Blue Pill 使用 Arduino C++（`setup()` + `loop()`、`LED_BUILTIN`、`D0–D13 / A0–A5`、`PA0–PA15 / PB0–PB15 / PC13–PC15`、`analogWrite / analogRead`、`INPUT_PULLUP`）；ESP32 支持 MicroPython（`machine.Pin / PWM / ADC`）与 C++；Pico 支持 MicroPython。课程语言与主板语言取交集，交集为空时回退到主板语言。
+- 引脚模型：`num` 为各板原生编号（Pi=BCM、Uno=D0-13/A0-5、ESP32=GPIO、Pico=GP、Blue Pill=Arduino 核心映射）；新增 `adc`（模拟输入，可数字输入、不可输出）与 `special`（IOREF / RESET / EN / VIN 等，不参与接线）两类针脚，专用针脚编号校验修正。
+- 新增 4 门入门课（第 20–23 课）：各板「板载 LED」空项目课，板载 LED 随输出动态点亮（Uno D13、ESP32 GPIO2、Blue Pill PC13 低电平点亮、Pico GP25），课程总数增至 23。
+- 修复「代码区收起后无法恢复」：展开按钮移到代码区之外的工具栏，收起状态刷新后仍可通过「展开代码区」恢复。
+- 修复新板课载入时语言回退沿用旧主板语言的问题；修复非树莓派板引脚说明串入 Pi 5 RP1 复用信息的问题。
+- 新增 7 项板级测试（板集结构、引脚表切换、special/adc 校验、Arduino setup/loop 运行、machine 模块、4 门板课自洽）；全量自动化 251 项通过，23 个 JavaScript 模块语法检查通过。
+
 ## 1.7.1 — 2026-12-25
 
 - 新增「极简图」电路视图：工具栏一键隐藏主板，只保留本课实际用到的针脚（物理号 + 功能 + 颜色标识），简化线路查看；偏好随实验保存在浏览器，其他课程与自由实验同样可用。

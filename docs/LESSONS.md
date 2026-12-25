@@ -1,10 +1,10 @@
-# 十九个 GPIO、小车、机械与视觉场景实验的学习指南
+# 二十三门 GPIO、新板、小车、机械与视觉场景实验的学习指南
 
-这些实验面向树莓派 4B / Pi 5 共同的标准 40 针接口。接线图使用**物理针脚号**，`gpiozero` 的整数参数使用 **BCM GPIO 号**。例如 `LED(17)` 控制 GPIO17，它位于两代的物理第 11 针；物理第 17 针实际是 3.3V 电源。
+这些实验面向树莓派 4B / Pi 5 共同的标准 40 针接口与 Arduino UNO、ESP32 DevKit、STM32F103C8T6（Blue Pill）、Raspberry Pi Pico 的入门课。树莓派课程接线图使用**物理针脚号**，`gpiozero` 的整数参数使用 **BCM GPIO 号**。例如 `LED(17)` 控制 GPIO17，它位于两代的物理第 11 针；物理第 17 针实际是 3.3V 电源。
 
 顶部“主板版本”可切换两代，课程接线与源码保持相同；切换停止 GPIO 输出，点击运行重新开始。课程切换和重置本课沿用当前板型。准备实物时，在“主板与实机”查看当前排针直连表与软件提示，尤其区分 Pi 5 的 RP1 / lgpio 后端和 UART 默认设备；详见 [BOARD_COMPARISON.md](BOARD_COMPARISON.md)。
 
-前八课的默认接线与完整代码以 [dist/lessons.js](../dist/lessons.js) 为准，第九至十二课见 [dist/rover-lessons.js](../dist/rover-lessons.js)，第十三至十九课见 [dist/practical-lessons.js](../dist/practical-lessons.js)。元件端子、引脚映射与电路规则见 [dist/simulator.js](../dist/simulator.js)；编号和实物注意事项见 [HARDWARE.md](HARDWARE.md)，小车完整原理见 [ROVER_GUIDE.md](ROVER_GUIDE.md)，虚拟相机边界见 [PYTHON_API.md](PYTHON_API.md) 与 [SIMULATION_LIMITS.md](SIMULATION_LIMITS.md)。
+前八课的默认接线与完整代码以 [dist/lessons.js](../dist/lessons.js) 为准，第九至十二课见 [dist/rover-lessons.js](../dist/rover-lessons.js)，第十三至十九课见 [dist/practical-lessons.js](../dist/practical-lessons.js)，第二十至二十三课（四块新板“板载 LED”入门）也在 [dist/lessons.js](../dist/lessons.js) 的 `BOARD_LESSONS` 中。元件端子、引脚映射与电路规则见 [dist/simulator.js](../dist/simulator.js)；编号和实物注意事项见 [HARDWARE.md](HARDWARE.md)，小车完整原理见 [ROVER_GUIDE.md](ROVER_GUIDE.md)，虚拟相机边界见 [PYTHON_API.md](PYTHON_API.md) 与 [SIMULATION_LIMITS.md](SIMULATION_LIMITS.md)。
 
 ## 开始前的操作约定
 
@@ -617,6 +617,21 @@ GPIO Zero 的 `Motor` 在两个方向输入上产生调速值，可选 `enable` 
 这是四脚共阴 RGB，不是 WS2812 或共阳 RGB。当前没有 `RGBLED` 教学类；显示颜色是近似混色，不用于实物色彩校准。
 
 第 13–19 课的参数操作、完整接线解释与迁移边界统一见 [MECHANISMS_AND_SCENARIOS.md](MECHANISMS_AND_SCENARIOS.md)。
+
+## 20–23. 四块新板：板载 LED 入门
+
+第 20–23 课是 Arduino UNO、ESP32 DevKit、STM32 Blue Pill、Raspberry Pi Pico 的入门课，均为“空项目 + 板载 LED”：不需要元件与导线，选择课程后主板自动切换，点击运行即可观察板载 LED 闪烁。
+
+| 课程 | 主板 | 板载 LED | 语言与要点 |
+| --- | --- | --- | --- |
+| 20 | Arduino UNO | D13 | Arduino C++：`setup()` 运行一次、`loop()` 反复运行，`LED_BUILTIN` 自动指向 D13 |
+| 21 | ESP32 DevKit | GPIO2 | MicroPython `machine.Pin` 或 Arduino C++；VP / VN（GPIO36 / 39）仅输入 |
+| 22 | STM32 Blue Pill | PC13（低电平点亮） | Arduino C++；编号用 Arduino 核心映射 PA0=0 … PC15=34，`LED_BUILTIN` 自动指向 PC13 |
+| 23 | Raspberry Pi Pico | GP25 | MicroPython `machine.Pin`，GP 编号 |
+
+非树莓派主板的代码使用各板原生编号（D0–D13 / A0–A5、GPIO、GP、Arduino 核心映射），导线仍连接排针物理针脚；“排针引脚图”显示两者的对应关系。专用针脚（IOREF / RESET / EN / VIN / VBAT / NRST / VSYS / RUN 等）不参与接线；模拟输入（adc）针脚可作数字输入、不能配置为输出。板载 LED 是主板图上随输出点亮的小圆点，不产生电路电压，也不参与接线检查。
+
+四块新板目前仅提供入门课；小车、机械与应用场景课程仍为树莓派 4B / Pi 5 专属。新板上的元件接线与树莓派课程共用同一套元件库与电路模型，逻辑电平按主板 profile 区分（Uno 为 5V，其余为 3.3V）。
 
 ## 建议的复盘方式
 

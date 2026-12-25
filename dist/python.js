@@ -4,7 +4,7 @@
  * Cooperative generators keep even a `while True: pass` program interruptible.
  */
 
-import { CAMERA_VIEW, frameLuminance, frameAverageColor, frameLineCenter, frameBlobCenter } from './camera-bridge.js?v=1.7.1';
+import { CAMERA_VIEW, frameLuminance, frameAverageColor, frameLineCenter, frameBlobCenter } from './camera-bridge.js?v=1.8.0';
 
 export const API_SUPPORTED = Object.freeze({
   title: 'Python 教学子集',
@@ -16,6 +16,7 @@ export const API_SUPPORTED = Object.freeze({
   math: ['pi、tau、e', 'sin、cos、tan、atan2、sqrt、hypot、floor、ceil、radians、degrees'],
   arena: ['pi_lab.arena：只读动态 grid、rows、cols、goal_row、goal_col、x、y、heading、row、col、cell_size', 'arena.show_path / show_path、arena.status / status；仅显示 Python 提供的路径和文字', 'pi_lab 是模拟器教学真值接口，不是实物树莓派定位、传感器或自动路径规划库'],
   camera: ['pi_lab.camera：width、height；luminance、average_color(x1,y1,x2,y2)、line_center、blob_center(r,g,b,tolerance)、qr_text', '画面来自小车场景前方的虚拟相机；line_center / blob_center 返回 0–1 归一化位置，看不到目标时返回 None', '这是教学视觉接口，不是真实图像传感器、OpenCV 或 pi_camera 库'],
+  machine: ['Pin(id, mode, pull)：IN / OUT / PULL_UP / PULL_DOWN；value()、on、off、high、low、toggle', 'PWM(pin, freq, duty_u16)：freq、duty_u16、duty（0–1023）、deinit', 'ADC(pin)：read_u16（0–65535）、read（0–4095）', '使用主板原生引脚编号：Pi 用 BCM、ESP32 用 GPIO 编号、Pico 用 GP 编号'],
   unsupported: ['def / class', '异常捕获 try / except', '回调 when_pressed', '任意 pip 包、文件、网络或操作系统访问', '列表推导式和 f-string'],
 });
 
@@ -34,7 +35,7 @@ const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 const wallClockNow = () => typeof globalThis.performance?.now === 'function'
   ? globalThis.performance.now()
   : Date.now();
-const native = (name, call) => ({ tag: 'native', name, call });
+const native = (name, call, members) => { const object = { tag: 'native', name, call }; if (members) { object.members = Object.create(null); Object.assign(object.members, members); } return object; };
 const moduleObject = (name, members) => ({ tag: 'module', name, members });
 const suspend = (kind, values = {}) => ({ tag: 'suspend', kind, ...values });
 const syntax = (message, line) => { throw new PythonError(message, line, 'SyntaxError'); };
@@ -430,7 +431,7 @@ export class PythonRunner {
       }
     } else if (node.type === 'import' || node.type === 'from') {
       const module = own(this.modules, node.module) ? this.modules[node.module] : null;
-      if (!module) this.fail(`当前模拟器不提供 ${node.module} 模块。支持 gpiozero、RPi.GPIO、time、math、pi_lab、smbus2。`, 'ImportError');
+      if (!module) this.fail(`当前模拟器不提供 ${node.module} 模块。支持 gpiozero、RPi.GPIO、time、math、pi_lab、smbus2、machine。`, 'ImportError');
       if (node.type === 'from') for (const item of node.names) this.env.set(item.alias, this.getAttr(module, item.name));
       else if (node.module === 'RPi.GPIO' && node.alias === 'RPi') this.env.set('RPi', moduleObject('RPi', { GPIO: module }));
       else this.env.set(node.alias, module);
@@ -535,8 +536,8 @@ export class PythonRunner {
     return result;
   }
   getAttr(object, name) {
-    if (object?.tag === 'module' || object?.tag === 'bus' || object?.tag === 'pwm') {
-      if (own(object.members, name)) return object.members[name];
+    if (object?.tag === 'module' || object?.tag === 'bus' || object?.tag === 'pwm' || object?.tag === 'native' || object?.tag === 'pin' || object?.tag === 'adc') {
+      if (object.members && own(object.members, name)) return object.members[name];
     } else if (object?.tag === 'device') {
       if (name === 'closed') return !!object.closed;
       if (object.closed && name !== 'close') this.fail(`${object.kind} 已关闭。`);
@@ -912,6 +913,51 @@ export class PythonRunner {
       const read=(address,register,length)=>{const addr=check(address);const reg=this.integer(register,'寄存器');const len=this.integer(length,'读取长度');if(reg<0||reg>255||len<1||len>32)this.fail('寄存器范围 0–255，读取长度范围 1–32。','ValueError');const result=this.callbacks.readI2C?.(addr,reg,len);if(result===undefined||result===null)this.fail('此元件模型未实现该寄存器读取。','OSError');return Array.isArray(result)||ArrayBuffer.isView(result)?Array.from(result):[result];};
       return {tag:'bus',members:{read_byte:native('SMBus.read_byte',(a,k)=>{const p=this.args(a,k,['i2c_addr']);check(this.require(p.i2c_addr,'i2c_addr'));return 0;}),write_quick:native('SMBus.write_quick',(a,k)=>{const p=this.args(a,k,['i2c_addr']);check(this.require(p.i2c_addr,'i2c_addr'));}),read_byte_data:native('SMBus.read_byte_data',(a,k)=>{const p=this.args(a,k,['i2c_addr','register']);return read(this.require(p.i2c_addr,'i2c_addr'),this.require(p.register,'register'),1)[0];}),read_i2c_block_data:native('SMBus.read_i2c_block_data',(a,k)=>{const p=this.args(a,k,['i2c_addr','register','length']);return read(this.require(p.i2c_addr,'i2c_addr'),this.require(p.register,'register'),this.require(p.length,'length'));}),close:native('SMBus.close',(a,k)=>{this.args(a,k,[]);closed=true;})}};
     });
-    return {time,math:moduleObject('math',mathMembers),pi_lab:moduleObject('pi_lab',{arena,camera,show_path:arena.methods.show_path,status:arena.methods.status}),gpiozero:moduleObject('gpiozero',zero),'RPi.GPIO':moduleObject('RPi.GPIO',gpio),smbus2:moduleObject('smbus2',{SMBus}),smbus:moduleObject('smbus',{SMBus})};
+    const machine = Object.create(null);
+    machine.Pin = native('machine.Pin', (a, k) => {
+      const p = this.args(a, k, ['id', 'mode', 'pull'], { mode: 1, pull: -1 });
+      const pin = this.integer(this.require(p.id, 'id'), '引脚');
+      if (pin < 0) this.fail('Pin 需要主板原生引脚编号（BCM / GPIO / GP / D 编号）。', 'ValueError');
+      if (![1, 2].includes(p.mode)) this.fail('mode 需要 Pin.IN 或 Pin.OUT。', 'ValueError');
+      const pull = p.pull === 3 ? 'up' : p.pull === 4 ? 'down' : 'none';
+      this.configure(pin, p.mode === 2 ? 'out' : 'in', pull);
+      if (p.mode === 2) this.output(pin, 0);
+      return { tag: 'pin', members: {
+        value: native('Pin.value', (a, k) => {
+          if (a.length || Object.keys(k).length) { const p2 = this.args(a, k, ['v']); this.output(pin, Number(Boolean(p2.v))); }
+          return this.input(pin);
+        }),
+        on: native('Pin.on', (a, k) => { this.args(a, k, []); this.output(pin, 1); }),
+        off: native('Pin.off', (a, k) => { this.args(a, k, []); this.output(pin, 0); }),
+        high: native('Pin.high', (a, k) => { this.args(a, k, []); this.output(pin, 1); }),
+        low: native('Pin.low', (a, k) => { this.args(a, k, []); this.output(pin, 0); }),
+        toggle: native('Pin.toggle', (a, k) => { this.args(a, k, []); this.output(pin, this.input(pin) ? 0 : 1); }),
+      } };
+    }, { IN: 1, OUT: 2, PULL_UP: 3, PULL_DOWN: 4 });
+    machine.PWM = native('machine.PWM', (a, k) => {
+      const p = this.args(a, k, ['pin', 'freq', 'duty_u16'], { freq: 1000, duty_u16: 0 });
+      const pin = this.integer(this.require(p.pin, 'pin'), '引脚');
+      this.configure(pin, 'out', 'none');
+      let freq = this.number(this.require(p.freq, 'freq')); if (freq <= 0) this.fail('freq 必须大于 0。', 'ValueError');
+      let duty16 = this.integer(p.duty_u16, 'duty_u16'); if (duty16 < 0 || duty16 > 65535) this.fail('duty_u16 范围 0–65535。', 'ValueError');
+      const setDuty = value => this.output(pin, Math.max(0, Math.min(1, value / 65535)));
+      setDuty(duty16);
+      return { tag: 'pwm', members: {
+        freq: native('PWM.freq', (a, k) => { const p2 = this.args(a, k, ['v'], { v: null }); if (p2.v === null) return freq; freq = this.number(this.require(p2.v, 'v')); if (freq <= 0) this.fail('freq 必须大于 0。', 'ValueError'); return freq; }),
+        duty_u16: native('PWM.duty_u16', (a, k) => { const p2 = this.args(a, k, ['v'], { v: null }); if (p2.v === null) return duty16; duty16 = this.integer(this.require(p2.v, 'v'), 'duty_u16'); if (duty16 < 0 || duty16 > 65535) this.fail('duty_u16 范围 0–65535。', 'ValueError'); setDuty(duty16); return duty16; }),
+        duty: native('PWM.duty', (a, k) => { const p2 = this.args(a, k, ['v'], { v: null }); if (p2.v === null) return Math.round(duty16 / 64); const d = this.integer(this.require(p2.v, 'v'), 'duty'); if (d < 0 || d > 1023) this.fail('duty 范围 0–1023。', 'ValueError'); duty16 = d * 64; setDuty(duty16); return d; }),
+        deinit: native('PWM.deinit', (a, k) => { this.args(a, k, []); this.output(pin, 0); }),
+      } };
+    });
+    machine.ADC = native('machine.ADC', (a, k) => {
+      const p = this.args(a, k, ['pin']);
+      const pin = this.integer(this.require(p.pin, 'pin'), '引脚');
+      const voltage = () => { const v = this.callbacks.readPinVoltage?.(pin); if (v === undefined || v === null) this.fail(`引脚 ${pin} 不是模拟输入（ADC）针脚。`, 'ValueError'); return v; };
+      return { tag: 'adc', members: {
+        read_u16: native('ADC.read_u16', (a, k) => { this.args(a, k, []); return Math.round(voltage() * 65535); }),
+        read: native('ADC.read', (a, k) => { this.args(a, k, []); return Math.round(voltage() * 4095); }),
+      } };
+    });
+    return {time,math:moduleObject('math',mathMembers),pi_lab:moduleObject('pi_lab',{arena,camera,show_path:arena.methods.show_path,status:arena.methods.status}),gpiozero:moduleObject('gpiozero',zero),'RPi.GPIO':moduleObject('RPi.GPIO',gpio),smbus2:moduleObject('smbus2',{SMBus}),smbus:moduleObject('smbus',{SMBus}),machine:moduleObject('machine',machine)};
   }
 }

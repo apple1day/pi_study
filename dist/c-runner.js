@@ -17,13 +17,23 @@
 // Not supported: pointers, arrays, macros, functions other than main().
 
 export const C_SUBSET_HELP = [
-  '教学子集仅支持 main() 一个函数，可用 #include <wiringPi.h>、<wiringPiI2C.h> 或 <iostream>。',
-  '引脚一律使用 BCM 编号（先调用 wiringPiSetupGpio()，代码中的 17 即 GPIO17 = 物理针脚 11）。',
+  '支持 main() 一个函数，也可用 Arduino 风格 setup() + loop()；可用 #include <wiringPi.h>、<wiringPiI2C.h> 或 <iostream>。',
+  '引脚使用 BCM 编号（先调用 wiringPiSetupGpio()，代码中的 17 即 GPIO17 = 物理针脚 11）；其他开发板使用对应的主板原生编号。',
   'digitalWrite(pin, HIGH/LOW)、pinMode(pin, OUTPUT/INPUT)、pullUpDnControl(pin, PUD_UP/DOWN/OFF)。',
   'softPwmCreate(pin, 0, 100) 与 softPwmWrite(pin, 0–100) 输出 0–1 的占空比（呼吸灯、舵机）。',
   'delay(毫秒) / delayMicroseconds(微秒) 让程序等待；millis() 返回程序运行时间（毫秒）。',
   'I²C：int fd = wiringPiI2CSetup(0x76); wiringPiI2CReadReg8(fd, 0xD0);',
   'printf 支持 %d %i %f %g %c %s 与 %%；C++ 可用 cout << "文字" << 变量 << endl;',
+  '不支持指针、数组与宏定义；编译期与运行期错误都会标注行号。',
+];
+
+export const ARDUINO_HELP = [
+  'Arduino 风格：void setup() 运行一次，void loop() 反复运行；不带 main()。',
+  '常量：HIGH / LOW、INPUT / OUTPUT、INPUT_PULLUP、LED_BUILTIN（随主板变化）、D0–D13、A0–A5。',
+  'digitalWrite(pin, HIGH/LOW)、digitalRead(pin)、pinMode(pin, OUTPUT/INPUT/INPUT_PULLUP)。',
+  'analogWrite(pin, 0–255) 输出 0–1 的占空比；analogRead(pin) 返回 0–1023 的模拟读数。',
+  'delay(毫秒) 让程序等待；millis() 返回程序运行时间（毫秒）。',
+  'STM32 Blue Pill 课程还可以使用 PA0–PA15、PB0–PB15、PC13–PC15 编号（Arduino 核心映射）。',
   '不支持指针、数组与宏定义；编译期与运行期错误都会标注行号。',
 ];
 
@@ -171,10 +181,19 @@ class Parser {
       if (this.at('punct', ';')) { this.next(); continue; }
       functions.push(this.parseFunction());
     }
+    const count = name => functions.filter(f => f.name === name).length;
+    if (count('setup') > 1) this.fail('只能定义一个 setup() 函数。');
+    if (count('loop') > 1) this.fail('只能定义一个 loop() 函数。');
     const mains = functions.filter(f => f.name === 'main');
-    if (mains.length === 0) this.fail('缺少 main() 函数。');
+    const setup = functions.find(f => f.name === 'setup'), loop = functions.find(f => f.name === 'loop');
     if (mains.length > 1) this.fail('只能定义一个 main() 函数。', mains[1].line);
-    return { main: mains[0] };
+    if (mains.length) return { main: mains[0], setup, loop };
+    if (!setup && !loop) this.fail('缺少 main() 函数；Arduino 风格也可以写 setup() + loop()。');
+    const line = setup?.line || loop.line;
+    const body = [];
+    if (setup) body.push({ type: 'expr', value: { type: 'call', name: { type: 'name', name: 'setup' }, args: [] }, line: setup.line });
+    body.push({ type: 'while', condition: { type: 'literal', value: 1 }, body: { type: 'block', nodes: [{ type: 'expr', value: { type: 'call', name: { type: 'name', name: 'loop' }, args: [] }, line: loop ? loop.line : line }], line }, line });
+    return { main: { name: 'main', ret: 'void', body, line }, setup, loop };
   }
   skipUsing() {
     const start = this.next();
@@ -188,8 +207,8 @@ class Parser {
     const ret = this.parseType(true);
     const name = this.expectName();
     const line = name.line;
-    if (name.value !== 'main') this.fail('教学子集只支持 main() 一个函数。', line);
-    if (!this.at('punct', '(')) this.fail('缺少 main() 函数；全局声明请写在 main 内部。', line);
+    if (!['main', 'setup', 'loop'].includes(name.value)) this.fail('教学子集只支持 main()、setup() 和 loop() 函数。', line);
+    if (!this.at('punct', '(')) this.fail('缺少函数参数括号；全局声明请写在函数内部。', line);
     this.expectPunct('(');
     this.parseParams();
     this.expectPunct(')');
@@ -422,7 +441,9 @@ export class CRunner {
     this.env = new Map();
     this.pinConfig = new Map(); this.pinValues = new Map(); this.wait = null;
     this.maxStepsPerTick = 1500; this.maxMillisPerTick = 6; this.stepCount = 0;
-    this.loopDepth = 0;
+    this.loopDepth = 0; this.functionDepth = 0;
+    this.boardConstants = { LED_BUILTIN: 13, isPi: true };
+    this.programFunctions = new Map();
   }
   fail(message, category = '运行时错误') { throw new CError(message, this.line, category); }
   isConst(name) { return this.consts?.has(name) === true; }
@@ -439,7 +460,7 @@ export class CRunner {
   }
   bcmPin(value) {
     const n = this.integer(value, '引脚');
-    if (n < 0 || n > 27) this.fail(`BCM GPIO${n} 不在树莓派 4B 的 40 针接口上。`);
+    if (n < 0 || n > 39) this.fail(`GPIO${n} 不在支持范围内（Pi 用 BCM 0–27，Uno 用 D0–D13 / A0–A5，ESP32 用 GPIO 编号，Pico 用 GP 编号）。`);
     return n;
   }
   configure(pin, mode, pull = 'none') {
@@ -456,7 +477,16 @@ export class CRunner {
     put('HIGH', 1); put('LOW', 0);
     put('INPUT', 0); put('OUTPUT', 1); put('PWM_OUTPUT', 2);
     put('PUD_OFF', 0); put('PUD_DOWN', 1); put('PUD_UP', 2);
+    // 教学子集约定：INPUT_PULLUP=3 / INPUT_PULLDOWN=4（避免与 wiringPi 的 PWM_OUTPUT=2 冲突）。
+    put('INPUT_PULLUP', 3); put('INPUT_PULLDOWN', 4);
     put('true', 1); put('false', 0);
+    put('LED_BUILTIN', this.boardConstants.LED_BUILTIN);
+    if (!this.boardConstants.isPi) {
+      for (let i = 0; i <= 13; i++) put(`D${i}`, i);
+      for (let i = 0; i <= 5; i++) put(`A${i}`, 14 + i);
+      for (let i = 0; i <= 15; i++) { put(`PA${i}`, i); put(`PB${i}`, 16 + i); }
+      put('PC13', 32); put('PC14', 33); put('PC15', 34);
+    }
   }
   start(source) {
     this.stop('restarted');
@@ -467,8 +497,9 @@ export class CRunner {
     this.env = new Map(); this.consts = new Set(); this.defineConstants();
     this.pinConfig.clear(); this.pinValues.clear();
     this.time = 0; this.line = 1; this.stepCount = 0; this.wait = null;
-    this.paused = false; this.loopDepth = 0;
+    this.paused = false; this.loopDepth = 0; this.functionDepth = 0;
     this.i2cDevices = new Map(); this.i2cNextFd = 1;
+    this.programFunctions = new Map([program.main, program.setup, program.loop].filter(Boolean).map(f => [f.name, f]));
     this.generator = this.executeFunction(program.main);
     this.running = true;
     return this;
@@ -683,9 +714,37 @@ export class CRunner {
       this.checkArgs(name, args, 2, 2);
       const pin = this.bcmPin(a(0));
       const mode = this.integer(a(1), 'mode');
+      if (mode === 3) { this.configure(pin, 'in', 'up'); return 0; }
+      if (mode === 4) { this.configure(pin, 'in', 'down'); return 0; }
       const map = { 0: 'in', 1: 'out', 2: 'out' };
-      if (!Object.hasOwn(map, mode)) this.fail('pinMode 的 mode 需要 INPUT、OUTPUT 或 PWM_OUTPUT。');
+      if (!Object.hasOwn(map, mode)) this.fail('pinMode 的 mode 需要 INPUT、OUTPUT、PWM_OUTPUT、INPUT_PULLUP 或 INPUT_PULLDOWN。');
       this.configure(pin, map[mode]); return 0;
+    }
+    if (name === 'analogWrite') {
+      this.checkArgs(name, args, 2, 2);
+      const pin = this.bcmPin(a(0));
+      const value = this.number(a(1), 'analogWrite 值');
+      if (value < 0 || value > 255) this.fail('analogWrite 的值需要在 0 到 255 之间。');
+      this.configure(pin, 'out', 'none');
+      this.output(pin, value / 255); return 0;
+    }
+    if (name === 'analogRead') {
+      this.checkArgs(name, args, 1, 1);
+      const pin = this.bcmPin(a(0));
+      const v = this.callbacks.readPinVoltage?.(pin);
+      return Math.round((v === undefined || v === null ? 0 : v) * 1023);
+    }
+    if (name === 'setup' || name === 'loop') {
+      this.checkArgs(name, args, 0, 0);
+      const fn = this.programFunctions.get(name);
+      if (!fn) this.fail(`函数 ${name} 未定义。`);
+      if (this.functionDepth >= 8) this.fail('函数嵌套调用过深。');
+      this.functionDepth++;
+      try {
+        const signal = yield* this.executeBlock(fn.body);
+        if (signal && signal.type === 'return') return signal.value;
+        return 0;
+      } finally { this.functionDepth--; }
     }
     if (name === 'digitalWrite') {
       this.checkArgs(name, args, 2, 2);
@@ -774,7 +833,7 @@ export class CRunner {
       this.callbacks.log?.(text);
       return text.length;
     }
-    this.fail(`函数 ${name} 未定义；教学子集只提供 main() 与内置 GPIO 函数。`);
+    this.fail(`函数 ${name} 未定义；教学子集只提供 main() / setup() / loop() 与内置 GPIO 函数。`);
   }
   softPwm(pin, value) {
     const n = this.number(value, '占空比');

@@ -7,33 +7,15 @@
  * by duty cycle, so the displayed voltage/current is a teaching average.
  */
 
-import { WIRING_COMPONENTS } from './extra-components.js?v=1.7.1';
-import { ROVER_COMPONENTS } from './rover-components.js?v=1.7.1';
-import { MECHANISM_COMPONENTS } from './mechanism-components.js?v=1.7.1';
+import { WIRING_COMPONENTS } from './extra-components.js?v=1.8.0';
+import { ROVER_COMPONENTS } from './rover-components.js?v=1.8.0';
+import { MECHANISM_COMPONENTS } from './mechanism-components.js?v=1.8.0';
+import { PINS as ACTIVE_PINS, activateBoardPins, pinByNumber } from './board-pins.js?v=1.8.0';
 
-const pin = (physical, bcm, label, kind, functions = []) => ({ physical, bcm, label, kind, functions });
-export const PINS = Object.freeze([
-  pin(1, null, '3.3V', 'power3'), pin(2, null, '5V', 'power5'),
-  pin(3, 2, 'GPIO2', 'gpio', ['I²C1 SDA']), pin(4, null, '5V', 'power5'),
-  pin(5, 3, 'GPIO3', 'gpio', ['I²C1 SCL']), pin(6, null, 'GND', 'gnd'),
-  pin(7, 4, 'GPIO4', 'gpio', ['GPCLK0']), pin(8, 14, 'GPIO14', 'gpio', ['UART TXD']),
-  pin(9, null, 'GND', 'gnd'), pin(10, 15, 'GPIO15', 'gpio', ['UART RXD']),
-  pin(11, 17, 'GPIO17', 'gpio'), pin(12, 18, 'GPIO18', 'gpio', ['PWM0', 'PCM CLK']),
-  pin(13, 27, 'GPIO27', 'gpio'), pin(14, null, 'GND', 'gnd'),
-  pin(15, 22, 'GPIO22', 'gpio'), pin(16, 23, 'GPIO23', 'gpio'),
-  pin(17, null, '3.3V', 'power3'), pin(18, 24, 'GPIO24', 'gpio'),
-  pin(19, 10, 'GPIO10', 'gpio', ['SPI0 MOSI']), pin(20, null, 'GND', 'gnd'),
-  pin(21, 9, 'GPIO9', 'gpio', ['SPI0 MISO']), pin(22, 25, 'GPIO25', 'gpio'),
-  pin(23, 11, 'GPIO11', 'gpio', ['SPI0 SCLK']), pin(24, 8, 'GPIO8', 'gpio', ['SPI0 CE0']),
-  pin(25, null, 'GND', 'gnd'), pin(26, 7, 'GPIO7', 'gpio', ['SPI0 CE1']),
-  pin(27, 0, 'GPIO0', 'gpio', ['ID_SD · HAT EEPROM']), pin(28, 1, 'GPIO1', 'gpio', ['ID_SC · HAT EEPROM']),
-  pin(29, 5, 'GPIO5', 'gpio'), pin(30, null, 'GND', 'gnd'),
-  pin(31, 6, 'GPIO6', 'gpio'), pin(32, 12, 'GPIO12', 'gpio', ['PWM0']),
-  pin(33, 13, 'GPIO13', 'gpio', ['PWM1']), pin(34, null, 'GND', 'gnd'),
-  pin(35, 19, 'GPIO19', 'gpio', ['PWM1', 'PCM FS']), pin(36, 16, 'GPIO16', 'gpio'),
-  pin(37, 26, 'GPIO26', 'gpio'), pin(38, 20, 'GPIO20', 'gpio', ['PCM DIN']),
-  pin(39, null, 'GND', 'gnd'), pin(40, 21, 'GPIO21', 'gpio', ['PCM DOUT']),
-]);
+// Live binding: activateBoardPins() replaces the pin table when the board changes.
+export { PINS } from './board-pins.js?v=1.8.0';
+export { activateBoardPins };
+export const pinMap = () => ACTIVE_PINS;
 
 const terminal = (id, label, x, y) => ({ id, label, x, y });
 export const COMPONENTS = Object.freeze({
@@ -70,7 +52,6 @@ export const COMPONENTS = Object.freeze({
   ...MECHANISM_COMPONENTS,
 });
 
-const pinByBcm = new Map(PINS.filter(p => p.bcm !== null).map(p => [p.bcm, p]));
 const validNumber = (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(b, n));
 const EPS = 1e-8;
@@ -202,28 +183,44 @@ export class Circuit {
     for (const id of this.distances.keys()) if (!project.components.some(c => c.id === id && c.type === 'hc_sr04')) this.distances.delete(id);
     return this;
   }
-  configurePin(bcm, mode = 'out', pull = 'none') {
-    bcm = Number(bcm);
-    if (!pinByBcm.has(bcm)) throw new Error(`GPIO${bcm} 不在树莓派标准 40 针排针上。`);
+  configurePin(num, mode = 'out', pull = 'none') {
+    if (num === null || num === undefined) throw new Error('引脚编号无效；专用针脚（复位 / 使能 / 基准）不参与接线。');
+    num = Number(num);
+    if (!Number.isFinite(num)) throw new Error('引脚编号无效；专用针脚（复位 / 使能 / 基准）不参与接线。');
+    const pinMeta = pinByNumber(num);
+    if (!pinMeta || pinMeta.kind === 'special') throw new Error(`引脚 ${num} 不在当前主板的可编程引脚上。`);
     mode = String(mode).toLowerCase(); pull = String(pull).toLowerCase();
     if (!['out', 'in'].includes(mode)) throw new Error('GPIO 模式应为 in 或 out。');
     if (!['none', 'up', 'down'].includes(pull)) throw new Error('上拉设置应为 up、down 或 none。');
-    this.configs.set(bcm, { mode, pull });
-    if (mode === 'in') this.outputs.delete(bcm);
-    else if (!this.outputs.has(bcm)) this.outputs.set(bcm, 0);
+    if (mode === 'out' && (pinMeta.inputOnly || pinMeta.kind === 'adc')) throw new Error(`引脚 ${num}（${pinMeta.label}）只能作为输入，不能配置为输出。`);
+    this.configs.set(num, { mode, pull });
+    if (mode === 'in') this.outputs.delete(num);
+    else if (!this.outputs.has(num)) this.outputs.set(num, 0);
   }
-  setPin(bcm, value) {
-    bcm = Number(bcm); value = Number(value);
-    if (!pinByBcm.has(bcm)) throw new Error(`GPIO${bcm} 不在排针上。`);
+  setPin(num, value) {
+    if (num === null || num === undefined) throw new Error('引脚编号无效；专用针脚（复位 / 使能 / 基准）不参与接线。');
+    num = Number(num); value = Number(value);
+    const pinMeta = pinByNumber(num);
+    if (!pinMeta || pinMeta.kind === 'special') throw new Error(`引脚 ${num} 不在当前主板的可编程引脚上。`);
     if (!Number.isFinite(value) || value < 0 || value > 1) throw new Error('GPIO/PWM 输出值必须在 0 到 1 之间。');
-    if (this.configs.get(bcm)?.mode === 'in') throw new Error(`GPIO${bcm} 当前设为输入，不能直接输出。`);
-    if (!this.configs.has(bcm)) this.configurePin(bcm, 'out');
-    this.outputs.set(bcm, value);
+    if (this.configs.get(num)?.mode === 'in') throw new Error(`引脚 ${num}（GPIO${num}）当前设为输入，不能直接输出。`);
+    if (!this.configs.has(num)) this.configurePin(num, 'out');
+    this.outputs.set(num, value);
   }
-  readPin(bcm) {
-    const physical = pinByBcm.get(Number(bcm))?.physical;
-    if (!physical) throw new Error(`GPIO${bcm} 不在排针上。`);
+  readPin(num) {
+    if (num === null || num === undefined) throw new Error('引脚编号无效；专用针脚（复位 / 使能 / 基准）不参与接线。');
+    num = Number(num);
+    const physical = pinByNumber(num)?.physical;
+    if (!physical) throw new Error(`引脚 ${num} 不在当前主板的排针上。`);
     return this.evaluate().pins[physical].level;
+  }
+  readPinVoltage(num) {
+    if (num === null || num === undefined) throw new Error('引脚编号无效；专用针脚（复位 / 使能 / 基准）不参与接线。');
+    num = Number(num);
+    const physical = pinByNumber(num)?.physical;
+    if (!physical) throw new Error(`引脚 ${num} 不在当前主板的排针上。`);
+    const value = this.evaluate().pins[physical].voltage;
+    return value === null || value === undefined ? 0 : value;
   }
   reset() { this.configs.clear(); this.outputs.clear(); this.lastResult = null; }
 
@@ -237,7 +234,7 @@ export class Circuit {
 
   readDistance(triggerBcm, echoBcm) {
     triggerBcm = Number(triggerBcm); echoBcm = Number(echoBcm);
-    if (!pinByBcm.has(triggerBcm) || !pinByBcm.has(echoBcm) || triggerBcm === echoBcm) throw new Error('测距需要两个不同且有效的 TRIG/ECHO GPIO。');
+    if (!pinByNumber(triggerBcm) || !pinByNumber(echoBcm) || triggerBcm === echoBcm) throw new Error('测距需要两个不同且有效的 TRIG/ECHO 引脚。');
     if (this.configs.get(triggerBcm)?.mode !== 'out' || this.configs.get(echoBcm)?.mode !== 'in') throw new Error('HC-SR04 的 TRIG 必须配置为输出，ECHO 必须配置为输入。');
     const result = this.evaluate();
     const candidates = this.project.components.filter(c => c.type === 'hc_sr04').map(c => result.components[c.id]).filter(s => s.triggerBcMs?.includes(triggerBcm));
@@ -258,15 +255,18 @@ export class Circuit {
     };
     const components = Array.isArray(this.project.components) ? this.project.components.slice(0, 100) : [];
     const wires = Array.isArray(this.project.wires) ? this.project.wires.slice(0, 400) : [];
-    const endpoints = PINS.map(p => `pi:${p.physical}`);
+    const endpoints = ACTIVE_PINS.map(p => `pi:${p.physical}`);
     const knownComponents = components.filter(c => COMPONENTS[c.type]);
     const propsOf = c => ({ ...COMPONENTS[c.type].defaults, ...(c.props || {}) });
     for (const c of knownComponents) for (const t of COMPONENTS[c.type].terminals) endpoints.push(`${c.id}:${t.id}`);
     const nets = new DisjointSet(endpoints);
-    for (const p of PINS) {
-      if (p.kind === 'gnd') nets.union('pi:6', `pi:${p.physical}`);
-      if (p.kind === 'power3') nets.union('pi:1', `pi:${p.physical}`);
-      if (p.kind === 'power5') nets.union('pi:2', `pi:${p.physical}`);
+    const gndRef = `pi:${(ACTIVE_PINS.find(p => p.kind === 'gnd') || ACTIVE_PINS[0]).physical}`;
+    const p3Ref = `pi:${(ACTIVE_PINS.find(p => p.kind === 'power3') || ACTIVE_PINS[0]).physical}`;
+    const p5Ref = `pi:${(ACTIVE_PINS.find(p => p.kind === 'power5') || gndRef).physical}`;
+    for (const p of ACTIVE_PINS) {
+      if (p.kind === 'gnd') nets.union(gndRef, `pi:${p.physical}`);
+      if (p.kind === 'power3') nets.union(p3Ref, `pi:${p.physical}`);
+      if (p.kind === 'power5') nets.union(p5Ref, `pi:${p.physical}`);
     }
     for (const w of wires) {
       if (nets.find(w.from) === null || nets.find(w.to) === null) {
@@ -293,21 +293,21 @@ export class Circuit {
       if (!sourceList.has(root)) sourceList.set(root, []);
       sourceList.get(root).push({ pin: { kind, label: endpoint }, voltage, duty, componentId: id });
     };
-    for (const p of PINS) {
-      const root = net(`pi:${p.physical}`), config = this.configs.get(p.bcm);
+    for (const p of ACTIVE_PINS) {
+      const root = net(`pi:${p.physical}`), config = this.configs.get(p.num);
       let voltage = null, duty = 1;
       if (p.kind === 'gnd') voltage = 0;
       if (p.kind === 'power3') voltage = 3.3;
       if (p.kind === 'power5') voltage = 5;
-      if (p.kind === 'gpio' && config?.mode === 'out') {
-        duty = this.outputs.get(p.bcm) ?? 0;
+      if ((p.kind === 'gpio' || p.kind === 'adc') && config?.mode === 'out') {
+        duty = this.outputs.get(p.num) ?? 0;
         voltage = duty > 0 ? 3.3 : 0;
       }
       if (voltage !== null) {
         if (!sourceList.has(root)) sourceList.set(root, []);
         sourceList.get(root).push({ pin: p, voltage, duty });
       }
-      if (p.kind === 'gpio' && config?.mode === 'in' && config.pull !== 'none') {
+      if ((p.kind === 'gpio' || p.kind === 'adc') && config?.mode === 'in' && config.pull !== 'none') {
         if (!weak.has(root)) weak.set(root, []);
         weak.get(root).push(config.pull === 'up' ? 3.3 : 0);
       }
@@ -316,7 +316,7 @@ export class Circuit {
     const batteries = new Map(), supplies5v = new Map(), ultrasonic = new Map();
     for (const c of knownComponents.filter(c => c.type === 'battery')) {
       const voltage = Number(propsOf(c).voltage);
-      const b = { id: c.id, voltage, grounded: same(`${c.id}:N`, 'pi:6'), connected: wired(`${c.id}:P`) && wired(`${c.id}:N`), error: null };
+      const b = { id: c.id, voltage, grounded: same(`${c.id}:N`, gndRef), connected: wired(`${c.id}:P`) && wired(`${c.id}:N`), error: null };
       batteries.set(c.id, b);
       const issue = (code, message, fatal = false, severity = 'error') => {
         b.error = message; diagnostic(severity, code, `${c.id}：${message}`, c.id);
@@ -324,8 +324,8 @@ export class Circuit {
       };
       if (!Number.isFinite(voltage) || Math.abs(voltage - 6) > .001) issue('BATTERY_VOLTAGE', '本小车模型支持独立 6V 电池；其他电压未实现，驱动已关闭。');
       if (same(`${c.id}:P`, `${c.id}:N`)) issue('BATTERY_SHORT', '电池正负极被直接短接，已暂停输出。', true);
-      if (same(`${c.id}:P`, 'pi:6')) issue('BATTERY_POLARITY', '电池正极接到了 GND；请核对 P/N，已暂停输出。', true);
-      if (['P', 'N'].some(t => same(`${c.id}:${t}`, 'pi:1') || same(`${c.id}:${t}`, 'pi:2'))) issue('BATTERY_PI_RAIL', '独立电池不可并接 Pi 的 3.3V/5V 电源针，已暂停输出。', true);
+      if (same(`${c.id}:P`, gndRef)) issue('BATTERY_POLARITY', '电池正极接到了 GND；请核对 P/N，已暂停输出。', true);
+      if (['P', 'N'].some(t => same(`${c.id}:${t}`, p3Ref) || same(`${c.id}:${t}`, p5Ref))) issue('BATTERY_PI_RAIL', '独立电池不可并接 Pi 的 3.3V/5V 电源针，已暂停输出。', true);
       if (!b.grounded && !b.error) issue('BATTERY_GROUND', '电池 N 必须与 Pi 和驱动器 GND 共地；未共地时不提供驱动。', false, 'info');
       b.valid = !b.error && b.grounded;
       // An unreferenced battery is deliberately left floating. Assigning its
@@ -334,13 +334,13 @@ export class Circuit {
     }
     for (const c of knownComponents.filter(c => c.type === 'supply_5v')) {
       const voltage = Number(propsOf(c).voltage);
-      const s = {id:c.id,voltage,grounded:same(`${c.id}:N`,'pi:6'),connected:wired(`${c.id}:P`)&&wired(`${c.id}:N`),error:null};
+      const s = {id:c.id,voltage,grounded:same(`${c.id}:N`,gndRef),connected:wired(`${c.id}:P`)&&wired(`${c.id}:N`),error:null};
       supplies5v.set(c.id,s);
       const issue=(code,message,fatal=false,severity='error')=>{s.error=message;diagnostic(severity,code,`${c.id}：${message}`,c.id);if(fatal)boardFault=true;};
       if(!Number.isFinite(voltage)||Math.abs(voltage-5)>.001)issue('SUPPLY_5V_VOLTAGE','本电源模型固定为 5V；不能修改为其他输出电压。',true);
       if(same(`${c.id}:P`,`${c.id}:N`))issue('SUPPLY_5V_SHORT','独立 5V 电源正负极短接，已暂停输出。',true);
-      if(same(`${c.id}:P`,'pi:6'))issue('SUPPLY_5V_POLARITY','独立 5V 电源正极接到了公共地，请核对 P/N。',true);
-      if(['P','N'].some(t=>same(`${c.id}:${t}`,'pi:1')||same(`${c.id}:${t}`,'pi:2')))issue('SUPPLY_5V_PI_RAIL','独立 5V 电源不可并接 Pi 的 3.3V/5V 电源针；只将负极与 GND 共地。',true);
+      if(same(`${c.id}:P`,gndRef))issue('SUPPLY_5V_POLARITY','独立 5V 电源正极接到了公共地，请核对 P/N。',true);
+      if(['P','N'].some(t=>same(`${c.id}:${t}`,p3Ref)||same(`${c.id}:${t}`,p5Ref)))issue('SUPPLY_5V_PI_RAIL','独立 5V 电源不可并接 Pi 的 3.3V/5V 电源针；只将负极与 GND 共地。',true);
       const external=knownComponents.filter(p=>['supply_5v','battery'].includes(p.type)&&p.id!==c.id);
       if(external.some(p=>same(`${c.id}:P`,`${p.id}:P`)||same(`${c.id}:P`,`${p.id}:N`)||same(`${c.id}:N`,`${p.id}:P`)))issue('SUPPLY_5V_MULTIPLE','独立电源之间不能直接串联或并联正极；本模型只允许共享公共地。',true);
       if(!s.grounded&&!s.error)issue('SUPPLY_5V_GROUND','独立电源 N 必须与 Pi 及舵机 GND 共地；未共地时不提供驱动。',false,'info');
@@ -348,7 +348,7 @@ export class Circuit {
       if(s.valid)addSource(`${c.id}:P`,5,1,'supply_5v',c.id);
     }
     for (const c of knownComponents.filter(c => c.type === 'hc_sr04')) {
-      const s = { id: c.id, powered: same(`${c.id}:VCC`, 'pi:2') && same(`${c.id}:GND`, 'pi:6'), error: null };
+      const s = { id: c.id, powered: same(`${c.id}:VCC`, p5Ref) && same(`${c.id}:GND`, gndRef), error: null };
       ultrasonic.set(c.id, s);
       if (!s.powered) {
         s.error = 'HC-SR04 需 VCC 直接接 5V，GND 与 Pi 共地。';
@@ -406,8 +406,8 @@ export class Circuit {
       d.logicVoltage = strong.get(net(`${c.id}:VCC`)) ?? null;
       const battery = [...batteries.values()].find(b => b.valid && same(`${b.id}:P`, `${c.id}:VM`) && same(`${b.id}:N`, `${c.id}:GND`));
       d.supplyVoltage = battery?.voltage ?? null;
-      if (!same(`${c.id}:GND`, 'pi:6')) issue(d, 'DRIVER_GROUND', '驱动器 GND 必须与 Pi 和电池负极共地。', wired(`${c.id}:GND`) ? 'error' : 'info');
-      if (!same(`${c.id}:VCC`, 'pi:1')) issue(d, 'DRIVER_LOGIC_SUPPLY', '本模型 VCC 必须直接接 Pi 3.3V；5V 逻辑供电下不能把 3.3V GPIO 当作保证的高电平。', wired(`${c.id}:VCC`) ? 'error' : 'info');
+      if (!same(`${c.id}:GND`, gndRef)) issue(d, 'DRIVER_GROUND', '驱动器 GND 必须与 Pi 和电池负极共地。', wired(`${c.id}:GND`) ? 'error' : 'info');
+      if (!same(`${c.id}:VCC`, p3Ref)) issue(d, 'DRIVER_LOGIC_SUPPLY', '本模型 VCC 必须直接接 Pi 3.3V；5V 逻辑供电下不能把 3.3V GPIO 当作保证的高电平。', wired(`${c.id}:VCC`) ? 'error' : 'info');
       if (!battery) issue(d, 'DRIVER_VM', 'VM 需要有效的独立 6V 电池正极，且电池负极与本驱动器/Pi 共地。', wired(`${c.id}:VM`) ? 'error' : 'info');
       // Restricted digital controls: direct GPIO outputs or 3.3V/GND rails.
       // PWM retains its high level and duty separately; an average below VIH
@@ -441,7 +441,7 @@ export class Circuit {
           if (bridgeOutputs.get(net(endpoint)).length > 1) {
             issue(state, 'DRIVER_OUTPUT_SHORT', '多个驱动输出被直接相连，已暂停输出；不能合并不同通道的电机端子。'); boardFault = true;
           }
-          if (PINS.some(p => p.kind === 'gpio' && same(`pi:${p.physical}`, endpoint))) {
+          if (ACTIVE_PINS.some(p => (p.kind === 'gpio' || p.kind === 'adc') && same(`pi:${p.physical}`, endpoint))) {
             issue(state, 'DRIVER_OUTPUT_GPIO', '电机驱动输出不能接 Pi GPIO；电机侧可达到 6V。'); boardFault = true;
           }
           if ((sourceList.get(net(endpoint)) || []).length) issue(state, 'DRIVER_OUTPUT_SOURCE', '电机输出应只接负载，不能直接并接电源、GND 或其他输出源。');
@@ -467,7 +467,7 @@ export class Circuit {
       const limiters = Object.fromEntries(channels.map(ch => [ch, resistors.filter(e => e.kind === 'resistor' && e.a !== e.b && (e.a === net(`${c.id}:${ch}`) || e.b === net(`${c.id}:${ch}`)))]));
       for (const ch of channels) {
         if (wired(`${c.id}:${ch}`)) {
-          const directlyDriven = PINS.some(p => p.kind !== 'gnd' && net(`pi:${p.physical}`) === net(`${c.id}:${ch}`));
+          const directlyDriven = ACTIVE_PINS.some(p => p.kind !== 'gnd' && p.kind !== 'special' && net(`pi:${p.physical}`) === net(`${c.id}:${ch}`));
           const sharedLimiter = channels.some(other => other !== ch && wired(`${c.id}:${other}`) && (net(`${c.id}:${other}`) === net(`${c.id}:${ch}`) || limiters[ch].some(r => limiters[other].some(s => r.id === s.id))));
           if (!limiters[ch].length || directlyDriven || sharedLimiter) errors[ch] = `${ch} 阳极需要自己的串联限流电阻，不能共用阴极电阻或旁路电阻。`;
         }
@@ -492,7 +492,7 @@ export class Circuit {
       const refs = (resistorGroupByNode.get(b) || []).flatMap(n => sourceList.get(n) || []);
       const t = {
         id: c.id, b, e, collector, error: null, switchOn: false, baseCurrentMa: 0, collectorCurrentMa: 0,
-        baseWired: wired(`${c.id}:B`), emitterGrounded: e === net('pi:6'),
+        baseWired: wired(`${c.id}:B`), emitterGrounded: e === net(gndRef),
         collectorWired: wired(`${c.id}:C`) && (loadGroupByNode.get(collector) || []).some(n => sourceList.get(n)?.some(s => s.voltage > 0)),
         hasBaseReference: refs.length > 0,
         be: { a: b, b: e, resistance: 1, drop: 0.7, id: `${c.id}:be` },
@@ -505,7 +505,7 @@ export class Circuit {
       if (b === e || b === collector || e === collector) npnIssue(t, 'error', 'NPN_TERMINAL_SHORT', 'E、B、C 有端子被直接短接；三端应分别连接地、基极电阻和负载。');
       // A resistor elsewhere in the circuit does not count: a voltage source
       // directly on the B net bypasses the required base limiting resistor.
-      if (PINS.some(p => p.kind !== 'gnd' && net(`pi:${p.physical}`) === b)) npnIssue(t, 'error', 'NPN_BASE_LIMIT', '基极直接连接了 GPIO 或电源；请在控制脚与 B 之间串联基极电阻（课程使用 1kΩ）。');
+      if (ACTIVE_PINS.some(p => p.kind !== 'gnd' && p.kind !== 'special' && net(`pi:${p.physical}`) === b)) npnIssue(t, 'error', 'NPN_BASE_LIMIT', '基极直接连接了 GPIO 或电源；请在控制脚与 B 之间串联基极电阻（课程使用 1kΩ）。');
       if (refs.some(s => s.pin.kind === 'gpio' && s.duty > 0 && s.duty < 1)) npnIssue(t, 'error', 'NPN_PWM_UNSUPPORTED', '此 NPN 模型只支持 0/1 数字开关，基极 PWM 的中间占空比尚未建模。');
       if ((sourceList.get(collector) || []).some(s => s.voltage > 0)) npnIssue(t, 'error', 'NPN_COLLECTOR_SHORT', '集电极直接连接电源或高电平输出，会在导通时短路；请通过负载与合适的限流连接。');
       t.baseEligible = !t.error && t.emitterGrounded && t.baseWired && t.hasBaseReference;
@@ -551,14 +551,14 @@ export class Circuit {
       const d = candidates.length ? Math.min(...candidates) : 1;
       for (const n of group) dutyByNode.set(n, d);
     }
-    for (const p of PINS.filter(p => p.kind === 'gpio')) {
+    for (const p of ACTIVE_PINS.filter(p => p.kind === 'gpio' || p.kind === 'adc')) {
       const v = values.get(net(`pi:${p.physical}`));
       // Check both the solved net and its explicit power source: the latter
       // catches a direct 5V/output conflict that was clamped for solving.
       const directFive = sourceList.get(net(`pi:${p.physical}`))?.some(s => s.voltage > 3.6);
       if (directFive || (v !== null && v > 3.6)) {
         boardFault = true;
-        diagnostic('error', 'FIVE_VOLT_GPIO', `物理针 ${p.physical}（GPIO${p.bcm}）接到了超过 3.3V 的信号。GPIO 不耐受 5V，已暂停元件输出。`);
+        diagnostic('error', 'FIVE_VOLT_GPIO', `物理针 ${p.physical}（GPIO${p.num}）接到了超过 3.3V 的信号。GPIO 不耐受 5V，已暂停元件输出。`);
       }
     }
     const voltage = endpoint => values.get(net(endpoint)) ?? null;
@@ -576,19 +576,19 @@ export class Circuit {
       return false;
     };
     for (const c of knownComponents.filter(c => c.type === 'hc_sr04')) {
-      const s = ultrasonic.get(c.id), echo = net(`${c.id}:ECHO`), ground = net('pi:6');
+      const s = ultrasonic.get(c.id), echo = net(`${c.id}:ECHO`), ground = net(gndRef);
       const issue = (code, message, severity = 'error') => {
         s.error = s.error || message; diagnostic(severity, code, `${c.id}：${message}`, c.id);
       };
-      s.triggerBcMs = PINS.filter(p => p.kind === 'gpio' && same(`pi:${p.physical}`, `${c.id}:TRIG`)).map(p => p.bcm);
-      s.echoBcMs = PINS.filter(p => p.kind === 'gpio' && resistorPath(echo, net(`pi:${p.physical}`), ground)).map(p => p.bcm);
+      s.triggerBcMs = ACTIVE_PINS.filter(p => (p.kind === 'gpio' || p.kind === 'adc') && same(`pi:${p.physical}`, `${c.id}:TRIG`)).map(p => p.num);
+      s.echoBcMs = ACTIVE_PINS.filter(p => (p.kind === 'gpio' || p.kind === 'adc') && resistorPath(echo, net(`pi:${p.physical}`), ground)).map(p => p.num);
       s.echoVoltages = {};
       const triggerReady = s.triggerBcMs.some(bcm => this.configs.get(bcm)?.mode === 'out');
       if (!triggerReady) issue('HC_SR04_TRIGGER', 'TRIG 需直接接已配置为输出的 GPIO。', 'info');
       let echoReady = false;
       if (!s.echoBcMs.length) issue('HC_SR04_ECHO_WIRING', 'ECHO 需通过外部电阻分压接输入 GPIO；课程使用 ECHO→330Ω→GPIO→470Ω→GND。', 'info');
       for (const bcm of s.echoBcMs) {
-        const gpio = net(`pi:${pinByBcm.get(bcm).physical}`), v = values.get(gpio) ?? null;
+        const gpio = net(`pi:${pinByNumber(bcm).physical}`), v = values.get(gpio) ?? null;
         s.echoVoltages[bcm] = v;
         const divider = gpio !== echo && resistorPath(echo, gpio, ground) && resistorPath(gpio, ground, echo);
         if (!divider) issue('HC_SR04_ECHO_DIVIDER', 'ECHO 的 5V 信号必须经外部上下臂电阻分压，串联单个电阻或内部下拉不能替代。');
@@ -608,8 +608,8 @@ export class Circuit {
     // Check before generating any component output so the fault is global.
     const servoSignals = new Map();
     for (const c of knownComponents.filter(c => c.type === 'servo')) {
-      const pins = PINS.filter(pin => pin.kind === 'gpio' && same(`pi:${pin.physical}`, `${c.id}:SIG`) && this.configs.get(pin.bcm)?.mode === 'out');
-      const error = pins.length > 1 ? `SIG 接到了多个输出 GPIO（${pins.map(pin => `GPIO${pin.bcm}`).join('、')}）。舵机信号只能由一个输出源驱动；请分开这些输出引脚。` : null;
+      const pins = ACTIVE_PINS.filter(pin => (pin.kind === 'gpio' || pin.kind === 'adc') && same(`pi:${pin.physical}`, `${c.id}:SIG`) && this.configs.get(pin.num)?.mode === 'out');
+      const error = pins.length > 1 ? `SIG 接到了多个输出 GPIO（${pins.map(pin => `GPIO${pin.num}`).join('、')}）。舵机信号只能由一个输出源驱动；请分开这些输出引脚。` : null;
       servoSignals.set(c.id, {pins,error});
       if (error) { boardFault = true;diagnostic('error', 'SERVO_SIGNAL_CONFLICT', `${c.id}：${error}`, c.id); }
     }
@@ -794,10 +794,10 @@ export class Circuit {
         const supply = voltage(`${c.id}:VCC`), ground = voltage(`${c.id}:GND`);
         const signals = servoSignals.get(c.id), signal = signals.pins[0];
         const configured = signals.pins.length === 1;
-        out.connected = supply !== null && ground !== null && supply - ground >= 4.5 && supply - ground <= 5.5 && same(`${c.id}:GND`, 'pi:6') && !!configured;
+        out.connected = supply !== null && ground !== null && supply - ground >= 4.5 && supply - ground <= 5.5 && same(`${c.id}:GND`, gndRef) && !!configured;
         out.voltage = supply !== null && ground !== null ? supply - ground : null;
         out.on = !boardFault && out.connected;
-        out.angle = out.on ? clamp(this.outputs.get(signal.bcm) ?? 0.5) * 180 : 90;
+        out.angle = out.on ? clamp(this.outputs.get(signal.num) ?? 0.5) * 180 : 90;
         out.error = signals.error;
         if(out.voltage!==null&&(out.voltage<4.5||out.voltage>5.5)){out.error='本舵机教学模型需要 4.5–5.5V 供电，请使用独立 5V 电源。';diagnostic('error','SERVO_VOLTAGE',`${c.id}：${out.error}`,c.id);}
         if (!out.connected) diagnostic('info', 'SERVO_WIRING', `${c.id}：舵机需 5V、共地及已配置为输出的信号引脚。`, c.id);
@@ -807,7 +807,7 @@ export class Circuit {
         const supplyOk = supply !== null && ground !== null && supply - ground > 3 && supply - ground < 3.6;
         const busOk = same(`${c.id}:SDA`, 'pi:3') && same(`${c.id}:SCL`, 'pi:5') && !same('pi:3', 'pi:5');
         const busFree = ![2, 3].some(bcm => this.configs.get(bcm)?.mode === 'out');
-        out.connected = supplyOk && same(`${c.id}:GND`, 'pi:6') && busOk && busFree;
+        out.connected = supplyOk && same(`${c.id}:GND`, gndRef) && busOk && busFree;
         out.on = !boardFault && out.connected;
         out.voltage = supply !== null && ground !== null ? supply - ground : null;
         out.address = Math.round(validNumber(p.address, c.type === 'bme280' ? 0x76 : 0x3c));
@@ -823,7 +823,7 @@ export class Circuit {
         const ground = power ? voltage(`${c.id}:${power.ground}`) : null;
         out.wiringOnly = true;
         out.supplyVoltage = positive !== null && ground !== null ? positive - ground : null;
-        out.powered = !boardFault && !!power && same(`${c.id}:${power.ground}`, 'pi:6') && out.supplyVoltage !== null && Math.abs(out.supplyVoltage - power.voltage) <= .25;
+        out.powered = !boardFault && !!power && same(`${c.id}:${power.ground}`, gndRef) && out.supplyVoltage !== null && Math.abs(out.supplyVoltage - power.voltage) <= .25;
         // "connected" here is supply connectivity only. Never set on or add
         // this module to I2C: no device commands or display behaviour exist.
         out.connected = out.powered; out.on = false;
@@ -841,11 +841,11 @@ export class Circuit {
     for (const d of i2c) addressCounts.set(d.address, (addressCounts.get(d.address) || 0) + 1);
     for (const [address, count] of addressCounts) if (count > 1) diagnostic('warning', 'I2C_ADDRESS_CONFLICT', `I²C 地址 0x${address.toString(16).toUpperCase()} 被 ${count} 个模块同时使用。`);
     const pins = {};
-    for (const p of PINS) {
-      const config = this.configs.get(p.bcm), n = net(`pi:${p.physical}`);
+    for (const p of ACTIVE_PINS) {
+      const config = this.configs.get(p.num), n = net(`pi:${p.physical}`);
       const raw = values.get(n) ?? null;
       const duty = dutyByNode.get(n) ?? 1;
-      pins[p.physical] = { voltage: boardFault ? null : raw === null ? null : Math.max(0, raw * duty), mode: p.kind === 'gpio' ? config?.mode || 'unconfigured' : 'power', level: !boardFault && raw !== null && raw >= 1.65 ? 1 : 0, duty: p.kind === 'gpio' && config?.mode === 'out' ? this.outputs.get(p.bcm) ?? 0 : null, bcm: p.bcm };
+      pins[p.physical] = { voltage: boardFault ? null : raw === null ? null : Math.max(0, raw * duty), mode: p.kind === 'gpio' ? config?.mode || 'unconfigured' : 'power', level: !boardFault && raw !== null && raw >= 1.65 ? 1 : 0, duty: p.kind === 'gpio' && config?.mode === 'out' ? this.outputs.get(p.num) ?? 0 : null, num: p.num };
     }
     this.lastResult = { components: outputs, pins, diagnostics, i2c, fault: boardFault, model: 'GPIO behaviour + simplified DC; PWM averaged' };
     return this.lastResult;

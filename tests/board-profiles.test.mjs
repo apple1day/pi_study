@@ -12,7 +12,7 @@ import { MechanismWorld } from '../dist/mechanism-world.js';
 import { renderCameraFrame, qrTextInView } from '../dist/camera-bridge.js';
 
 const clone=value=>JSON.parse(JSON.stringify(value));
-const pinFor=bcm=>PINS.find(pin=>pin.bcm===bcm);
+const pinFor=num=>PINS.find(pin=>pin.num===num);
 
 test('old projects default to Pi 4B while explicit malformed or unsupported boards are rejected',()=>{
   assert.equal(DEFAULT_BOARD_ID,'pi4b');
@@ -24,7 +24,7 @@ test('old projects default to Pi 4B while explicit malformed or unsupported boar
 });
 
 test('profiles are isolated immutable metadata and distinguish real I/O backends from shared teaching GPIO',()=>{
-  assert.deepEqual(BOARD_PROFILES.map(board=>board.id),['pi4b','pi5']);
+  assert.deepEqual(BOARD_PROFILES.map(board=>board.id),['pi4b','pi5','uno','esp32','stm32f103c8','pico']);
   const pi4=getBoardProfile('pi4b'),pi5=getBoardProfile('pi5');
   assert.equal(pi4.soc,'BCM2711');assert.equal(pi5.soc,'BCM2712');
   assert.match(pi5.ioController,/RP1/);
@@ -35,25 +35,43 @@ test('profiles are isolated immutable metadata and distinguish real I/O backends
   assert.throws(()=>{pi5.runtime.guidance.push('change');},TypeError);
   assert.throws(()=>{pi5.soc='BCM2711';},TypeError);
   assert.notEqual(pi4.runtime.commands,pi5.runtime.commands);
+  for(const id of ['uno','esp32','stm32f103c8','pico']){
+    const board=getBoardProfile(id);
+    assert.ok(board.soc&&board.cpu&&board.ioController&&board.powerInput&&board.headerNote&&board.simulationNote,id);
+    assert.ok([5,3.3].includes(board.vref),id+' vref');
+    assert.ok(Number.isInteger(board.builtinLed?.num),id+' builtinLed');
+    assert.ok(board.runtime.recommendedApi&&board.runtime.apiFile&&board.runtime.toolchain&&board.runtime.commands.length,id+' runtime');
+  }
+  assert.equal(getBoardProfile('uno').builtinLed.num,13);
+  assert.equal(getBoardProfile('esp32').builtinLed.num,2);
+  assert.equal(getBoardProfile('stm32f103c8').builtinLed.num,32);
+  assert.ok(getBoardProfile('stm32f103c8').builtinLed.activeLow);
+  assert.equal(getBoardProfile('pico').builtinLed.num,25);
+  assert.equal(getBoardProfile('uno').vref,5);
+  assert.equal(getBoardProfile('esp32').vref,3.3);
+  assert.deepEqual(getBoardProfile('uno').runtime.recommendedApi,'Arduino C++（setup / loop）');
+  assert.match(getBoardProfile('pico').runtime.recommendedApi,/MicroPython/);
   const references=new Set(BOARD_SOURCES.map(source=>source.id));
   for(const row of BOARD_COMPARISON_ROWS){assert.ok(row.action);assert.ok(row.sourceIds.every(id=>references.has(id)));}
 });
 
 test('all 40 physical positions retain the same BCM/power/ground identity on both boards without changing the base map',()=>{
   const before=clone(PINS);
-  const expectedBcm=[null,null,2,null,3,null,4,14,null,15,17,18,27,null,22,23,null,24,10,null,9,25,11,8,null,7,0,1,5,null,6,12,13,null,19,16,26,20,null,21];
+  const expectedNum=[null,null,2,null,3,null,4,14,null,15,17,18,27,null,22,23,null,24,10,null,9,25,11,8,null,7,0,1,5,null,6,12,13,null,19,16,26,20,null,21];
   for(const board of BOARD_PROFILES){
     const pins=PINS.map(pin=>boardPinInfo(board.id,pin));
     assert.equal(pins.length,40);
     assert.deepEqual(pins.map(pin=>pin.physical),Array.from({length:40},(_,i)=>i+1));
-    assert.deepEqual(pins.map(pin=>pin.bcm),expectedBcm);
-    assert.deepEqual(pins.filter(pin=>pin.kind==='power3').map(pin=>pin.physical),[1,17]);
-    assert.deepEqual(pins.filter(pin=>pin.kind==='power5').map(pin=>pin.physical),[2,4]);
-    assert.deepEqual(pins.filter(pin=>pin.kind==='gnd').map(pin=>pin.physical),[6,9,14,20,25,30,34,39]);
+    if(board.id==='pi4b'||board.id==='pi5'){
+      assert.deepEqual(pins.map(pin=>pin.num),expectedNum);
+      assert.deepEqual(pins.filter(pin=>pin.kind==='power3').map(pin=>pin.physical),[1,17]);
+      assert.deepEqual(pins.filter(pin=>pin.kind==='power5').map(pin=>pin.physical),[2,4]);
+      assert.deepEqual(pins.filter(pin=>pin.kind==='gnd').map(pin=>pin.physical),[6,9,14,20,25,30,34,39]);
+    }
     pins[2].functions.push('local view annotation');
   }
   assert.deepEqual(PINS,before);
-  for(const value of [null,{}, {physical:0,kind:'gpio'},{physical:41,kind:'gpio'},{physical:3,kind:'unknown'}])assert.throws(()=>boardPinInfo('pi5',value),/40 针/);
+  for(const value of [null,{}, {physical:0,kind:'gpio'},{physical:41,kind:'gpio'},{physical:3,kind:'unknown'}])assert.throws(()=>boardPinInfo('pi5',value),/排针/);
 });
 
 test('PWM notes expose Pi 4 shared channels and Pi 5 independent RP1 channels without claiming teaching hardware PWM',()=>{
@@ -79,7 +97,7 @@ test('Pi 5 pin annotations preserve common bus connections but warn about the se
 });
 
 test('real-machine commands mark lgpio selection as GPIO Zero-specific rather than a fix for RPi.GPIO',()=>{
-  for(const board of BOARD_PROFILES){
+  for(const board of BOARD_PROFILES.filter(board=>board.id==='pi4b'||board.id==='pi5')){
     const install=board.runtime.commands.find(item=>item.command.startsWith('sudo apt update'));
     assert.match(install.command,/python3-gpiozero python3-lgpio/);
     const launch=board.runtime.commands.find(item=>item.command.startsWith('GPIOZERO_PIN_FACTORY'));
@@ -137,8 +155,9 @@ function startLesson(lesson,board){
 }
 
 test('all 19 existing lesson programs retain identical electrical and scene behaviour on both board profiles without rewiring',()=>{
-  assert.equal(LESSONS.length,19);
-  for(const lesson of LESSONS){
+  const piLessons=LESSONS.filter(lesson=>!lesson.board);
+  assert.equal(piLessons.length,19);
+  for(const lesson of piLessons){
     const before=clone(lesson),pi4=startLesson(lesson,'pi4b'),pi5=startLesson(lesson,'pi5');
     for(let frame=0;frame<40;frame++){pi4.advance();pi5.advance();}
     assert.equal(pi4.runner.lastError,null,lesson.id);assert.equal(pi5.runner.lastError,null,lesson.id);
