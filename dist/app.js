@@ -1,22 +1,22 @@
-import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.8.0';
-import { PythonRunner, API_SUPPORTED } from './python.js?v=1.8.0';
-import { CRunner, C_SUBSET_HELP, ARDUINO_HELP } from './c-runner.js?v=1.8.0';
-import { LESSONS, SOURCES } from './lessons.js?v=1.8.0';
-import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.8.0';
-import { partIcon } from './part-icons.js?v=1.8.0';
-import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.8.0';
-import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.8.0';
-import { renderCameraFrame, qrTextInView } from './camera-bridge.js?v=1.8.0';
-import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.8.0';
-import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.8.0';
-import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.8.0';
-import { mechanismCommand } from './mechanism-controls.js?v=1.8.0';
-import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.8.0';
+import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.8.1';
+import { PythonRunner, API_SUPPORTED } from './python.js?v=1.8.1';
+import { CRunner, C_SUBSET_HELP, ARDUINO_HELP } from './c-runner.js?v=1.8.1';
+import { LESSONS, SOURCES } from './lessons.js?v=1.8.1';
+import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.8.1';
+import { partIcon } from './part-icons.js?v=1.8.1';
+import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.8.1';
+import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.8.1';
+import { renderCameraFrame, qrTextInView } from './camera-bridge.js?v=1.8.1';
+import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.8.1';
+import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.8.1';
+import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.8.1';
+import { mechanismCommand } from './mechanism-controls.js?v=1.8.1';
+import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.8.1';
 
-import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.8.0';
-import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.8.0';
-import { boardConnectionRows, boardGuideMarkdown } from './board-learning.js?v=1.8.0';
-import { activateBoardPins, pinLayout, pinNumberLabel, isPiBoard, pinByNumber, BOARD_PIN_SETS } from './board-pins.js?v=1.8.0';
+import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.8.1';
+import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.8.1';
+import { boardConnectionRows, boardGuideMarkdown } from './board-learning.js?v=1.8.1';
+import { activateBoardPins, pinLayout, pinNumberLabel, isPiBoard, pinByNumber, BOARD_PIN_SETS } from './board-pins.js?v=1.8.1';
 
 const $ = id => document.getElementById(id);
 const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -835,7 +835,7 @@ function componentTerminalSVG(c,t){
   return `<g class="terminal ${c.type==='led'?'led-terminal':c.type==='npn'?'transistor-terminal':''}" data-endpoint="${c.id}:${t.id}" transform="translate(${c.x+t.x} ${c.y+t.y})" tabindex="0" role="button" aria-label="${escapeHTML(c.id+' '+t.label+' 接线端子')}">${hit}<circle r="10" fill="transparent"/><circle r="4.5" fill="#fff" stroke="${pending?'#159364':color}" stroke-width="2.5"/>${label}<title>${escapeHTML(endpointName(c.id+':'+t.id))}</title></g>`;
 }
 
-function wirePath(w,i){const a=endpointPoint(w.from),b=endpointPoint(w.to);if(!a||!b)return '';if(w.from.startsWith('pi:')||w.to.startsWith('pi:')){const p=w.from.startsWith('pi:')?a:b,o=w.from.startsWith('pi:')?b:a;const yy=170-(i%6)*15;return `M${p.x} ${p.y}V${yy+8}Q${p.x} ${yy} ${p.x+8} ${yy}H${Math.max(p.x+20,o.x-22)}Q${o.x} ${yy} ${o.x} ${yy+20}V${o.y}`;}return `M${a.x} ${a.y}C${a.x+40} ${a.y},${b.x-40} ${b.y},${b.x} ${b.y}`;}
+function wirePath(w,i){const a=endpointPoint(w.from),b=endpointPoint(w.to);if(!a||!b)return '';if(w.from.startsWith('pi:')||w.to.startsWith('pi:')){const p=w.from.startsWith('pi:')?a:b,o=w.from.startsWith('pi:')?b:a;if(simpleView){const sx=Math.sign(o.x-p.x)||1,bend=o.x-sx*46;if(Math.abs(o.y-p.y)<34)return `M${p.x} ${p.y}H${bend}Q${o.x} ${p.y} ${o.x} ${o.y}`;const ey=p.y+Math.sign(o.y-p.y)*30;return `M${p.x} ${p.y}H${bend}Q${o.x} ${p.y} ${o.x} ${ey}V${o.y}`;}const yy=170-(i%6)*15;return `M${p.x} ${p.y}V${yy+14}Q${p.x} ${yy} ${p.x+14} ${yy}H${Math.max(p.x+28,o.x-36)}Q${o.x} ${yy} ${o.x} ${yy+24}V${o.y}`;}return `M${a.x} ${a.y}C${a.x+40} ${a.y},${b.x-40} ${b.y},${b.x} ${b.y}`;}
 function renderCircuit(){
   syncRoverSensor();result=circuit.evaluate();mechanismWorld.step(0,result);$('boardLayer').innerHTML=boardSVG();
   $('wireLayer').innerHTML=project.wires.map((w,i)=>`<g data-wire="${w.id}"><path class="wire-visible ${selection?.type==='wire'&&selection.id===w.id?'wire-selected':''}" d="${wirePath(w,i)}" stroke="${w.color}"/><path class="wire-hit" d="${wirePath(w,i)}"><title>${escapeHTML(endpointName(w.from)+' — '+endpointName(w.to))}</title></path></g>`).join('');

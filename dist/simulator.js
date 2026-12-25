@@ -7,13 +7,13 @@
  * by duty cycle, so the displayed voltage/current is a teaching average.
  */
 
-import { WIRING_COMPONENTS } from './extra-components.js?v=1.8.0';
-import { ROVER_COMPONENTS } from './rover-components.js?v=1.8.0';
-import { MECHANISM_COMPONENTS } from './mechanism-components.js?v=1.8.0';
-import { PINS as ACTIVE_PINS, activateBoardPins, pinByNumber } from './board-pins.js?v=1.8.0';
+import { WIRING_COMPONENTS } from './extra-components.js?v=1.8.1';
+import { ROVER_COMPONENTS } from './rover-components.js?v=1.8.1';
+import { MECHANISM_COMPONENTS } from './mechanism-components.js?v=1.8.1';
+import { PINS as ACTIVE_PINS, activateBoardPins, pinByNumber } from './board-pins.js?v=1.8.1';
 
 // Live binding: activateBoardPins() replaces the pin table when the board changes.
-export { PINS } from './board-pins.js?v=1.8.0';
+export { PINS } from './board-pins.js?v=1.8.1';
 export { activateBoardPins };
 export const pinMap = () => ACTIVE_PINS;
 

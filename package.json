@@ -1,6 +1,6 @@
 {
   "name": "pi4-learning-lab",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "private": true,
   "description": "树莓派 4B / Pi 5 与 Arduino UNO / ESP32 / STM32 / Pi Pico 的 GPIO、元件接线与 Python / MicroPython / C / C++ 教学模拟器",
   "type": "module",
