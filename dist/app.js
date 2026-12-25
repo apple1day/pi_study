@@ -1,22 +1,22 @@
-import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.9.0';
-import { PythonRunner, API_SUPPORTED } from './python.js?v=1.9.0';
-import { CRunner, C_SUBSET_HELP, ARDUINO_HELP } from './c-runner.js?v=1.9.0';
-import { LESSONS, SOURCES } from './lessons.js?v=1.9.0';
-import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.9.0';
-import { partIcon } from './part-icons.js?v=1.9.0';
-import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.9.0';
-import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.9.0';
-import { renderCameraFrame, qrTextInView } from './camera-bridge.js?v=1.9.0';
-import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.9.0';
-import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.9.0';
-import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.9.0';
-import { mechanismCommand } from './mechanism-controls.js?v=1.9.0';
-import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.9.0';
+import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.9.1';
+import { PythonRunner, API_SUPPORTED } from './python.js?v=1.9.1';
+import { CRunner, C_SUBSET_HELP, ARDUINO_HELP } from './c-runner.js?v=1.9.1';
+import { LESSONS, SOURCES } from './lessons.js?v=1.9.1';
+import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.9.1';
+import { partIcon } from './part-icons.js?v=1.9.1';
+import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.9.1';
+import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.9.1';
+import { renderCameraFrame, qrTextInView } from './camera-bridge.js?v=1.9.1';
+import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.9.1';
+import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.9.1';
+import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.9.1';
+import { mechanismCommand } from './mechanism-controls.js?v=1.9.1';
+import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.9.1';
 
-import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.9.0';
-import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.9.0';
-import { boardConnectionRows, boardGuideMarkdown } from './board-learning.js?v=1.9.0';
-import { activateBoardPins, pinLayout, pinNumberLabel, isPiBoard, pinByNumber, BOARD_PIN_SETS } from './board-pins.js?v=1.9.0';
+import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.9.1';
+import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.9.1';
+import { boardConnectionRows, boardGuideMarkdown } from './board-learning.js?v=1.9.1';
+import { activateBoardPins, pinLayout, pinNumberLabel, isPiBoard, pinByNumber, BOARD_PIN_SETS } from './board-pins.js?v=1.9.1';
 
 const $ = id => document.getElementById(id);
 const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -102,7 +102,7 @@ let project = {...clone(lesson.project),board:preferredBoard}, source = lesson.c
 let language='python';const codeByLang={python:'',c:'',cpp:''};
 if(stored.drafts[lesson.id]) { try { const d=validateDocument(stored.drafts[lesson.id]);project=d.project;source=d.code;codeByLang.python=d.code;codeByLang.c=d.cCode||lesson.cCode||C_TEMPLATE;codeByLang.cpp=d.cppCode||lesson.cppCode||CPP_TEMPLATE;if(lessonLanguages().includes(d.language))language=d.language;if(d.title&&lesson.id==='blank')lesson={...blank,title:d.title}; } catch { /* Fall back to the verified example. */ } }
 if(!codeByLang.python){codeByLang.python=lesson.code;codeByLang.c=lesson.cCode||C_TEMPLATE;codeByLang.cpp=lesson.cppCode||CPP_TEMPLATE;}
-let selection=null, tool='select', pendingEndpoint=null, wireColor='#e8953c', activeLine=0, result=null, faultPaused=false, speed=1;
+let selection=null, tool='select', pendingEndpoint=null, wireColor='#e8953c', activeLine=0, result=null, faultPaused=false, speed=1, bendDrag=null;
 let undoStack=[],redoStack=[],logs=[],saveTimer=null,renderTime=0,dirty=true,drag=null,lastDiagnosticKey='',currentConsole='log';
 let programState='idle',startedSource='',logsDirty=false;
 const pressedPointers=new Map(),pressTimers=new Map();let keyboardPressed=null;
@@ -167,7 +167,7 @@ function validateDocument(doc) {
   });
   const wires=p.wires.map((w,i)=>{
     if(!w||!endpoints.has(w.from)||!endpoints.has(w.to)||w.from===w.to)throw new Error('项目导线连接了不存在的端子。');
-    return {id:`wire_${i}`,from:w.from,to:w.to,color:/^#[a-fA-F0-9]{6}$/.test(w.color)?w.color:'#4b8bb7'};
+    return {id:`wire_${i}`,from:w.from,to:w.to,color:/^#[a-fA-F0-9]{6}$/.test(w.color)?w.color:'#4b8bb7',bend:Number.isFinite(Number(w.bend))?Math.max(-180,Math.min(180,Number(w.bend))):0};
   });
   const rover=validateRoverConfig(p.rover);
   const mechanism=validateMechanismConfig(p.mechanism);
@@ -838,12 +838,24 @@ function componentTerminalSVG(c,t){
   return `<g class="terminal ${c.type==='led'?'led-terminal':c.type==='npn'?'transistor-terminal':''}" data-endpoint="${c.id}:${t.id}" transform="translate(${c.x+t.x} ${c.y+t.y})" tabindex="0" role="button" aria-label="${escapeHTML(c.id+' '+t.label+' 接线端子')}">${hit}<circle r="10" fill="transparent"/><circle r="4.5" fill="#fff" stroke="${pending?'#159364':color}" stroke-width="2.5"/>${label}<title>${escapeHTML(endpointName(c.id+':'+t.id))}</title></g>`;
 }
 
-function wirePath(w,i){const a=endpointPoint(w.from),b=endpointPoint(w.to);if(!a||!b)return '';if(w.from.startsWith('pi:')||w.to.startsWith('pi:')){const p=w.from.startsWith('pi:')?a:b,o=w.from.startsWith('pi:')?b:a;if(simpleView){const sx=Math.sign(o.x-p.x)||1,bend=o.x-sx*46;if(Math.abs(o.y-p.y)<34)return `M${p.x} ${p.y}H${bend}Q${o.x} ${p.y} ${o.x} ${o.y}`;const ey=p.y+Math.sign(o.y-p.y)*30;return `M${p.x} ${p.y}H${bend}Q${o.x} ${p.y} ${o.x} ${ey}V${o.y}`;}const yy=170-(i%6)*15;return `M${p.x} ${p.y}V${yy+14}Q${p.x} ${yy} ${p.x+14} ${yy}H${Math.max(p.x+28,o.x-36)}Q${o.x} ${yy} ${o.x} ${yy+24}V${o.y}`;}return `M${a.x} ${a.y}C${a.x+40} ${a.y},${b.x-40} ${b.y},${b.x} ${b.y}`;}
+function wirePath(w,i){const a=endpointPoint(w.from),b=endpointPoint(w.to);if(!a||!b)return '';const bd=Number.isFinite(w.bend)?w.bend:0;if(w.from.startsWith('pi:')||w.to.startsWith('pi:')){const p=w.from.startsWith('pi:')?a:b,o=w.from.startsWith('pi:')?b:a;if(simpleView){const sx=Math.sign(o.x-p.x)||1,bx=o.x-sx*46+bd;if(Math.abs(o.y-p.y)<34)return `M${p.x} ${p.y}H${bx}Q${o.x} ${p.y} ${o.x} ${o.y}`;const ey=p.y+Math.sign(o.y-p.y)*30;return `M${p.x} ${p.y}H${bx}Q${o.x} ${p.y} ${o.x} ${ey}V${o.y}`;}const yy=170-(i%6)*15;return `M${p.x} ${p.y}V${yy+14}Q${p.x} ${yy} ${p.x+14} ${yy}H${Math.max(p.x+28,o.x-36+bd)}Q${o.x} ${yy} ${o.x} ${yy+24}V${o.y}`;}return `M${a.x} ${a.y}C${a.x+40+bd} ${a.y},${b.x-40+bd} ${b.y},${b.x} ${b.y}`;}
+function placeBendHandle(){
+  $('wireLayer').querySelectorAll('[data-bend-handle]').forEach(n=>n.remove());
+  if(selection?.type!=='wire')return;
+  const p=$('wireLayer').querySelector(`[data-wire="${selection.id}"] .wire-visible`);if(!p)return;
+  const len=p.getTotalLength();if(!len)return;
+  const mid=p.getPointAtLength(len/2),h=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  h.setAttribute('class','wire-bend-handle');h.setAttribute('data-bend-handle',selection.id);h.setAttribute('cx',mid.x);h.setAttribute('cy',mid.y);h.setAttribute('r','7');
+  h.innerHTML='<title>左右拖动调整走线 · 数字键 0–9 或下方色点换颜色</title>';
+  $('wireLayer').appendChild(h);
+}
 function renderCircuit(){
   syncRoverSensor();result=circuit.evaluate();mechanismWorld.step(0,result);$('boardLayer').innerHTML=themeApply(boardSVG());
   $('wireLayer').innerHTML=themeApply(project.wires.map((w,i)=>`<g data-wire="${w.id}"><path class="wire-visible ${selection?.type==='wire'&&selection.id===w.id?'wire-selected':''}" d="${wirePath(w,i)}" stroke="${w.color}"/><path class="wire-hit" d="${wirePath(w,i)}"><title>${escapeHTML(endpointName(w.from)+' — '+endpointName(w.to))}</title></path></g>`).join(''));
+  if(selection?.type==='wire'&&project.wires.some(w=>w.id===selection.id))requestAnimationFrame(placeBendHandle);
   $('componentLayer').innerHTML=themeApply(project.components.map(componentSVG).join(''));
   const piTerminals=PINS.map(meta=>{const p=boardPinInfo(project.board,meta);const pos=pinPoint(p.physical),v=result.pins?.[p.physical],selected=selection?.type==='pin'&&selection.id===p.physical;
+    if(simpleView&&!simplePinList().some(x=>x.p===p.physical))return '';
     if(isPiBoard(project.board)){const label=p.physical;return `<g class="terminal" data-endpoint="pi:${p.physical}" transform="translate(${pos.x} ${pos.y})" tabindex="0" role="button" aria-label="物理 ${p.physical}，${p.label}${p.functions.length?'，'+p.functions.join('，'):''}"><rect x="-9" y="${p.physical%2?-10:-25}" width="18" height="${p.physical%2?43:36}" fill="transparent"/><circle r="8" fill="transparent" stroke="${selected?'#fff':'transparent'}" stroke-width="2"/><rect x="-4" y="-4" width="8" height="8" rx="${p.physical===1?0:1}" fill="${COLORS[p.kind]}" stroke="${v?.level?'#dbffe9':'#bdcba9'}" stroke-width="${v?.level?2:1}"/>${simpleView?'':`<text y="${p.physical%2?26:-13}" text-anchor="middle" font-size="9" fill="${p.physical%2?'#c1d9c5':'#789380'}" font-family="monospace">${label}</text>`}<title>${escapeHTML(endpointName('pi:'+p.physical))}</title></g>`;}
     const side=pinLayout(project.board)[p.physical-1]?.side||'right',tx=side==='left'?-14:14;
     return `<g class="terminal" data-endpoint="pi:${p.physical}" transform="translate(${pos.x} ${pos.y})" tabindex="0" role="button" aria-label="物理 ${p.physical}，${p.label}${p.functions.length?'，'+p.functions.join('，'):''}"><rect x="-12" y="-12" width="24" height="24" fill="transparent"/><circle r="9" fill="transparent" stroke="${selected?'#fff':'transparent'}" stroke-width="2"/><rect x="-4" y="-4" width="8" height="8" rx="1" fill="${COLORS[p.kind]}" stroke="${v?.level?'#dbffe9':'#bdcba9'}" stroke-width="${v?.level?2:1}"/>${simpleView?'':`<text x="${tx}" y="4" text-anchor="${side==='left'?'end':'start'}" font-size="10" fill="${v?.level?'#d8e9dd':'#9fb4a6'}" font-family="monospace">${escapeHTML(p.label)}</text>`}<title>${escapeHTML(endpointName('pi:'+p.physical))}</title></g>`;}).join('');
@@ -886,6 +898,7 @@ function renderPinout(){
 }
 function property(label,value,id=''){return `<div class="property"><span>${label}</span><strong ${id?`id="${id}"`:''}>${escapeHTML(value)}</strong></div>`;}
 function renderInspector(){
+  syncWirePalette();
   if(!selection){$('inspectorTitle').textContent='实验观察';$('selectionKind').textContent='GUIDE';$('inspectorBody').innerHTML=`<p class="observation-lead">${escapeHTML(lesson.goals[0])}</p><p class="observation-copy">${escapeHTML(lesson.explanation)}</p><div class="mini-tags">${lesson.concept.split(' · ').map(c=>`<span class="mini-tag">${escapeHTML(c)}</span>`).join('')}</div>`;return;}
   if(selection.type==='pin'){
     const p=boardPinInfo(project.board,PINS[selection.id-1]);$('inspectorTitle').textContent=`${p.label} · 物理针脚 ${p.physical}`;$('selectionKind').textContent='PIN INSPECTOR';
@@ -893,7 +906,7 @@ function renderInspector(){
     $('inspectorBody').innerHTML=`<div class="inspector-grid">${property('实时电压','—','liveVoltage')}${property('引脚模式','—','liveMode')}</div><p class="observation-copy" style="margin-top:9px">${escapeHTML(desc)}</p><p class="observation-copy">${escapeHTML(p.controller+" · "+p.note)}</p>${p.functions.length?`<div class="mini-tags">${p.functions.map(f=>`<span class="mini-tag">${escapeHTML(f)}</span>`).join('')}</div>`:''}`;updateInspectorLive();return;
   }
   if(selection.type==='wire'){
-    const w=project.wires.find(w=>w.id===selection.id);if(!w){selection=null;renderInspector();return;}$('inspectorTitle').textContent='导线连接';$('selectionKind').textContent='WIRE';$('inspectorBody').innerHTML=`<p class="observation-lead">${escapeHTML(endpointName(w.from))}</p><p class="observation-copy">连接到 ${escapeHTML(endpointName(w.to))}</p><div class="mini-tags"><span class="mini-tag">理想导线 · 双向导通</span></div><button class="delete-component" data-delete-wire="${w.id}">删除这根导线</button>`;return;
+    const w=project.wires.find(w=>w.id===selection.id);if(!w){selection=null;renderInspector();return;}$('inspectorTitle').textContent='导线连接';$('selectionKind').textContent='WIRE';$('inspectorBody').innerHTML=`<p class="observation-lead">${escapeHTML(endpointName(w.from))}</p><p class="observation-copy">连接到 ${escapeHTML(endpointName(w.to))}</p><div class="property-input"><label for="wireColorInput">导线颜色</label><input id="wireColorInput" type="color" value="${w.color}" data-wire-color></div><div class="mini-tags"><span class="mini-tag">理想导线 · 双向导通</span><span class="mini-tag">拖动线上圆点调整走线</span></div><button class="delete-component" data-delete-wire="${w.id}">删除这根导线</button>`;return;
   }
   const c=project.components.find(c=>c.id===selection.id);if(!c){selection=null;renderInspector();return;}const m=COMPONENTS[c.type];$('inspectorTitle').textContent=`${componentName(c)} · ${c.id}`;$('selectionKind').textContent='COMPONENT';
   let content=`<p class="observation-copy">${escapeHTML(m.description)}</p>`;
@@ -972,7 +985,7 @@ function toggleSwitch(id){const c=project.components.find(c=>c.id===id&&c.type==
 
 function removeWire(id){mutate(()=>project.wires=project.wires.filter(w=>w.id!==id));if(selection?.type==='wire'&&selection.id===id){selection=null;renderInspector();}}
 function removeComponent(id){mutate(()=>{project.components=project.components.filter(c=>c.id!==id);project.wires=project.wires.filter(w=>!w.from.startsWith(id+':')&&!w.to.startsWith(id+':'));});selection=null;renderInspector();}
-function setTool(value){tool=value;pendingEndpoint=null;wirePointer=null;$('selectTool').classList.toggle('active',tool==='select');$('wireTool').classList.toggle('active',tool==='wire');$('wireHint').textContent=tool==='wire'?'依次点击两个端子创建导线 · Esc 取消':'拖动元件移动 · 点击引脚直接接线';renderCircuit();}
+function setTool(value){tool=value;pendingEndpoint=null;wirePointer=null;if(tool==='wire'&&selection?.type==='wire')selection=null;$('selectTool').classList.toggle('active',tool==='select');$('wireTool').classList.toggle('active',tool==='wire');$('wireHint').textContent=tool==='wire'?'依次点击两个端子创建导线 · 0–9 换色 · Esc 取消':'拖动元件移动 · 点击引脚直接接线';renderCircuit();renderInspector();}
 function svgPoint(event){const pt=$('circuitSvg').createSVGPoint();pt.x=event.clientX;pt.y=event.clientY;return pt.matrixTransform($('circuitSvg').getScreenCTM().inverse());}
 function overCircuit(event){const r=$('circuitSvg').getBoundingClientRect();return !$('canvasWrap').hidden&&event.clientX>=r.left&&event.clientX<=r.right&&event.clientY>=r.top&&event.clientY<=r.bottom;}
 function moveCatalogDrag(event){
@@ -996,7 +1009,7 @@ function press(id,value){const c=project.components.find(c=>c.id===id&&c.type===
 
 function openDialog(title,body,eyebrow='PI LAB'){$('dialogTitle').textContent=title;$('dialogEyebrow').textContent=eyebrow;$('dialogBody').innerHTML=body;$('infoDialog').showModal();}
 function showGuide(){openDialog(lesson.title,`<p>${escapeHTML(lesson.subtitle)}</p><h3>这一课学什么</h3><ul>${lesson.goals.map(g=>`<li>${escapeHTML(g)}</li>`).join('')}</ul><h3>动手做一遍</h3><ol class="guide-steps">${lesson.steps.map(s=>`<li>${escapeHTML(s)}</li>`).join('')}</ol><h3>它为什么这样工作</h3><p>${escapeHTML(lesson.explanation)}</p><h3>迁移到真实树莓派</h3><div class="note">${escapeHTML(lesson.realWorld)}</div>`,lesson.concept);}
-function showHelp(){openDialog('这台实验室能模拟什么',`<p>Pi Lab 是 <strong>树莓派 4B / Pi 5、Arduino UNO、ESP32、STM32 Blue Pill 与 Raspberry Pi Pico · GPIO 学习实验台</strong>。你可以切换主板、修改接线和代码，观察引脚电平、元件状态与错误诊断。</p><table><thead><tr><th>已实现</th><th>范围</th></tr></thead><tbody><tr><td>多主板排针</td><td>树莓派 40 针 BCM 编号；Uno D0–D13 / A0–A5；ESP32 GPIO；Pico GP；Blue Pill PA/PB/PC 编号，含电源、地、模拟与专用针脚</td></tr><tr><td>Python 教学运行器</td><td>直接解释当前代码，支持所列的 gpiozero、RPi.GPIO、smbus2 与 machine（ESP32 / Pico 的 MicroPython）子集</td></tr><tr><td>C / C++ 教学运行器</td><td>wiringPi 风格 GPIO（pinMode、digitalWrite、softPwmWrite、wiringPiI2CReadReg8 等）与 printf / cout 输出；Arduino 风格 setup()/loop()、analogWrite/analogRead、LED_BUILTIN；代码区右上角切换语言，核心 GPIO 课程提供多语言示例</td></tr><tr><td>电路模型</td><td>数字 GPIO、LED / RGB LED、电阻 / 二极管、按钮 / 开关、电位器 / 光敏电阻、PWM 平均效果、舵机与 NPN 低侧开关</td></tr><tr><td>小车与寻路</td><td>TB6612、电池、直流电机、超声波测距；差速控制、反应避障、Python A* 已知地图导航</td></tr><tr><td>机械与生活应用</td><td>独立 5V 供电、机械夹爪、按钮夹爪、感应道闸、双轴云台、光控夜灯、门磁报警、RGB 混色</td></tr><tr><td>视觉巡线</td><td>车载虚拟相机 pi_lab.camera：画面、黑线位置、色块与二维码读数，配合差速控制完成巡线</td></tr><tr><td>I²C 入门</td><td>BME280 芯片 ID、设备接线与地址探测；OLED 接线与地址识别</td></tr></tbody></table><h3>如何切换主板</h3><p>顶部“主板版本”可选 Raspberry Pi 4B / Pi 5、Arduino UNO、ESP32、STM32 Blue Pill 或 Raspberry Pi Pico。切换会停止运行、复位 GPIO 并取消未完成接线，保留元件、导线、代码与参数；可撤销 / 重做。Pi 两代共用标准 40 针位置；其他开发板的排针、编号与电平互不相同，切换后请重新核对接线。</p><p>打开“主板与实机”查看差异、当前实际直连导线、源码迁移提示和终端命令，也可下载操作说明。4GB 只标注树莓派的目标 RAM 配置，不分配或模拟内存。</p><h3>元件库与接线</h3><p>打开元件库可搜索名称、型号和引脚，按类别筛选。拖入画布可按落点摆放，点击卡片也能添加。直接点击一个引脚开始拉线，再点击另一个引脚完成；Esc 取消。</p><p>“功能模拟”表示有对应教学行为；“接线与识别”仅实现所述身份读取；“接线学习”提供端子和供电练习，显示屏和 NeoPixel 类的新模型尚未实现图像或数据驱动。</p><h3>元件引脚怎么看</h3><p>LED 固定左脚为 ＋ 阳极 A、右脚为 − 阴极 K。NPN 三极管显示左 E 发射极、中 B 基极、右 C 集电极；E 接公共地、B 经电阻接控制信号、C 接负载。三极管不能简单按正负两极理解，实物的排列需要按具体型号数据手册确认。</p><h3>模型边界</h3><p>本版不启动任何真实 CPU、操作系统或固件；没有终端 Shell、pip、USB 枚举、HDMI 输出或完整 SPI / UART 仿真。车载摄像头是教学虚拟相机（pi_lab.camera），渲染小车前方的场景并给出简化读数，不模拟真实光学、图像传感器或二维码硬件。Python 是明确列出能力的教学子集，不是完整 CPython / MicroPython；C / C++ 同样是教学子集（wiringPi 的 main() 或 Arduino 的 setup()/loop()，不支持指针、数组与宏），用于学习 GPIO 控制思路，不等价于真实编译环境。小车、机械与应用场景课程依赖 pi_lab 教学接口，暂只提供 Python。电路采用简化模型，不能验证实物的启动电流、功率、温升或精确时序。NPN 本版只支持低侧数字开关，不模拟 PNP、线性放大和高频特性。</p><p>蜂鸣器以图形显示状态。BME280 仅用于识别芯片，OLED 仅用于接线 / 地址实验，不会假装完成未实现的测量或绘图指令。</p><h3>小车场景的边界</h3><p>小车的位置只随实际接线后的电机输出改变。前方测距由场景生成，再通过正确接线的超声波接口读取。A* 代码运行在编辑器中；pi_lab.arena 提供已知地图与理想位置，不代表真实硬件已经具备定位、SLAM 或相机识别。视觉巡线课的 pi_lab.camera 画面同样来自教学渲染，不是摄像头驱动。场景未模拟惯性、轮胎打滑、供电衰减与精确超声脉冲时序。</p><h3>机械与应用场景的边界</h3><p>机构姿态只随实际接线的舵机输出变化。试动通过生成的 Python 控制 GPIO；完成后保持目标，点击停止释放输出。0–180° 是教学映射，真实舵机需校准。夹爪物块只作几何参照，不反馈阻挡、夹紧力或抓取成功；断电保留图上姿态不表示实物可保持负载。光照滑块不代表 lux 或 ADC，云台不模拟摄像头画面。</p><h3>你的项目保存在什么地方</h3><p>主板版本、代码、接线、地图、参数和手动学习进度自动保存在<strong>当前浏览器</strong>。每门课程保留自己的草稿，Python / C / C++ 三份代码分别保存。点击「保存实验」可以把当前接线与代码存为自定义实验（最多 30 个），从侧边栏「我的实验」载入或删除。导出项目会下载 JSON，导入可在另一台电脑继续；「下载 .py / .c / .cpp」只包含当前语言代码。应用的源代码已独立保存，实验数据不会自动同步到其他浏览器。</p><p>左侧导航可以点顶部的「◀」收起、再点「☰」展开；右侧代码区拖动边缘可以调整宽度，点「≫」整体收起，方便专心接线或写代码，此时工具栏会出现「展开代码区」按钮一键恢复。界面布局偏好同样保存在此浏览器。</p><h3>实物接线需要核对</h3><p>树莓派 GPIO 使用 3.3V 逻辑，不耐 5V；Uno 为 5V 逻辑；ESP32 / Pico / Blue Pill 为 3.3V。跨板连接电平不同的器件前先查数据手册。给电机和较大负载选择独立驱动与合适电源，并共地。</p><h3>下载与自行运行</h3><p><a href="https://github.com/apple1day/pi_study" target="_blank" rel="noopener noreferrer">GitHub 源码仓库</a>包含完整网页源码、${LESSONS.length} 个课程、测试和中文文档。可以<a href="https://github.com/apple1day/pi_study/archive/refs/heads/main.zip" target="_blank" rel="noopener noreferrer">下载 main 分支源码 ZIP</a>，解压后按 README 启动本地 HTTP 服务。</p><h3>官方参考</h3><ul>${SOURCES.map(s=>`<li><a href="${escapeHTML(s.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(s.title||s.label||s.name)}</a></li>`).join('')}</ul>`,'范围与原理');}
+function showHelp(){openDialog('这台实验室能模拟什么',`<p>Pi Lab 是 <strong>树莓派 4B / Pi 5、Arduino UNO、ESP32、STM32 Blue Pill 与 Raspberry Pi Pico · GPIO 学习实验台</strong>。你可以切换主板、修改接线和代码，观察引脚电平、元件状态与错误诊断。</p><table><thead><tr><th>已实现</th><th>范围</th></tr></thead><tbody><tr><td>多主板排针</td><td>树莓派 40 针 BCM 编号；Uno D0–D13 / A0–A5；ESP32 GPIO；Pico GP；Blue Pill PA/PB/PC 编号，含电源、地、模拟与专用针脚</td></tr><tr><td>Python 教学运行器</td><td>直接解释当前代码，支持所列的 gpiozero、RPi.GPIO、smbus2 与 machine（ESP32 / Pico 的 MicroPython）子集</td></tr><tr><td>C / C++ 教学运行器</td><td>wiringPi 风格 GPIO（pinMode、digitalWrite、softPwmWrite、wiringPiI2CReadReg8 等）与 printf / cout 输出；Arduino 风格 setup()/loop()、analogWrite/analogRead、LED_BUILTIN；代码区右上角切换语言，核心 GPIO 课程提供多语言示例</td></tr><tr><td>电路模型</td><td>数字 GPIO、LED / RGB LED、电阻 / 二极管、按钮 / 开关、电位器 / 光敏电阻、PWM 平均效果、舵机与 NPN 低侧开关</td></tr><tr><td>小车与寻路</td><td>TB6612、电池、直流电机、超声波测距；差速控制、反应避障、Python A* 已知地图导航</td></tr><tr><td>机械与生活应用</td><td>独立 5V 供电、机械夹爪、按钮夹爪、感应道闸、双轴云台、光控夜灯、门磁报警、RGB 混色</td></tr><tr><td>视觉巡线</td><td>车载虚拟相机 pi_lab.camera：画面、黑线位置、色块与二维码读数，配合差速控制完成巡线</td></tr><tr><td>I²C 入门</td><td>BME280 芯片 ID、设备接线与地址探测；OLED 接线与地址识别</td></tr></tbody></table><h3>如何切换主板</h3><p>顶部“主板版本”可选 Raspberry Pi 4B / Pi 5、Arduino UNO、ESP32、STM32 Blue Pill 或 Raspberry Pi Pico。切换会停止运行、复位 GPIO 并取消未完成接线，保留元件、导线、代码与参数；可撤销 / 重做。Pi 两代共用标准 40 针位置；其他开发板的排针、编号与电平互不相同，切换后请重新核对接线。</p><p>打开“主板与实机”查看差异、当前实际直连导线、源码迁移提示和终端命令，也可下载操作说明。4GB 只标注树莓派的目标 RAM 配置，不分配或模拟内存。</p><h3>元件库与接线</h3><p>打开元件库可搜索名称、型号和引脚，按类别筛选。拖入画布可按落点摆放，点击卡片也能添加。直接点击一个引脚开始拉线，再点击另一个引脚完成；Esc 取消。</p><p>画布左下角是 10 种导线颜色（数字键 0–9 快捷切换），点击「线」接线时即可换色；点选已连接的导线后，可以改它的颜色，也可以左右拖动线上的圆点手柄调整走线路径，改动随实验自动保存。</p><p>“功能模拟”表示有对应教学行为；“接线与识别”仅实现所述身份读取；“接线学习”提供端子和供电练习，显示屏和 NeoPixel 类的新模型尚未实现图像或数据驱动。</p><h3>元件引脚怎么看</h3><p>LED 固定左脚为 ＋ 阳极 A、右脚为 − 阴极 K。NPN 三极管显示左 E 发射极、中 B 基极、右 C 集电极；E 接公共地、B 经电阻接控制信号、C 接负载。三极管不能简单按正负两极理解，实物的排列需要按具体型号数据手册确认。</p><h3>模型边界</h3><p>本版不启动任何真实 CPU、操作系统或固件；没有终端 Shell、pip、USB 枚举、HDMI 输出或完整 SPI / UART 仿真。车载摄像头是教学虚拟相机（pi_lab.camera），渲染小车前方的场景并给出简化读数，不模拟真实光学、图像传感器或二维码硬件。Python 是明确列出能力的教学子集，不是完整 CPython / MicroPython；C / C++ 同样是教学子集（wiringPi 的 main() 或 Arduino 的 setup()/loop()，不支持指针、数组与宏），用于学习 GPIO 控制思路，不等价于真实编译环境。小车、机械与应用场景课程依赖 pi_lab 教学接口，暂只提供 Python。电路采用简化模型，不能验证实物的启动电流、功率、温升或精确时序。NPN 本版只支持低侧数字开关，不模拟 PNP、线性放大和高频特性。</p><p>蜂鸣器以图形显示状态。BME280 仅用于识别芯片，OLED 仅用于接线 / 地址实验，不会假装完成未实现的测量或绘图指令。</p><h3>小车场景的边界</h3><p>小车的位置只随实际接线后的电机输出改变。前方测距由场景生成，再通过正确接线的超声波接口读取。A* 代码运行在编辑器中；pi_lab.arena 提供已知地图与理想位置，不代表真实硬件已经具备定位、SLAM 或相机识别。视觉巡线课的 pi_lab.camera 画面同样来自教学渲染，不是摄像头驱动。场景未模拟惯性、轮胎打滑、供电衰减与精确超声脉冲时序。</p><h3>机械与应用场景的边界</h3><p>机构姿态只随实际接线的舵机输出变化。试动通过生成的 Python 控制 GPIO；完成后保持目标，点击停止释放输出。0–180° 是教学映射，真实舵机需校准。夹爪物块只作几何参照，不反馈阻挡、夹紧力或抓取成功；断电保留图上姿态不表示实物可保持负载。光照滑块不代表 lux 或 ADC，云台不模拟摄像头画面。</p><h3>你的项目保存在什么地方</h3><p>主板版本、代码、接线、地图、参数和手动学习进度自动保存在<strong>当前浏览器</strong>。每门课程保留自己的草稿，Python / C / C++ 三份代码分别保存。点击「保存实验」可以把当前接线与代码存为自定义实验（最多 30 个），从侧边栏「我的实验」载入或删除。导出项目会下载 JSON，导入可在另一台电脑继续；「下载 .py / .c / .cpp」只包含当前语言代码。应用的源代码已独立保存，实验数据不会自动同步到其他浏览器。</p><p>左侧导航可以点顶部的「◀」收起、再点「☰」展开；右侧代码区拖动边缘可以调整宽度，点「≫」整体收起，方便专心接线或写代码，此时工具栏会出现「展开代码区」按钮一键恢复。界面布局偏好同样保存在此浏览器。</p><h3>实物接线需要核对</h3><p>树莓派 GPIO 使用 3.3V 逻辑，不耐 5V；Uno 为 5V 逻辑；ESP32 / Pico / Blue Pill 为 3.3V。跨板连接电平不同的器件前先查数据手册。给电机和较大负载选择独立驱动与合适电源，并共地。</p><h3>下载与自行运行</h3><p><a href="https://github.com/apple1day/pi_study" target="_blank" rel="noopener noreferrer">GitHub 源码仓库</a>包含完整网页源码、${LESSONS.length} 个课程、测试和中文文档。可以<a href="https://github.com/apple1day/pi_study/archive/refs/heads/main.zip" target="_blank" rel="noopener noreferrer">下载 main 分支源码 ZIP</a>，解压后按 README 启动本地 HTTP 服务。</p><h3>官方参考</h3><ul>${SOURCES.map(s=>`<li><a href="${escapeHTML(s.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(s.title||s.label||s.name)}</a></li>`).join('')}</ul>`,'范围与原理');}
 function showAPI(){
   if(language==='c'||language==='cpp'){
     const label=language==='c'?'C':'C++';
@@ -1053,7 +1066,17 @@ document.addEventListener('pointermove',moveCatalogDrag);
 window.addEventListener('pointerup',e=>finishCatalogDrag(e,true));
 window.addEventListener('pointercancel',e=>finishCatalogDrag(e));
 window.addEventListener('blur',()=>finishCatalogDrag());
-$('circuitSvg').addEventListener('pointermove',e=>{if(pendingEndpoint&&!drag){wirePointer=svgPoint(e);renderPendingWire();}});
+$('circuitSvg').addEventListener('pointermove',e=>{
+  if(bendDrag&&e.pointerId===bendDrag.pointerId){
+    const dx=e.clientX-bendDrag.startX;
+    if(Math.abs(dx)>3)bendDrag.moved=true;
+    if(!bendDrag.moved)return;
+    const w=project.wires.find(w=>w.id===bendDrag.id);
+    if(w){w.bend=Math.max(-180,Math.min(180,Math.round(bendDrag.bend0+dx)));dirty=true;renderCircuit();}
+    return;
+  }
+  if(pendingEndpoint&&!drag){wirePointer=svgPoint(e);renderPendingWire();}
+});
 $('lessonsTab').onclick=()=>showSidebarPanel('lessons');
 $('partsTab').onclick=showParts;
 $('experimentsTab').onclick=()=>showSidebarPanel('experiments');
@@ -1163,16 +1186,40 @@ $('codeEditor').addEventListener('input',()=>{source=$('codeEditor').value;codeB
 $('codeEditor').addEventListener('scroll',syncCodeScroll);
 $('codeEditor').addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const t=e.target,start=t.selectionStart,end=t.selectionEnd;t.setRangeText('    ',start,end,'end');source=t.value;codeByLang[language]=source;renderCode();scheduleSave();}});
 $('languageSelect').addEventListener('change',()=>setLanguage($('languageSelect').value));
-document.querySelector('.wire-colors').addEventListener('click',e=>{const b=e.target.closest('[data-color]');if(!b)return;wireColor=b.dataset.color;document.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('selected',x===b));});
+function syncWirePalette(){
+  const active=selection?.type==='wire'?project.wires.find(w=>w.id===selection.id)?.color:wireColor;
+  document.querySelectorAll('.wire-colors [data-color]').forEach(x=>x.classList.toggle('selected',x.dataset.color===active));
+}
+document.querySelector('.wire-colors').addEventListener('click',e=>{
+  const b=e.target.closest('[data-color]');if(!b)return;
+  if(selection?.type==='wire'){
+    const w=project.wires.find(w=>w.id===selection.id);
+    if(w){mutate(()=>w.color=b.dataset.color);renderConnections();syncWirePalette();return;}
+  }
+  wireColor=b.dataset.color;syncWirePalette();
+});
 document.addEventListener('click',e=>{const delWire=e.target.closest('[data-delete-wire]');if(delWire)removeWire(delWire.dataset.deleteWire);const delComponent=e.target.closest('[data-delete-component]');if(delComponent)removeComponent(delComponent.dataset.deleteComponent);});
-$('inspectorBody').addEventListener('change',e=>{const input=e.target.closest('[data-prop]');if(!input||selection?.type!=='component')return;const c=project.components.find(c=>c.id===selection.id);if(!c)return;const v=['number','range'].includes(input.type)?Math.max(Number(input.min)||0,Math.min(input.max?Number(input.max):1000000,Number(input.value)||0)):input.value;mutate(()=>c.props[input.dataset.prop]=v);});
+$('inspectorBody').addEventListener('change',e=>{
+  const wireColorInput=e.target.closest('[data-wire-color]');
+  if(wireColorInput&&selection?.type==='wire'&&/^#[0-9a-fA-F]{6}$/.test(wireColorInput.value)){
+    const w=project.wires.find(w=>w.id===selection.id);
+    if(w){mutate(()=>w.color=wireColorInput.value);renderConnections();syncWirePalette();}
+    return;
+  }
+  const input=e.target.closest('[data-prop]');if(!input||selection?.type!=='component')return;const c=project.components.find(c=>c.id===selection.id);if(!c)return;const v=['number','range'].includes(input.type)?Math.max(Number(input.min)||0,Math.min(input.max?Number(input.max):1000000,Number(input.value)||0)):input.value;mutate(()=>c.props[input.dataset.prop]=v);});
 $('circuitSvg').addEventListener('pointerdown',e=>{
   if(drag?.moved||e.target.closest('[data-press],[data-toggle]'))return;
+  const bendHandle=e.target.closest('[data-bend-handle]');
+  if(bendHandle&&e.isPrimary&&e.button===0){
+    const w=project.wires.find(w=>w.id===bendHandle.dataset.bendHandle);
+    if(w){e.preventDefault();$('circuitSvg').setPointerCapture(e.pointerId);bendDrag={id:w.id,pointerId:e.pointerId,startX:e.clientX,bend0:w.bend||0,moved:false,snapshot:clone(project)};}
+    return;
+  }
   const terminal=e.target.closest('[data-endpoint]');if(terminal){chooseEndpoint(terminal.dataset.endpoint);return;}
-  const wire=e.target.closest('[data-wire]');if(wire){selection={type:'wire',id:wire.dataset.wire};renderCircuit();renderInspector();return;}
+  const wire=e.target.closest('[data-wire]');if(wire){selection={type:'wire',id:wire.dataset.wire};renderCircuit();renderInspector();$('wireHint').textContent='选中导线 · 拖动圆点调整走线 · 0–9 或下方色点换色';return;}
   const component=e.target.closest('[data-component]');if(component){selection={type:'component',id:component.dataset.component};renderCircuit();renderInspector();return;}
   const part=e.target.closest('[data-board-part]');if(part){showBoardPart(part.dataset.boardPart);return;}
-  selection=null;renderInspector();
+  selection=null;renderCircuit();renderInspector();
 });
 document.addEventListener('pointerdown',e=>{
   const toggleTarget=e.target.closest('[data-toggle]');if(toggleTarget){e.preventDefault();toggleSwitch(toggleTarget.dataset.toggle);return;}
@@ -1186,7 +1233,7 @@ window.addEventListener('pointermove',e=>{
   const m=COMPONENTS[c.type];c.x=Math.max(15,Math.min(1050-m.width,Math.round(drag.x+p.x-drag.startX)));c.y=Math.max(60,Math.min(590-m.height,Math.round(drag.y+p.y-drag.startY)));dirty=true;renderCircuit();
 });
 function updateHeldButton(id){press(id,keyboardPressed===id||[...pressedPointers.values()].some(v=>v.id===id));}
-function releasePointer(e){if(!e||e.type==='blur'){const held=new Set([...pressedPointers.values()].map(v=>v.id).concat(keyboardPressed).filter(Boolean));pressedPointers.clear();keyboardPressed=null;for(const id of held)press(id,false);for(const t of pressTimers.values())clearTimeout(t);pressTimers.clear();}else if(pressedPointers.has(e.pointerId)){const entry=pressedPointers.get(e.pointerId);pressedPointers.delete(e.pointerId);const heldFor=Date.now()-entry.t;if(heldFor<220){const id=entry.id;pressTimers.set(id,setTimeout(()=>{pressTimers.delete(id);if(![...pressedPointers.values()].some(v=>v.id===id)&&keyboardPressed!==id)press(id,false);},220-heldFor));}else updateHeldButton(entry.id);}if(drag){if(drag.moved){undoStack.push(drag.snapshot);redoStack=[];scheduleSave();updateHistoryButtons();}setTimeout(()=>drag=null,0);}}
+function releasePointer(e){if(!e||e.type==='blur'){const held=new Set([...pressedPointers.values()].map(v=>v.id).concat(keyboardPressed).filter(Boolean));pressedPointers.clear();keyboardPressed=null;for(const id of held)press(id,false);for(const t of pressTimers.values())clearTimeout(t);pressTimers.clear();}else if(pressedPointers.has(e.pointerId)){const entry=pressedPointers.get(e.pointerId);pressedPointers.delete(e.pointerId);const heldFor=Date.now()-entry.t;if(heldFor<220){const id=entry.id;pressTimers.set(id,setTimeout(()=>{pressTimers.delete(id);if(![...pressedPointers.values()].some(v=>v.id===id)&&keyboardPressed!==id)press(id,false);},220-heldFor));}else updateHeldButton(entry.id);}if(drag){if(drag.moved){undoStack.push(drag.snapshot);redoStack=[];scheduleSave();updateHistoryButtons();}setTimeout(()=>drag=null,0);}if(bendDrag){if(bendDrag.moved){undoStack.push(bendDrag.snapshot);redoStack=[];scheduleSave();updateHistoryButtons();}bendDrag=null;}}
 window.addEventListener('pointerup',releasePointer);window.addEventListener('pointercancel',releasePointer);window.addEventListener('blur',releasePointer);
 document.addEventListener('click',e=>{const p=e.target.closest('[data-press]');if(!p||e.detail!==0)return;const id=p.dataset.press;press(id,true);pressTimers.set(id,setTimeout(()=>{pressTimers.delete(id);if(![...pressedPointers.values()].some(v=>v.id===id)&&keyboardPressed!==id)press(id,false);},300));renderInspector();});
 document.addEventListener('keydown',e=>{
@@ -1195,6 +1242,7 @@ document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();run();return;}
   if(e.key==='Escape'){if(runtimeMode!=='program'&&(runner.running||programState==='completed'))resetRuntime(true);finishCatalogDrag();pendingEndpoint=null;setTool('select');return;}
   if(typing)return;
+  if(/^[0-9]$/.test(e.key)){const btn=document.querySelectorAll('.wire-colors [data-color]')[Number(e.key)];if(btn){e.preventDefault();btn.click();}return;}
   const boardPart=e.target.closest('[data-board-part]');if(boardPart&&(e.key==='Enter'||e.key===' ')){e.preventDefault();showBoardPart(boardPart.dataset.boardPart);return;}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();restoreHistory(e.shiftKey?'redo':'undo');return;}
   if((e.key==='Backspace'||e.key==='Delete')&&selection){if(selection.type==='wire'){e.preventDefault();removeWire(selection.id);}if(selection.type==='component'){e.preventDefault();removeComponent(selection.id);}return;}
