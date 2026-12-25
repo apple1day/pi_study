@@ -7,9 +7,9 @@
  * by duty cycle, so the displayed voltage/current is a teaching average.
  */
 
-import { WIRING_COMPONENTS } from './extra-components.js?v=1.6.1';
-import { ROVER_COMPONENTS } from './rover-components.js?v=1.6.1';
-import { MECHANISM_COMPONENTS } from './mechanism-components.js?v=1.6.1';
+import { WIRING_COMPONENTS } from './extra-components.js?v=1.6.2';
+import { ROVER_COMPONENTS } from './rover-components.js?v=1.6.2';
+import { MECHANISM_COMPONENTS } from './mechanism-components.js?v=1.6.2';
 
 const pin = (physical, bcm, label, kind, functions = []) => ({ physical, bcm, label, kind, functions });
 export const PINS = Object.freeze([
