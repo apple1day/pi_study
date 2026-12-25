@@ -1,21 +1,21 @@
-import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.7.0';
-import { PythonRunner, API_SUPPORTED } from './python.js?v=1.7.0';
-import { CRunner, C_SUBSET_HELP } from './c-runner.js?v=1.7.0';
-import { LESSONS, SOURCES } from './lessons.js?v=1.7.0';
-import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.7.0';
-import { partIcon } from './part-icons.js?v=1.7.0';
-import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.7.0';
-import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.7.0';
-import { renderCameraFrame, qrTextInView } from './camera-bridge.js?v=1.7.0';
-import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.7.0';
-import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.7.0';
-import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.7.0';
-import { mechanismCommand } from './mechanism-controls.js?v=1.7.0';
-import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.7.0';
+import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.7.1';
+import { PythonRunner, API_SUPPORTED } from './python.js?v=1.7.1';
+import { CRunner, C_SUBSET_HELP } from './c-runner.js?v=1.7.1';
+import { LESSONS, SOURCES } from './lessons.js?v=1.7.1';
+import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.7.1';
+import { partIcon } from './part-icons.js?v=1.7.1';
+import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.7.1';
+import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.7.1';
+import { renderCameraFrame, qrTextInView } from './camera-bridge.js?v=1.7.1';
+import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.7.1';
+import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.7.1';
+import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.7.1';
+import { mechanismCommand } from './mechanism-controls.js?v=1.7.1';
+import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.7.1';
 
-import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.7.0';
-import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.7.0';
-import { boardConnectionRows, boardGuideMarkdown } from './board-learning.js?v=1.7.0';
+import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.7.1';
+import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.7.1';
+import { boardConnectionRows, boardGuideMarkdown } from './board-learning.js?v=1.7.1';
 
 const $ = id => document.getElementById(id);
 const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -65,7 +65,8 @@ if(!codeByLang.python){codeByLang.python=lesson.code;codeByLang.c=lesson.cCode||
 let selection=null, tool='select', pendingEndpoint=null, wireColor='#e8953c', activeLine=0, result=null, faultPaused=false, speed=1;
 let undoStack=[],redoStack=[],logs=[],saveTimer=null,renderTime=0,dirty=true,drag=null,lastDiagnosticKey='',currentConsole='log';
 let programState='idle',startedSource='',logsDirty=false;
-const pressedPointers=new Map();let keyboardPressed=null;
+const pressedPointers=new Map(),pressTimers=new Map();let keyboardPressed=null;
+let simpleView=!!stored.ui.simpleView,simplePinCache=null,simplePinKey='';
 let benchView=project.rover?'rover':project.mechanism||lesson.scene?'practice':'circuit',roverEditMode='observe';
 let roverPane='drive',wiringGroup='left',wiringSelectedRow=null,wiringCacheKey='',wiringModel=null;
 let runtimeMode='program',manualAction='forward',generatedCodeBackup=null,boardPanelKey='';
@@ -137,7 +138,7 @@ function restoreHistory(direction){const from=direction==='undo'?undoStack:redoS
 function updateHistoryButtons(){$('undoBtn').disabled=!undoStack.length;$('redoBtn').disabled=!redoStack.length;}
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').hidden=true,3500);}
 function addLog(message,type='normal'){logs.push({time:Number(runner?.time||0),message:String(message).slice(0,3000),type});if(logs.length>220)logs.shift();logsDirty=true;dirty=true;}
-function resetRuntime(announce=false){pressedPointers.clear();keyboardPressed=null;[pythonRunner,cRunner,cppRunner].forEach(r=>{r.stop();r.paused=false;r.time=0;r.lastError=null;r.error=null;});circuit.reset();runtimeMode='program';activeLine=0;faultPaused=false;programState='idle';startedSource='';dirty=true;project.components.forEach(c=>{if(c.type==='button')c.props.pressed=false;});if(announce){addLog('已停止，GPIO 已复位。','system');if(roverWorld.enabled)roverWorld.setStatus('已停止。试车从当前位置继续；运行程序从起点开始。');}}
+function resetRuntime(announce=false){pressedPointers.clear();keyboardPressed=null;for(const t of pressTimers.values())clearTimeout(t);pressTimers.clear();[pythonRunner,cRunner,cppRunner].forEach(r=>{r.stop();r.paused=false;r.time=0;r.lastError=null;r.error=null;});circuit.reset();runtimeMode='program';activeLine=0;faultPaused=false;programState='idle';startedSource='';dirty=true;project.components.forEach(c=>{if(c.type==='button')c.props.pressed=false;});if(announce){addLog('已停止，GPIO 已复位。','system');if(roverWorld.enabled)roverWorld.setStatus('已停止。试车从当前位置继续；运行程序从起点开始。');}}
 function lessonLanguages(){return Array.isArray(lesson.languages)?lesson.languages:['python'];}
 function languageCode(lang){
   if(lang==='c')return codeByLang.c||lesson.cCode||C_TEMPLATE;
@@ -669,7 +670,23 @@ function highlight(code){
 }
 function renderCode(){const c=$('codeEditor').value;$('codePaint').innerHTML=highlight(c)+'\n';$('lineNumbers').innerHTML=c.split('\n').map((_,i)=>`<span class="${i+1===activeLine&&(!startedSource||startedSource===c)?'executing':''}">${i+1}</span>`).join('\n');syncCodeScroll();}
 function syncCodeScroll(){$('codePaint').scrollTop=$('codeEditor').scrollTop;$('codePaint').scrollLeft=$('codeEditor').scrollLeft;$('lineNumbers').scrollTop=$('codeEditor').scrollTop;}
-function pinPoint(physical){return {x:108+Math.floor((physical-1)/2)*19,y:physical%2?272:248};}
+function simplePinList(){
+  const key=project.wires.map(w=>w.from.startsWith('pi:')?w.from:w.to.startsWith('pi:')?w.to:'').filter(Boolean).sort().join(',');
+  if(simplePinCache&&key===simplePinKey)return simplePinCache;
+  simplePinKey=key;
+  const pins=[...new Set(project.wires.flatMap(w=>[w.from,w.to]).filter(e=>e.startsWith('pi:')).map(e=>Number(e.split(':')[1])))].sort((a,b)=>a-b);
+  const step=Math.min(44,Math.floor(430/Math.max(pins.length,1)));
+  simplePinCache=pins.map((p,i)=>({p,y:110+i*step}));
+  return simplePinCache;
+}
+function simplePinPoint(physical){const item=simplePinList().find(x=>x.p===physical);return item?{x:162,y:item.y}:{x:162,y:110};}
+function pinPoint(physical){return simpleView?simplePinPoint(physical):{x:108+Math.floor((physical-1)/2)*19,y:physical%2?272:248};}
+function simpleRailSVG(){
+  const list=simplePinList();
+  const pads=list.map(({p,y})=>{const meta=PINS[p-1];return `<g><rect x="30" y="${y-17}" width="132" height="34" rx="7" fill="#eef4f0" stroke="#c9d9ce"/><circle cx="48" cy="${y}" r="4.5" fill="${COLORS[meta.kind]}"/><text x="59" y="${y+4.5}" font-size="12" fill="#2c5240" font-family="monospace">物理 ${p} · ${meta.label}</text></g>`;}).join('');
+  return `<g data-board-id="simple-rail" role="group" aria-label="极简电路图：只显示本课用到的针脚"><text x="30" y="86" class="board-caption">极简电路图 · 只显示用到的针脚</text>${pads}${list.length?'':'<text x="30" y="130" class="svg-sub">还没有接到排针的导线</text>'}</g>`;
+}
+function boardSVG(){return simpleView?simpleRailSVG():boardDrawingSVG(project.board);}
 function endpointPoint(id){const [owner,t]=id.split(':');if(owner==='pi')return pinPoint(Number(t));const c=project.components.find(c=>c.id===owner);if(!c)return null;const term=COMPONENTS[c.type].terminals.find(v=>v.id===t);return term?{x:c.x+term.x,y:c.y+term.y}:null;}
 function endpointName(id){
   if(id.startsWith('pi:')){const p=PINS[Number(id.split(':')[1])-1];return p?`${p.label} · 物理 ${p.physical}`:id;}
@@ -678,8 +695,6 @@ function endpointName(id){
 }
 function npnStateLabel(state){return {on:'导通',off:'截止',unwired:'接线未完整',error:'请检查接线'}[state]||'等待基极信号';}
 
-
-function boardSVG(){return boardDrawingSVG(project.board);}
 
 function componentSVG(c){
   const m=COMPONENTS[c.type],s=result?.components?.[c.id]||{},w=m.width,h=m.height,selected=selection?.type==='component'&&selection.id===c.id;
@@ -727,7 +742,7 @@ function componentSVG(c){
     else body+=`<rect x="18" y="20" width="${w-36}" height="${h-40}" rx="4" fill="${screenColor}"/><text x="${w/2}" y="${h/2-4}" text-anchor="middle" fill="${m.visual==='lcd'?'#4c683c':'#8eb7c5'}" font-size="16">接线教学</text><text x="${w/2}" y="${h/2+20}" text-anchor="middle" fill="${m.visual==='lcd'?'#4c683c':'#8eb7c5'}" font-size="12">显示驱动未实现</text>`;
     status=s.powered?'供电已连接 · 仅接线':'仅接线学习 · 等待供电';
   }
-  if(c.type==='button'){body=`<path d="M0 48H25M75 48H100" stroke="#8d9e90" stroke-width="3"/><rect x="20" y="16" width="60" height="47" rx="6" fill="#b4beb7" stroke="#85998a"/><circle cx="50" cy="37" r="18" fill="${c.props.pressed?'#309c68':'#4c6154'}" stroke="#84998a" stroke-width="3"/><circle cx="50" cy="37" r="11" fill="${c.props.pressed?'#7fd4a3':'#667d6c'}"/><rect data-press="${c.id}" x="20" y="14" width="60" height="50" fill="transparent" role="button" tabindex="0" aria-label="按住 ${c.id} 按钮" style="cursor:pointer"/>`;status=c.props.pressed?'按下 · A/B 接通':'按住按钮';}
+  if(c.type==='button'){body=`<path d="M0 48H25M75 48H100" stroke="#8d9e90" stroke-width="3"/><rect x="20" y="16" width="60" height="47" rx="6" fill="#b4beb7" stroke="#85998a"/><circle cx="50" cy="37" r="18" fill="${c.props.pressed?'#309c68':'#4c6154'}" stroke="#84998a" stroke-width="3"/><circle cx="50" cy="37" r="11" fill="${c.props.pressed?'#7fd4a3':'#667d6c'}"/><rect data-press="${c.id}" class="press-cap${programState==='running'&&!c.props.pressed?' running':''}" x="20" y="14" width="60" height="50" fill="transparent" role="button" tabindex="0" aria-label="按住 ${c.id} 按钮" style="cursor:pointer"/>`;status=c.props.pressed?'按下 · A/B 接通':'按住试试';}
   if(c.type==='buzzer'){body=`<path d="M0 48H28M72 48H100" stroke="#8d9e90" stroke-width="3"/><ellipse cx="50" cy="37" rx="27" ry="23" fill="#35463b"/><ellipse cx="50" cy="30" rx="27" ry="22" fill="#4f6254"/><circle cx="50" cy="30" r="6" fill="#24362a"/><text x="31" y="33" fill="#b1c8b6" font-size="12">+</text>${s.on?'<path d="M82 13q15 16 0 32M90 6q24 23 0 46" stroke="#72b58b" stroke-width="2" fill="none"/>':''}`;status=s.on?'正在发声（状态示意）':'静音';}
   if(c.type==='servo'){const angle=Number.isFinite(s.angle)?s.angle:90;body=`<path d="M0 66H18M94 66H112M56 75V88" stroke="#7c8e85" stroke-width="3"/><rect x="15" y="29" width="83" height="47" rx="6" fill="#6897be" stroke="#3a6d95" stroke-width="2"/><rect x="25" y="19" width="62" height="25" rx="6" fill="#80aacb"/><circle cx="56" cy="31" r="12" fill="#d0d6ce"/><g transform="rotate(${angle-90} 56 31)"><rect x="50" y="-1" width="12" height="60" rx="6" fill="#f3f0dc" stroke="#a3ab9e"/><circle cx="56" cy="31" r="5" fill="#8a9c92"/><circle cx="56" cy="6" r="2" fill="#c5cabb"/><circle cx="56" cy="52" r="2" fill="#c5cabb"/></g>`;status=s.connected?`${Math.round(angle)}° · 示意角度`:'等待供电与信号';}
   if(c.type==='bme280'){body=`<rect width="150" height="100" rx="7" fill="#426fa3" stroke="#36577c"/><circle cx="15" cy="12" r="4" fill="#c7d3b2"/><circle cx="134" cy="88" r="4" fill="#c7d3b2"/><rect x="55" y="28" width="40" height="40" rx="4" fill="#a5b0b4"/><circle cx="75" cy="48" r="6" fill="#636f76"/><text x="75" y="87" text-anchor="middle" fill="#c8d9e9" font-size="10">BME280 · 0x76</text>`;status=s.connected?'I²C 已连接':'I²C 未连接';}
@@ -768,7 +783,7 @@ function renderCircuit(){
   syncRoverSensor();result=circuit.evaluate();mechanismWorld.step(0,result);$('boardLayer').innerHTML=boardSVG();
   $('wireLayer').innerHTML=project.wires.map((w,i)=>`<g data-wire="${w.id}"><path class="wire-visible ${selection?.type==='wire'&&selection.id===w.id?'wire-selected':''}" d="${wirePath(w,i)}" stroke="${w.color}"/><path class="wire-hit" d="${wirePath(w,i)}"><title>${escapeHTML(endpointName(w.from)+' — '+endpointName(w.to))}</title></path></g>`).join('');
   $('componentLayer').innerHTML=project.components.map(componentSVG).join('');
-  const piTerminals=PINS.map(meta=>{const p=boardPinInfo(project.board,meta);const pos=pinPoint(p.physical),v=result.pins?.[p.physical],selected=selection?.type==='pin'&&selection.id===p.physical;const label=p.physical;return `<g class="terminal" data-endpoint="pi:${p.physical}" transform="translate(${pos.x} ${pos.y})" tabindex="0" role="button" aria-label="物理 ${p.physical}，${p.label}${p.functions.length?'，'+p.functions.join('，'):''}"><rect x="-9" y="${p.physical%2?-10:-25}" width="18" height="${p.physical%2?43:36}" fill="transparent"/><circle r="8" fill="transparent" stroke="${selected?'#fff':'transparent'}" stroke-width="2"/><rect x="-4" y="-4" width="8" height="8" rx="${p.physical===1?0:1}" fill="${COLORS[p.kind]}" stroke="${v?.level?'#dbffe9':'#bdcba9'}" stroke-width="${v?.level?2:1}"/><text y="${p.physical%2?26:-13}" text-anchor="middle" font-size="9" fill="${p.physical%2?'#c1d9c5':'#789380'}" font-family="monospace">${label}</text><title>${escapeHTML(endpointName('pi:'+p.physical))}</title></g>`;}).join('');
+  const piTerminals=PINS.map(meta=>{const p=boardPinInfo(project.board,meta);const pos=pinPoint(p.physical),v=result.pins?.[p.physical],selected=selection?.type==='pin'&&selection.id===p.physical;const label=p.physical;return `<g class="terminal" data-endpoint="pi:${p.physical}" transform="translate(${pos.x} ${pos.y})" tabindex="0" role="button" aria-label="物理 ${p.physical}，${p.label}${p.functions.length?'，'+p.functions.join('，'):''}"><rect x="-9" y="${p.physical%2?-10:-25}" width="18" height="${p.physical%2?43:36}" fill="transparent"/><circle r="8" fill="transparent" stroke="${selected?'#fff':'transparent'}" stroke-width="2"/><rect x="-4" y="-4" width="8" height="8" rx="${p.physical===1?0:1}" fill="${COLORS[p.kind]}" stroke="${v?.level?'#dbffe9':'#bdcba9'}" stroke-width="${v?.level?2:1}"/>${simpleView?'':`<text y="${p.physical%2?26:-13}" text-anchor="middle" font-size="9" fill="${p.physical%2?'#c1d9c5':'#789380'}" font-family="monospace">${label}</text>`}<title>${escapeHTML(endpointName('pi:'+p.physical))}</title></g>`;}).join('');
   const terminals=project.components.flatMap(c=>COMPONENTS[c.type].terminals.map(t=>componentTerminalSVG(c,t))).join('');
   $('terminalLayer').innerHTML=piTerminals+terminals;
   renderPendingWire();
@@ -825,7 +840,7 @@ function renderInspector(){
   if(c.type==='ldr')content+=`<div class="property-input"><label for="lightInput">教学光照（暗 → 亮）</label><input id="lightInput" type="range" min="0" max="1" step="0.01" value="${c.props.light??.5}" data-prop="light"></div><div class="inspector-grid">${property('当前电阻','—','liveResistance')}</div><p class="observation-copy">1kΩ～100kΩ 的教学映射，不代表照度单位或真实光敏器件的校准。</p>`;
   if(m.capability==='wiring')content+=`<div class="model-scope-note"><strong>接线学习 · 驱动未实现</strong><p>可以练习端子与供电连接。本元件不会显示程序图像、解码总线或响应地址扫描。</p></div><div class="inspector-grid">${property('教学供电',m.power.voltage+' V')}${property('供电状态','—','liveComponentState')}</div><p class="observation-copy">端子排列是本图教学约定，实物以具体模块说明为准。</p>`;
   if(c.type==='resistor')content+=`<div class="property-input"><label for="resistanceInput">电阻值（Ω）</label><input id="resistanceInput" type="number" min="1" max="1000000" step="10" value="${c.props.ohms||330}" data-prop="ohms"></div><p class="observation-copy">无正负极。可试试 330Ω、1kΩ，比较 LED 电流。</p>`;
-  if(c.type==='button')content+=`<button class="press-component ${c.props.pressed?'pressed':''}" id="inspectorPress" data-press="${c.id}">按住按钮</button><p class="observation-copy">按住时 A / B 接通，松开即断开。</p>`;
+  if(c.type==='button')content+=`<button class="press-component ${c.props.pressed?'pressed':''}" id="inspectorPress" data-press="${c.id}">按住按钮</button><p class="observation-copy">按住持续导通 A / B；单击相当于短按一下。程序运行时按住，LED 会亮。</p>`;
   if(c.type==='servo')content+=`<div class="inspector-grid" style="margin-top:10px">${property('示意角度','—','liveAngle')}${property('连接状态','—','liveComponentState')}</div><p class="observation-copy" style="margin-top:8px">实物舵机需核对独立供电、共地和脉宽校准。</p>`;
   if(c.type==='buzzer')content+=`<div class="inspector-grid" style="margin-top:10px">${property('状态','—','liveComponentState')}</div><p class="observation-copy">声音用图形状态表示，浏览器不播放音频。</p>`;
   if(c.type==='bme280')content+=`<div class="inspector-grid" style="margin-top:10px">${property('I²C 地址','0x76')}${property('连接状态','—','liveComponentState')}</div><p class="observation-copy" style="margin-top:8px">本版读取芯片 ID（0xD0 → 0x60），未实现温湿度测量与补偿驱动。</p>`;
@@ -911,7 +926,7 @@ function finishCatalogDrag(event,commit=false){
   if(d.button.hasPointerCapture(d.pointerId))d.button.releasePointerCapture(d.pointerId);
   if(d.moved){suppressCatalogClickUntil=performance.now()+400;if(commit&&overCircuit(event)){const entry=catalogById.get(d.id);addComponent(entry.type,svgPoint(event),entry.id);}}
 }
-function press(id,value){const c=project.components.find(c=>c.id===id&&c.type==='button');if(c){c.props.pressed=value;circuit.setProject(project);dirty=true;renderCircuit();updateInspectorLive();}}
+function press(id,value){const c=project.components.find(c=>c.id===id&&c.type==='button');if(c){if(value){clearTimeout(pressTimers.get(id));pressTimers.delete(id);}c.props.pressed=value;circuit.setProject(project);dirty=true;renderCircuit();updateInspectorLive();}}
 
 function openDialog(title,body,eyebrow='PI LAB'){$('dialogTitle').textContent=title;$('dialogEyebrow').textContent=eyebrow;$('dialogBody').innerHTML=body;$('infoDialog').showModal();}
 function showGuide(){openDialog(lesson.title,`<p>${escapeHTML(lesson.subtitle)}</p><h3>这一课学什么</h3><ul>${lesson.goals.map(g=>`<li>${escapeHTML(g)}</li>`).join('')}</ul><h3>动手做一遍</h3><ol class="guide-steps">${lesson.steps.map(s=>`<li>${escapeHTML(s)}</li>`).join('')}</ol><h3>它为什么这样工作</h3><p>${escapeHTML(lesson.explanation)}</p><h3>迁移到真实树莓派</h3><div class="note">${escapeHTML(lesson.realWorld)}</div>`,lesson.concept);}
@@ -996,6 +1011,8 @@ $('stopBtn').onclick=()=>{resetRuntime(true);renderCircuit();renderCode();update
 $('stepBtn').onclick=()=>{if(!runner.running){run();if(!runner.running)return;}runner.paused=false;try{advanceSimulation(.1);}catch(e){handleRuntimeError(e);}runner.paused=true;dirty=true;renderCircuit();renderCode();updateInspectorLive();};
 $('speedSelect').onchange=e=>speed=Number(e.target.value);
 $('undoBtn').onclick=()=>restoreHistory('undo');$('redoBtn').onclick=()=>restoreHistory('redo');
+$('simpleViewBtn').onclick=()=>{simpleView=!simpleView;stored.ui.simpleView=simpleView;$('simpleViewBtn').classList.toggle('active',simpleView);saveNow();renderCircuit();};
+if(simpleView)$('simpleViewBtn').classList.add('active');
 $('selectTool').onclick=()=>setTool('select');$('wireTool').onclick=()=>setTool('wire');
 $('resetBtn').onclick=()=>{openDialog('重置本课','<p>恢复这门课程的初始接线与代码？当前草稿将被替换。</p><div class="dialog-actions"><button id="lessonResetCancel" class="button subtle">取消</button><button id="lessonResetConfirm" class="button delete-confirm">重置</button></div>','我的学习进度');$('lessonResetConfirm').onclick=()=>{$('infoDialog').close();loadLesson(lesson.id,{reset:true});toast('已恢复本课初始接线与代码。');};$('lessonResetCancel').onclick=()=>$('infoDialog').close();};
 $('circuitTab').onclick=()=>setBenchView('circuit');
@@ -1080,7 +1097,7 @@ $('circuitSvg').addEventListener('pointerdown',e=>{
 });
 document.addEventListener('pointerdown',e=>{
   const toggleTarget=e.target.closest('[data-toggle]');if(toggleTarget){e.preventDefault();toggleSwitch(toggleTarget.dataset.toggle);return;}
-  const pressTarget=e.target.closest('[data-press]');if(pressTarget){if(e.button!==0)return;e.preventDefault();const id=pressTarget.dataset.press,previous=pressedPointers.get(e.pointerId);pressedPointers.set(e.pointerId,id);if(previous&&previous!==id)updateHeldButton(previous);selection={type:'component',id};press(id,true);renderInspector();return;}
+  const pressTarget=e.target.closest('[data-press]');if(pressTarget){if(e.button!==0)return;e.preventDefault();const id=pressTarget.dataset.press,previous=pressedPointers.get(e.pointerId);pressedPointers.set(e.pointerId,{id,t:Date.now()});if(previous&&previous.id!==id)updateHeldButton(previous.id);selection={type:'component',id};press(id,true);renderInspector();return;}
   const component=e.target.closest('[data-component]');if(!component||e.target.closest('[data-endpoint]')||tool==='wire')return;
   const c=project.components.find(c=>c.id===component.dataset.component);if(!c)return;e.preventDefault();const p=svgPoint(e);drag={id:c.id,startX:p.x,startY:p.y,x:c.x,y:c.y,moved:false,snapshot:clone(project)};selection={type:'component',id:c.id};renderInspector();
 });
@@ -1089,9 +1106,10 @@ window.addEventListener('pointermove',e=>{
   if(Math.abs(p.x-drag.startX)+Math.abs(p.y-drag.startY)>4)drag.moved=true;if(!drag.moved)return;
   const m=COMPONENTS[c.type];c.x=Math.max(15,Math.min(1050-m.width,Math.round(drag.x+p.x-drag.startX)));c.y=Math.max(60,Math.min(590-m.height,Math.round(drag.y+p.y-drag.startY)));dirty=true;renderCircuit();
 });
-function updateHeldButton(id){press(id,keyboardPressed===id||[...pressedPointers.values()].includes(id));}
-function releasePointer(e){if(!e||e.type==='blur'){const held=new Set([...pressedPointers.values(),keyboardPressed].filter(Boolean));pressedPointers.clear();keyboardPressed=null;for(const id of held)press(id,false);}else if(pressedPointers.has(e.pointerId)){const id=pressedPointers.get(e.pointerId);pressedPointers.delete(e.pointerId);updateHeldButton(id);}if(drag){if(drag.moved){undoStack.push(drag.snapshot);redoStack=[];scheduleSave();updateHistoryButtons();}setTimeout(()=>drag=null,0);}}
+function updateHeldButton(id){press(id,keyboardPressed===id||[...pressedPointers.values()].some(v=>v.id===id));}
+function releasePointer(e){if(!e||e.type==='blur'){const held=new Set([...pressedPointers.values()].map(v=>v.id).concat(keyboardPressed).filter(Boolean));pressedPointers.clear();keyboardPressed=null;for(const id of held)press(id,false);for(const t of pressTimers.values())clearTimeout(t);pressTimers.clear();}else if(pressedPointers.has(e.pointerId)){const entry=pressedPointers.get(e.pointerId);pressedPointers.delete(e.pointerId);const heldFor=Date.now()-entry.t;if(heldFor<220){const id=entry.id;pressTimers.set(id,setTimeout(()=>{pressTimers.delete(id);if(![...pressedPointers.values()].some(v=>v.id===id)&&keyboardPressed!==id)press(id,false);},220-heldFor));}else updateHeldButton(entry.id);}if(drag){if(drag.moved){undoStack.push(drag.snapshot);redoStack=[];scheduleSave();updateHistoryButtons();}setTimeout(()=>drag=null,0);}}
 window.addEventListener('pointerup',releasePointer);window.addEventListener('pointercancel',releasePointer);window.addEventListener('blur',releasePointer);
+document.addEventListener('click',e=>{const p=e.target.closest('[data-press]');if(!p||e.detail!==0)return;const id=p.dataset.press;press(id,true);pressTimers.set(id,setTimeout(()=>{pressTimers.delete(id);if(![...pressedPointers.values()].some(v=>v.id===id)&&keyboardPressed!==id)press(id,false);},300));renderInspector();});
 document.addEventListener('keydown',e=>{
   if($('infoDialog').open)return;
   const typing=e.target.matches('textarea,input,select');

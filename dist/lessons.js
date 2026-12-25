@@ -1,4 +1,4 @@
-import { PRACTICAL_LESSONS } from './practical-lessons.js?v=1.7.0';
+import { PRACTICAL_LESSONS } from './practical-lessons.js?v=1.7.1';
 // Pi Lab's original lessons. Pin endpoints always use physical header numbers.
 // gpiozero constructor arguments use BCM numbers, as on a real Raspberry Pi.
 
@@ -48,7 +48,7 @@ const trafficProject = { components: [], wires: [] };
   );
 });
 
-import { ROVER_LESSONS } from './rover-lessons.js?v=1.7.0';
+import { ROVER_LESSONS } from './rover-lessons.js?v=1.7.1';
 
 const CORE_LESSONS = [
   {
@@ -129,17 +129,18 @@ int main() {
     minutes: 8,
     concept: '数字输入 · 上拉电阻 · 条件判断',
     goals: [
-      '理解输入引脚与输出引脚各自负责什么。',
-      '认识“按下接地”的按钮接法和内部上拉。',
-      '用 if 判断输入状态，控制 LED 输出。',
+      '学会“读输入”：让程序感知按钮，而不是只会控制输出。',
+      '理解按钮接法：一端接 GPIO27、一端接 GND，按下时引脚从高电平变低电平。',
+      '理解上拉电阻：没按下时让输入保持确定的高电平，而不是悬空乱跳。',
+      '用 if / else 根据输入做决定——这是所有交互程序的起点。',
     ],
     steps: [
       '按钮一端连接 GPIO27（物理 13），另一端连接 GND（物理 9）；LED 沿用上一课。',
-      '运行程序，通过元件上的按钮或其属性控制按下与松开。',
-      '观察按下时 LED 亮，松开时 LED 灭，同时查看 GPIO27 的电平。',
+      '运行程序后，单击或按住电路图中的按钮（或左下属性面板的「按住按钮」）；单击相当于短按一下。',
+      '观察按下时 LED 亮、松开时灭，并注意 GPIO27 的电平变化。',
       '交换 if 与 else 中的 on/off，再运行，观察灯变为“按下熄灭”。',
     ],
-    explanation: 'pull_up=True 会让没有按下的输入保持为高电平。按下按钮后，输入通过开关闭合接到地，电平变低；Button.is_pressed 会把这种低电平解释为“按下”。输入电平与应用含义可以不同。',
+    explanation: '这一课的学习目标是「数字输入」：上一课的 LED 是程序对外“说”，按钮则是程序向内“听”。button = Button(27, pull_up=True) 把 GPIO27 配置为带上拉的输入：没按时，内部上拉电阻让引脚保持高电平，is_pressed 为假；按下时按钮把 A、B 接通，引脚经导线直接接地，电平变低，is_pressed 为真。while 循环每 0.02 秒读取一次按钮，再用 if / else 决定 LED 亮灭——键盘、开关、传感器都从同一种“读输入再判断”的模式开始。',
     realWorld: '这里把按钮当作理想开关；真实机械按键会抖动，实物程序可使用 gpiozero 的消抖设置。四脚轻触按钮常有同侧脚内部相通，接线要先确认其实际结构。',
     code: `from gpiozero import LED, Button
 from time import sleep
