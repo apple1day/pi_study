@@ -1,6 +1,6 @@
-import { getBoardProfile } from './board-profiles.js?v=1.8.1';
+import { getBoardProfile } from './board-profiles.js?v=1.9.0';
 /** Read-only teaching views. Animation never writes GPIO or mechanical state. */
-import { PINS, COMPONENTS } from './simulator.js?v=1.8.1';
+import { PINS, COMPONENTS } from './simulator.js?v=1.9.0';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const number = (value, fallback = 0, min = -Infinity, max = Infinity) => Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;

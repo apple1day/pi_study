@@ -4,7 +4,7 @@
  * Cooperative generators keep even a `while True: pass` program interruptible.
  */
 
-import { CAMERA_VIEW, frameLuminance, frameAverageColor, frameLineCenter, frameBlobCenter } from './camera-bridge.js?v=1.8.1';
+import { CAMERA_VIEW, frameLuminance, frameAverageColor, frameLineCenter, frameBlobCenter } from './camera-bridge.js?v=1.9.0';
 
 export const API_SUPPORTED = Object.freeze({
   title: 'Python 教学子集',

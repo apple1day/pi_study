@@ -1,22 +1,22 @@
-import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.8.1';
-import { PythonRunner, API_SUPPORTED } from './python.js?v=1.8.1';
-import { CRunner, C_SUBSET_HELP, ARDUINO_HELP } from './c-runner.js?v=1.8.1';
-import { LESSONS, SOURCES } from './lessons.js?v=1.8.1';
-import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.8.1';
-import { partIcon } from './part-icons.js?v=1.8.1';
-import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.8.1';
-import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.8.1';
-import { renderCameraFrame, qrTextInView } from './camera-bridge.js?v=1.8.1';
-import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.8.1';
-import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.8.1';
-import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.8.1';
-import { mechanismCommand } from './mechanism-controls.js?v=1.8.1';
-import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.8.1';
+import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.9.0';
+import { PythonRunner, API_SUPPORTED } from './python.js?v=1.9.0';
+import { CRunner, C_SUBSET_HELP, ARDUINO_HELP } from './c-runner.js?v=1.9.0';
+import { LESSONS, SOURCES } from './lessons.js?v=1.9.0';
+import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.9.0';
+import { partIcon } from './part-icons.js?v=1.9.0';
+import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.9.0';
+import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.9.0';
+import { renderCameraFrame, qrTextInView } from './camera-bridge.js?v=1.9.0';
+import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.9.0';
+import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.9.0';
+import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.9.0';
+import { mechanismCommand } from './mechanism-controls.js?v=1.9.0';
+import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.9.0';
 
-import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.8.1';
-import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.8.1';
-import { boardConnectionRows, boardGuideMarkdown } from './board-learning.js?v=1.8.1';
-import { activateBoardPins, pinLayout, pinNumberLabel, isPiBoard, pinByNumber, BOARD_PIN_SETS } from './board-pins.js?v=1.8.1';
+import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.9.0';
+import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.9.0';
+import { boardConnectionRows, boardGuideMarkdown } from './board-learning.js?v=1.9.0';
+import { activateBoardPins, pinLayout, pinNumberLabel, isPiBoard, pinByNumber, BOARD_PIN_SETS } from './board-pins.js?v=1.9.0';
 
 const $ = id => document.getElementById(id);
 const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -107,6 +107,9 @@ let undoStack=[],redoStack=[],logs=[],saveTimer=null,renderTime=0,dirty=true,dra
 let programState='idle',startedSource='',logsDirty=false;
 const pressedPointers=new Map(),pressTimers=new Map();let keyboardPressed=null;
 let simpleView=!!stored.ui.simpleView,simplePinCache=null,simplePinKey='';
+let theme=stored.ui.theme||(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+const DARK_PALETTE={'#102118':'#24483a','#0e241f':'#1c382e','#12302a':'#2b4d3f','#172b20':'#26433a','#273932':'#37574b','#14291c':'#234437','#1b3022':'#2a4a38','#1b3024':'#2a4a38','#1c3023':'#2b4b39','#1d2c22':'#2c4737','#263c2d':'#35594a','#263d31':'#35594a','#263f2d':'#35594a','#283f30':'#37574b','#293e32':'#38584c','#2c4935':'#3b634a','#0b5f38':'#128a52','#0f7a48':'#129a5c','#2a633d':'#3d7f52','#347b4d':'#479967','#367746':'#479967','#57915d':'#6aa972','#3e5145':'#52705f','#3f5744':'#52705f','#425c4b':'#5f8069','#425e4d':'#5f8069','#465e4d':'#5f8069','#496451':'#64846f','#4d6255':'#6a8775','#536c5c':'#6f8f7a','#5b7761':'#74957c','#607866':'#7c9484','#647867':'#7c9484','#698273':'#7fa08e','#6a7e6d':'#7c9484','#6c806b':'#7c9484','#71877a':'#8aa396','#748979':'#8aa396','#6a6250':'#7f7661','#907b62':'#a58e74','#0e141b':'#1e2730','#141f26':'#22323c','#15171f':'#23262f','#16232b':'#24343e','#18222c':'#273540','#1e3038':'#2e4751','#21242e':'#323540','#24313a':'#354552','#272c31':'#3a4148','#3d4348':'#556069','#4a5d66':'#5f7a86','#5a626a':'#72808a','#5c636b':'#72808a','#0b5c86':'#1272a6','#084a6c':'#0f6391','#1f4482':'#2a5aa8','#246f9d':'#2f87ba','#2a5aa8':'#3574c4','#829883':'#93ad94','#8ca192':'#9db8a4','#8cc781':'#9ed491','#8ea58e':'#9db8a4','#9bc783':'#9ed491','#a7a78d':'#b8b89e','#b8a36b':'#c3ad72','#baa76c':'#c3ad72','#c9cd87':'#d2d691','#df8581':'#e59895','#e0cb68':'#e6d57a','#eef4f0':'#2a3a33','#2c5240':'#b9d4c4','#345043':'#cfe0d5','#4a6856':'#a9c4b2','#567966':'#8fb6a0','#789380':'#9fc0ab','#c1d9c5':'#b9d4c4','#bdcba9':'#9fb893','#dbffe9':'#c9f2d8','#d8e9dd':'#cfe6d7','#9fb4a6':'#8fb6a0','#dce4d9':'#c9dccd','#e3d7ed':'#cdb9dd','#fff0b8':'#f0dfa0','#f5f6e9':'#dce4cf','#f3f0dc':'#dcd6c0','#edca71':'#e8c76f','#d9bd7c':'#d4b977','#c8d7ba':'#a9c39a','#c7d3b2':'#a5b893','#c5cabb':'#a9b0a0','#879b8f':'#7f988a','#8d9e90':'#7f9589','#645b36':'#6e643c','#4c683c':'#577a45','#5f8f6d':'#6fa37d','#8eb7c5':'#7fabbc','#2d6a9f':'#4a86b8','#267a53':'#2f9163','#879389':'#7f9589','#ddcba4':'#cbb58a','#b7a078':'#a08a62','#d38439':'#d18a44','#866142':'#8a6849','#b3a054':'#b09d50','#2d8c5f':'#35a872','#1b8b61':'#2aa573'};
+function themeApply(s){return theme==='dark'?String(s).replace(/#[0-9a-f]{6}/gi,m=>DARK_PALETTE[m.toLowerCase()]||m):s;}
 let benchView=project.rover?'rover':project.mechanism||lesson.scene?'practice':'circuit',roverEditMode='observe';
 let roverPane='drive',wiringGroup='left',wiringSelectedRow=null,wiringCacheKey='',wiringModel=null;
 let runtimeMode='program',manualAction='forward',generatedCodeBackup=null,boardPanelKey='';
@@ -837,20 +840,20 @@ function componentTerminalSVG(c,t){
 
 function wirePath(w,i){const a=endpointPoint(w.from),b=endpointPoint(w.to);if(!a||!b)return '';if(w.from.startsWith('pi:')||w.to.startsWith('pi:')){const p=w.from.startsWith('pi:')?a:b,o=w.from.startsWith('pi:')?b:a;if(simpleView){const sx=Math.sign(o.x-p.x)||1,bend=o.x-sx*46;if(Math.abs(o.y-p.y)<34)return `M${p.x} ${p.y}H${bend}Q${o.x} ${p.y} ${o.x} ${o.y}`;const ey=p.y+Math.sign(o.y-p.y)*30;return `M${p.x} ${p.y}H${bend}Q${o.x} ${p.y} ${o.x} ${ey}V${o.y}`;}const yy=170-(i%6)*15;return `M${p.x} ${p.y}V${yy+14}Q${p.x} ${yy} ${p.x+14} ${yy}H${Math.max(p.x+28,o.x-36)}Q${o.x} ${yy} ${o.x} ${yy+24}V${o.y}`;}return `M${a.x} ${a.y}C${a.x+40} ${a.y},${b.x-40} ${b.y},${b.x} ${b.y}`;}
 function renderCircuit(){
-  syncRoverSensor();result=circuit.evaluate();mechanismWorld.step(0,result);$('boardLayer').innerHTML=boardSVG();
-  $('wireLayer').innerHTML=project.wires.map((w,i)=>`<g data-wire="${w.id}"><path class="wire-visible ${selection?.type==='wire'&&selection.id===w.id?'wire-selected':''}" d="${wirePath(w,i)}" stroke="${w.color}"/><path class="wire-hit" d="${wirePath(w,i)}"><title>${escapeHTML(endpointName(w.from)+' — '+endpointName(w.to))}</title></path></g>`).join('');
-  $('componentLayer').innerHTML=project.components.map(componentSVG).join('');
+  syncRoverSensor();result=circuit.evaluate();mechanismWorld.step(0,result);$('boardLayer').innerHTML=themeApply(boardSVG());
+  $('wireLayer').innerHTML=themeApply(project.wires.map((w,i)=>`<g data-wire="${w.id}"><path class="wire-visible ${selection?.type==='wire'&&selection.id===w.id?'wire-selected':''}" d="${wirePath(w,i)}" stroke="${w.color}"/><path class="wire-hit" d="${wirePath(w,i)}"><title>${escapeHTML(endpointName(w.from)+' — '+endpointName(w.to))}</title></path></g>`).join(''));
+  $('componentLayer').innerHTML=themeApply(project.components.map(componentSVG).join(''));
   const piTerminals=PINS.map(meta=>{const p=boardPinInfo(project.board,meta);const pos=pinPoint(p.physical),v=result.pins?.[p.physical],selected=selection?.type==='pin'&&selection.id===p.physical;
     if(isPiBoard(project.board)){const label=p.physical;return `<g class="terminal" data-endpoint="pi:${p.physical}" transform="translate(${pos.x} ${pos.y})" tabindex="0" role="button" aria-label="物理 ${p.physical}，${p.label}${p.functions.length?'，'+p.functions.join('，'):''}"><rect x="-9" y="${p.physical%2?-10:-25}" width="18" height="${p.physical%2?43:36}" fill="transparent"/><circle r="8" fill="transparent" stroke="${selected?'#fff':'transparent'}" stroke-width="2"/><rect x="-4" y="-4" width="8" height="8" rx="${p.physical===1?0:1}" fill="${COLORS[p.kind]}" stroke="${v?.level?'#dbffe9':'#bdcba9'}" stroke-width="${v?.level?2:1}"/>${simpleView?'':`<text y="${p.physical%2?26:-13}" text-anchor="middle" font-size="9" fill="${p.physical%2?'#c1d9c5':'#789380'}" font-family="monospace">${label}</text>`}<title>${escapeHTML(endpointName('pi:'+p.physical))}</title></g>`;}
     const side=pinLayout(project.board)[p.physical-1]?.side||'right',tx=side==='left'?-14:14;
     return `<g class="terminal" data-endpoint="pi:${p.physical}" transform="translate(${pos.x} ${pos.y})" tabindex="0" role="button" aria-label="物理 ${p.physical}，${p.label}${p.functions.length?'，'+p.functions.join('，'):''}"><rect x="-12" y="-12" width="24" height="24" fill="transparent"/><circle r="9" fill="transparent" stroke="${selected?'#fff':'transparent'}" stroke-width="2"/><rect x="-4" y="-4" width="8" height="8" rx="1" fill="${COLORS[p.kind]}" stroke="${v?.level?'#dbffe9':'#bdcba9'}" stroke-width="${v?.level?2:1}"/>${simpleView?'':`<text x="${tx}" y="4" text-anchor="${side==='left'?'end':'start'}" font-size="10" fill="${v?.level?'#d8e9dd':'#9fb4a6'}" font-family="monospace">${escapeHTML(p.label)}</text>`}<title>${escapeHTML(endpointName('pi:'+p.physical))}</title></g>`;}).join('');
   const terminals=project.components.flatMap(c=>COMPONENTS[c.type].terminals.map(t=>componentTerminalSVG(c,t))).join('');
-  $('terminalLayer').innerHTML=piTerminals+terminals;
+  $('terminalLayer').innerHTML=themeApply(piTerminals+terminals);
   renderPendingWire();
   $('projectCounts').textContent=`${project.components.length} 个元件 · ${project.wires.length} 根导线`;
   renderDiagnostics();renderConnections();updateRunControls();renderRover();renderPractice();
   const builtin=$('boardLayer').querySelector('[data-builtin-led]');
-  if(builtin){const num=Number(builtin.dataset.builtinLed),activeLow=builtin.dataset.activeLow==='1',pinState=result.pins?.[pinByNumber(num)?.physical],on=activeLow?!pinState?.duty:!!pinState?.duty;builtin.querySelector('circle').setAttribute('fill',on?'#ffd97a':'#12302a');builtin.querySelector('circle').setAttribute('stroke',on?'#e9b64d':'#0e241f');}
+  if(builtin){const num=Number(builtin.dataset.builtinLed),activeLow=builtin.dataset.activeLow==='1',pinState=result.pins?.[pinByNumber(num)?.physical],on=activeLow?!pinState?.duty:!!pinState?.duty;builtin.querySelector('circle').setAttribute('fill',on?'#ffd97a':theme==='dark'?'#2b4d3f':'#12302a');builtin.querySelector('circle').setAttribute('stroke',on?'#e9b64d':theme==='dark'?'#1c382e':'#0e241f');}
 }
 
 function updateRunControls(){
@@ -1215,6 +1218,13 @@ function frame(now){
   }
   requestAnimationFrame(frame);
 }
+function applyTheme(){
+  document.documentElement.dataset.theme=theme;
+  const btn=$('themeToggle');if(btn){btn.textContent=theme==='dark'?'☀️':'🌙';btn.title=theme==='dark'?'切换亮色模式':'切换暗色模式';btn.setAttribute('aria-label',btn.title);}
+  renderCircuit();
+}
+$('themeToggle').onclick=()=>{theme=theme==='dark'?'light':'dark';stored.ui.theme=theme;saveNow();applyTheme();renderBoardPanel();renderPinout();};
 renderBoardSelect();
+applyTheme();
 applySidebarState();applyCodePaneState();
 syncLanguageUI();setEditor(languageCode(language));syncRoverForms();syncMechanismForms();renderAll();saveNow();requestAnimationFrame(frame);
