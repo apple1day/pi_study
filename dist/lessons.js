@@ -1,4 +1,4 @@
-import { PRACTICAL_LESSONS } from './practical-lessons.js?v=1.6.2';
+import { PRACTICAL_LESSONS } from './practical-lessons.js?v=1.7.0';
 // Pi Lab's original lessons. Pin endpoints always use physical header numbers.
 // gpiozero constructor arguments use BCM numbers, as on a real Raspberry Pi.
 
@@ -48,7 +48,7 @@ const trafficProject = { components: [], wires: [] };
   );
 });
 
-import { ROVER_LESSONS } from './rover-lessons.js?v=1.6.2';
+import { ROVER_LESSONS } from './rover-lessons.js?v=1.7.0';
 
 const CORE_LESSONS = [
   {
@@ -84,6 +84,41 @@ while True:
     led.off()
     sleep(0.5)
 `,
+    languages: ['python', 'c', 'cpp'],
+    cCode: `#include <wiringPi.h>
+
+// wiringPiSetupGpio() 使用 BCM 编号：GPIO17 = 物理针脚 11
+int main(void) {
+    wiringPiSetupGpio();
+    pinMode(17, OUTPUT);
+    printf("GPIO17 闪烁实验开始\\n");
+    while (1) {
+        digitalWrite(17, HIGH);
+        delay(500);
+        digitalWrite(17, LOW);
+        delay(500);
+    }
+    return 0;
+}`,
+    cppCode: `#include <iostream>
+#include <wiringPi.h>
+
+// wiringPiSetupGpio() 使用 BCM 编号：GPIO17 = 物理针脚 11
+using namespace std;
+
+int main() {
+    wiringPiSetupGpio();
+    pinMode(17, OUTPUT);
+    printf("GPIO17 闪烁实验开始\\n");
+    while (1) {
+        digitalWrite(17, HIGH);
+        delay(500);
+        digitalWrite(17, LOW);
+        delay(500);
+    }
+    return 0;
+}`
+,
     project: ledProject(),
   },
   {
@@ -120,6 +155,45 @@ while True:
         led.off()
     sleep(0.02)
 `,
+    languages: ['python', 'c', 'cpp'],
+    cCode: `#include <wiringPi.h>
+
+int main(void) {
+    wiringPiSetupGpio();
+    pinMode(17, OUTPUT);
+    pinMode(27, INPUT);
+    pullUpDnControl(27, PUD_UP);      // 内部上拉：松开时读到高电平
+    printf("按下按钮，让 LED 点亮\\n");
+    while (1) {
+        if (digitalRead(27) == LOW) { // 按下接地，读到低电平
+            digitalWrite(17, HIGH);
+        } else {
+            digitalWrite(17, LOW);
+        }
+    }
+    return 0;
+}`,
+    cppCode: `#include <iostream>
+#include <wiringPi.h>
+
+using namespace std;
+
+int main() {
+    wiringPiSetupGpio();
+    pinMode(17, OUTPUT);
+    pinMode(27, INPUT);
+    pullUpDnControl(27, PUD_UP);      // 内部上拉：松开时读到高电平
+    printf("按下按钮，让 LED 点亮\\n");
+    while (1) {
+        if (digitalRead(27) == LOW) { // 按下接地，读到低电平
+            digitalWrite(17, HIGH);
+        } else {
+            digitalWrite(17, LOW);
+        }
+    }
+    return 0;
+}`
+,
     project: buttonProject,
   },
   {
@@ -157,6 +231,49 @@ while True:
         led.value = 1 - step / 10
         sleep(0.1)
 `,
+    languages: ['python', 'c', 'cpp'],
+    cCode: `#include <wiringPi.h>
+
+// GPIO18 = 物理针脚 12；softPwm 输出 0–100 的占空比
+int main(void) {
+    wiringPiSetupGpio();
+    softPwmCreate(18, 0, 100);
+    printf("PWM 呼吸灯开始\\n");
+    while (1) {
+        for (int step = 0; step <= 10; step++) {
+            softPwmWrite(18, step * 10);
+            delay(100);
+        }
+        for (int step = 10; step >= 0; step--) {
+            softPwmWrite(18, step * 10);
+            delay(100);
+        }
+    }
+    return 0;
+}`,
+    cppCode: `#include <iostream>
+#include <wiringPi.h>
+
+// GPIO18 = 物理针脚 12；softPwm 输出 0–100 的占空比
+using namespace std;
+
+int main() {
+    wiringPiSetupGpio();
+    softPwmCreate(18, 0, 100);
+    printf("PWM 呼吸灯开始\\n");
+    while (1) {
+        for (int step = 0; step <= 10; step++) {
+            softPwmWrite(18, step * 10);
+            delay(100);
+        }
+        for (int step = 10; step >= 0; step--) {
+            softPwmWrite(18, step * 10);
+            delay(100);
+        }
+    }
+    return 0;
+}`
+,
     project: ledProject(12),
   },
   {
@@ -202,6 +319,61 @@ while True:
     sleep(1)
     yellow.off()
 `,
+    languages: ['python', 'c', 'cpp'],
+    cCode: `#include <wiringPi.h>
+
+int main(void) {
+    wiringPiSetupGpio();
+    pinMode(17, OUTPUT);  // 红灯 GPIO17（物理 11）
+    pinMode(27, OUTPUT);  // 黄灯 GPIO27（物理 13）
+    pinMode(22, OUTPUT);  // 绿灯 GPIO22（物理 15）
+    while (1) {
+        printf("红灯：等待\\n");
+        digitalWrite(17, HIGH);
+        delay(3000);
+        digitalWrite(17, LOW);
+
+        printf("绿灯：通行\\n");
+        digitalWrite(22, HIGH);
+        delay(3000);
+        digitalWrite(22, LOW);
+
+        printf("黄灯：准备停止\\n");
+        digitalWrite(27, HIGH);
+        delay(1000);
+        digitalWrite(27, LOW);
+    }
+    return 0;
+}`,
+    cppCode: `#include <iostream>
+#include <wiringPi.h>
+
+using namespace std;
+
+int main() {
+    wiringPiSetupGpio();
+    pinMode(17, OUTPUT);  // 红灯 GPIO17（物理 11）
+    pinMode(27, OUTPUT);  // 黄灯 GPIO27（物理 13）
+    pinMode(22, OUTPUT);  // 绿灯 GPIO22（物理 15）
+    while (1) {
+        printf("红灯：等待\\n");
+        digitalWrite(17, HIGH);
+        delay(3000);
+        digitalWrite(17, LOW);
+
+        printf("绿灯：通行\\n");
+        digitalWrite(22, HIGH);
+        delay(3000);
+        digitalWrite(22, LOW);
+
+        printf("黄灯：准备停止\\n");
+        digitalWrite(27, HIGH);
+        delay(1000);
+        digitalWrite(27, LOW);
+    }
+    return 0;
+}`
+,
     project: trafficProject,
   },
   {
@@ -240,6 +412,49 @@ while True:
     servo.max()
     sleep(1)
 `,
+    languages: ['python', 'c', 'cpp'],
+    cCode: `#include <wiringPi.h>
+
+// 教学模型把 softPwm 的 0–100 映射为舵机 0–180°
+int main(void) {
+    wiringPiSetupGpio();
+    softPwmCreate(18, 0, 100);   // SIG 接 GPIO18（物理 12）
+    while (1) {
+        printf("最小位置\\n");
+        softPwmWrite(18, 0);
+        delay(1000);
+        printf("中间位置\\n");
+        softPwmWrite(18, 50);
+        delay(1000);
+        printf("最大位置\\n");
+        softPwmWrite(18, 100);
+        delay(1000);
+    }
+    return 0;
+}`,
+    cppCode: `#include <iostream>
+#include <wiringPi.h>
+
+// 教学模型把 softPwm 的 0–100 映射为舵机 0–180°
+using namespace std;
+
+int main() {
+    wiringPiSetupGpio();
+    softPwmCreate(18, 0, 100);   // SIG 接 GPIO18（物理 12）
+    while (1) {
+        printf("最小位置\\n");
+        softPwmWrite(18, 0);
+        delay(1000);
+        printf("中间位置\\n");
+        softPwmWrite(18, 50);
+        delay(1000);
+        printf("最大位置\\n");
+        softPwmWrite(18, 100);
+        delay(1000);
+    }
+    return 0;
+}`
+,
     project: {
       components: [component('servo1', 'servo', 750, 260, {})],
       wires: [
@@ -280,6 +495,35 @@ while True:
     print("芯片 ID（十进制）：", chip_id)
     sleep(1)
 `,
+    languages: ['python', 'c', 'cpp'],
+    cCode: `#include <wiringPiI2C.h>
+
+int main(void) {
+    int fd = wiringPiI2CSetup(0x76);   // BME280 的总线地址
+    printf("检查地址 0x76 的 BME280\\n");
+    while (1) {
+        int chip_id = wiringPiI2CReadReg8(fd, 0xD0);
+        printf("芯片 ID（十进制）：%d\\n", chip_id);
+        delay(1000);
+    }
+    return 0;
+}`,
+    cppCode: `#include <iostream>
+#include <wiringPiI2C.h>
+
+using namespace std;
+
+int main() {
+    int fd = wiringPiI2CSetup(0x76);   // BME280 的总线地址
+    printf("检查地址 0x76 的 BME280\\n");
+    while (1) {
+        int chip_id = wiringPiI2CReadReg8(fd, 0xD0);
+        cout << "芯片 ID（十进制）：%d\\n" << chip_id) << endl;
+        delay(1000);
+    }
+    return 0;
+}`
+,
     project: {
       components: [component('bme1', 'bme280', 760, 250, { temperature: 24, humidity: 48, pressure: 1013.25, address: 0x76 })],
       wires: [
@@ -322,6 +566,39 @@ while True:
     buzzer.off()
     sleep(1)
 `,
+    languages: ['python', 'c', 'cpp'],
+    cCode: `#include <wiringPi.h>
+
+int main(void) {
+    wiringPiSetupGpio();
+    pinMode(23, OUTPUT);   // GPIO23 = 物理针脚 16
+    while (1) {
+        printf("短提示\\n");
+        digitalWrite(23, HIGH);
+        delay(150);
+        digitalWrite(23, LOW);
+        delay(1000);
+    }
+    return 0;
+}`,
+    cppCode: `#include <iostream>
+#include <wiringPi.h>
+
+using namespace std;
+
+int main() {
+    wiringPiSetupGpio();
+    pinMode(23, OUTPUT);   // GPIO23 = 物理针脚 16
+    while (1) {
+        printf("短提示\\n");
+        digitalWrite(23, HIGH);
+        delay(150);
+        digitalWrite(23, LOW);
+        delay(1000);
+    }
+    return 0;
+}`
+,
     project: {
       components: [component('buzzer1', 'buzzer', 750, 260, {})],
       wires: [
@@ -365,6 +642,43 @@ while True:
     print("GPIO17 = LOW")
     sleep(1)
 `,
+    languages: ['python', 'c', 'cpp'],
+    cCode: `#include <wiringPi.h>
+
+// GPIO17 经 1kΩ 电阻驱动三极管 B 极；负载从 3.3V 电源取电
+int main(void) {
+    wiringPiSetupGpio();
+    pinMode(17, OUTPUT);
+    while (1) {
+        digitalWrite(17, HIGH);
+        printf("GPIO17 = HIGH\\n");
+        delay(1000);
+        digitalWrite(17, LOW);
+        printf("GPIO17 = LOW\\n");
+        delay(1000);
+    }
+    return 0;
+}`,
+    cppCode: `#include <iostream>
+#include <wiringPi.h>
+
+// GPIO17 经 1kΩ 电阻驱动三极管 B 极；负载从 3.3V 电源取电
+using namespace std;
+
+int main() {
+    wiringPiSetupGpio();
+    pinMode(17, OUTPUT);
+    while (1) {
+        digitalWrite(17, HIGH);
+        printf("GPIO17 = HIGH\\n");
+        delay(1000);
+        digitalWrite(17, LOW);
+        printf("GPIO17 = LOW\\n");
+        delay(1000);
+    }
+    return 0;
+}`
+,
     project: {
       components: [
         component('r1', 'resistor', 650, 150, { ohms: 330 }),

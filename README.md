@@ -1,8 +1,8 @@
 # Pi Lab · 树莓派 4B / Pi 5 元件实验台
 
-一个支持 **Raspberry Pi 4 Model B / Raspberry Pi 5（均采用 4GB 教学配置）** 的中文 GPIO 学习模拟器。在浏览器里连接元器件、编辑 Python 教学程序，观察引脚电平、元件响应，并用树莓派控制二维场景中的差速小车、自动避障、A* 寻路、视觉巡线、机械夹爪、道闸和双轴云台。
+一个支持 **Raspberry Pi 4 Model B / Raspberry Pi 5（均采用 4GB 教学配置）** 的中文 GPIO 学习模拟器。在浏览器里连接元器件、用 Python / C / C++ 编写教学程序，观察引脚电平、元件响应，并用树莓派控制二维场景中的差速小车、自动避障、A* 寻路、视觉巡线、机械夹爪、道闸和双轴云台。
 
-**定位：40 针 GPIO 行为模型 + 简化电路模型 + Python 教学子集。** 本项目不启动 Raspberry Pi OS / Linux，不仿真 BCM2711 / BCM2712 指令集、RP1 寄存器或 4GB 内存，也不提供完整 CPython。4GB 是目标主板的配置说明。
+**定位：40 针 GPIO 行为模型 + 简化电路模型 + Python / C / C++ 教学子集。** 本项目不启动 Raspberry Pi OS / Linux，不仿真 BCM2711 / BCM2712 指令集、RP1 寄存器或 4GB 内存，也不提供完整 CPython 或 C 编译环境。4GB 是目标主板的配置说明。
 
 仓库：[apple1day/pi_study](https://github.com/apple1day/pi_study)。界面、课程与模拟实现为本项目编写；本项目不是 Wokwi 或 Raspberry Pi 官方产品。
 
@@ -37,7 +37,7 @@ py -3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 | 两代实机对照 | “主板与实机”中的硬件差异、当前实验接线、代码迁移提示；可下载实机操作说明 |
 | 元件库 | 40 张卡片、28 种类型、5 个分类，提供型号 / 名称搜索、缩略图、点击添加与拖入画布 |
 | 接线实验 | 点击引脚开始拉线，再点另一引脚完成；移动 / 删除元件，参数修改、撤销与重做 |
-| 程序运行 | 编辑当前 Python 源码，运行、暂停、继续、停止、0.1 秒仿真步进、速度调整 |
+| 程序运行 | 编辑当前 Python / C / C++ 源码，运行、暂停、继续、停止、0.1 秒仿真步进、速度调整 |
 | 电路响应 | 连通关系、LED 极性与串联电阻、数字输入输出、PWM 平均效果、RGB 共阴极、二极管、可调电阻与保持开关 |
 | 外设入门 | 按钮、蜂鸣器状态、舵机位置、NPN 低侧开关、BME280 芯片 ID、OLED 地址识别 |
 | 排错观察 | 当前执行行、程序输出、针脚状态、接线表与部分电气冲突诊断 |
@@ -47,7 +47,7 @@ py -3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 | 机械场景 | 单舵机夹爪、超声波道闸、双轴云台；角度来自真实接线后的舵机模型，开合与双轴动作可观察 |
 | 机械调参 | 打开 / 闭合 / 目标角度、动作时间、GPIO、物块宽度与几何接触；试动生成 Python，代码可显式写入和撤回 |
 | 常见学习场景 | 双按钮开合、光控夜灯、保持开关门磁报警、三路 PWM 的共阴 RGB 混色 |
-| 实验保存 | 每课浏览器草稿、含主板选择及小车 / 机械场景参数的项目 JSON 导入导出、Python 文件下载、手动学习进度 |
+| 实验保存 | 每课浏览器草稿（Python / C / C++ 分别保存）、含主板选择及小车 / 机械场景参数的项目 JSON 导入导出、代码文件下载、手动学习进度 |
 
 LED 左右端子常驻显示“＋ 阳极 A”和“− 阴极 K”；NPN 三极管显示 E 发射极、B 基极、C 集电极，点选后可查看引脚职责和开关状态。引脚位置是教学图示，实物按具体型号核对。
 
@@ -132,7 +132,8 @@ LED 左右端子常驻显示“＋ 阳极 A”和“− 阴极 K”；NPN 三极
 | [docs/ROVER_GUIDE.md](docs/ROVER_GUIDE.md) | 小车完整接线、三层控制方案、真实树莓派迁移与后续定位 / SLAM |
 | [docs/MECHANISMS_AND_SCENARIOS.md](docs/MECHANISMS_AND_SCENARIOS.md) | 夹爪、道闸、云台及常见场景的接线、参数、程序和实物边界 |
 | [docs/HARDWARE.md](docs/HARDWARE.md) | 理解主板、针脚、电平、元件和实物接线 |
-| [docs/PYTHON_API.md](docs/PYTHON_API.md) | 查询本运行器实际支持的语法和接口 |
+| [docs/PYTHON_API.md](docs/PYTHON_API.md) | 查询 Python 运行器实际支持的语法和接口 |
+| [docs/C_API.md](docs/C_API.md) | 查询 C / C++ 教学子集支持的语法、函数与边界 |
 | [docs/SIMULATION_LIMITS.md](docs/SIMULATION_LIMITS.md) | 判断模拟结果能说明什么、哪些能力尚未实现 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 理解代码模块、数据流、项目格式和扩展方法 |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | 本地修改、目录约定、部署与贡献流程 |

@@ -19,6 +19,7 @@ Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python �
 | [`dist/rover-components.js`](../dist/rover-components.js) | `ROVER_COMPONENTS`；6V 电池、TB6612、直流电机和 HC-SR04 的端子、尺寸、默认属性 |
 | [`dist/simulator.js`](../dist/simulator.js) | `PINS`、`COMPONENTS`、`Circuit`；接线图求值、元件状态、电气诊断、I²C 部分行为 |
 | [`dist/python.js`](../dist/python.js) | `PythonRunner`、`PythonError`、`API_SUPPORTED`；解析 Python 教学子集并调度 callbacks |
+| [`dist/c-runner.js`](../dist/c-runner.js) | `CRunner`、`CError`、`C_SUBSET_HELP`；解析 C / C++ 教学子集（wiringPi 风格），与 Python 运行器共用同一 callback 接口 |
 | [`dist/lessons.js`](../dist/lessons.js) | `LESSONS`、`SOURCES`；课程目标、说明、可编辑代码、预接线项目和参考链接 |
 | [`dist/rover-lessons.js`](../dist/rover-lessons.js) | 三门小车课程的代码、硬件接线、地图与初始场景；与基础八课及实用七课组合为 18 课 |
 | [`dist/rover-world.js`](../dist/rover-world.js) | `RoverWorld`、`validateRoverConfig`；理想差速积分、格网碰撞、几何测距、场景只读数据 |

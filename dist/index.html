@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#12251e">
   <title>Pi Lab · 树莓派 4B / Pi 5 元件实验台</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23168663'/%3E%3Cpath d='M18 45V20h14a8 8 0 0 1 0 16H18m26-16v25' fill='none' stroke='white' stroke-width='6'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./styles.css?v=1.6.2">
+  <link rel="stylesheet" href="./styles.css?v=1.7.0">
 </head>
 <body>
   <header class="topbar">
@@ -116,7 +116,7 @@
           <div class="bench-status"><span id="runStatus" class="run-status">就绪</span><span id="elapsed">仿真时间 0.00 s</span><span id="projectCounts">0 个元件 · 0 根导线</span><span class="electrical-note">3.3 V 逻辑</span></div>
         </div>
         <div id="codeSplitter" class="code-splitter" role="separator" aria-orientation="vertical" aria-label="拖动调整代码区宽度" title="拖动调整代码区宽度"></div>
-        <section class="code-pane" aria-label="Python代码编辑器"><div class="code-toolbar"><div class="file-tab"><span class="python-dot">Py</span> main.py</div><div class="code-toolbar-actions"><button id="downloadCodeBtn" title="下载 Python 代码">下载 .py</button><button id="codeCollapseBtn" class="code-collapse" title="收起代码区">≫</button></div></div><div class="code-info"><span>Python 教学子集</span><button id="apiHelpBtn">支持的语法</button></div><div class="editor"><pre id="lineNumbers" class="line-numbers" aria-hidden="true"></pre><div class="code-area"><pre id="codePaint" aria-hidden="true"></pre><textarea id="codeEditor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Python代码" wrap="off"></textarea></div></div><div class="execution-bar"><button id="runBtn" class="run-button"><span>▶</span> 运行</button><button id="stopBtn" class="button small" title="停止并复位GPIO">停止</button><button id="stepBtn" class="button small" title="暂停时推进0.1秒仿真">步进</button><label class="speed-control"><span>速度</span><select id="speedSelect" aria-label="仿真速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label></div><div class="editor-note"><span>BCM 编号：GPIO17 = 物理第 11 针</span><kbd>Ctrl / ⌘ + Enter</kbd></div></section>
+        <section class="code-pane" aria-label="代码编辑器"><div class="code-toolbar"><div class="file-tab"><span class="python-dot" id="fileTabDot">Py</span><span id="fileTabName">main.py</span></div><div class="code-toolbar-actions"><label class="lang-control"><select id="languageSelect" aria-label="开发语言"><option value="python">Python</option><option value="c">C</option><option value="cpp">C++</option></select></label><button id="downloadCodeBtn" title="下载当前代码">下载 .py</button><button id="codeCollapseBtn" class="code-collapse" title="收起代码区">≫</button></div></div><div class="code-info"><span id="codeInfoLabel">Python 教学子集</span><button id="apiHelpBtn">支持的语法</button></div><div class="editor"><pre id="lineNumbers" class="line-numbers" aria-hidden="true"></pre><div class="code-area"><pre id="codePaint" aria-hidden="true"></pre><textarea id="codeEditor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="代码编辑器" wrap="off"></textarea></div></div><div class="execution-bar"><button id="runBtn" class="run-button"><span>▶</span> 运行</button><button id="stopBtn" class="button small" title="停止并复位GPIO">停止</button><button id="stepBtn" class="button small" title="暂停时推进0.1秒仿真">步进</button><label class="speed-control"><span>速度</span><select id="speedSelect" aria-label="仿真速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label></div><div class="editor-note"><span>BCM 编号：GPIO17 = 物理第 11 针</span><kbd>Ctrl / ⌘ + Enter</kbd></div></section>
       </section>
       <section class="bottom-panels"><section class="inspector"><div class="panel-heading"><h2 id="inspectorTitle">实验观察</h2><span id="selectionKind">GUIDE</span></div><div id="inspectorBody"></div></section><section class="console-panel"><div class="console-tabs"><button id="logTab" class="active">运行输出 <span id="logCount">0</span></button><button id="diagnosticsTab">接线检查 <span id="diagnosticCount">0</span></button><button id="connectionsTab">接线表</button><button id="clearLogBtn" class="clear-log">清空输出</button></div><div id="consoleOutput" class="console-output" role="log" aria-live="polite"></div><div id="diagnosticsOutput" class="diagnostics-output" hidden></div><div id="connectionsOutput" class="connections-output" hidden></div></section></section>
       <footer class="workspace-footer"><span>先理解连接，再让代码工作。</span><button id="aboutBtn">关于模型与实机迁移</button></footer>
@@ -125,6 +125,6 @@
   <dialog id="infoDialog"><div class="dialog-header"><div><span class="eyebrow" id="dialogEyebrow">PI LAB</span><h2 id="dialogTitle">实验指南</h2></div><button id="closeDialog" aria-label="关闭">×</button></div><div id="dialogBody"></div></dialog>
   <div id="toast" role="status" hidden></div>
   <noscript>此实验台需要浏览器启用 JavaScript。</noscript>
-  <script type="module" src="./app.js?v=1.6.2"></script>
+  <script type="module" src="./app.js?v=1.7.0"></script>
 </body>
 </html>

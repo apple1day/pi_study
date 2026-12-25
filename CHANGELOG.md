@@ -1,5 +1,15 @@
 # 更新记录
 
+## 1.7.0 — 2026-12-25
+
+- 新增 C 与 C++ 开发语言支持：代码区右上角可切换 Python / C / C++，核心 GPIO 课程（闪烁 LED、按钮、PWM、交通灯、舵机、I²C、蜂鸣器、三极管）与自由实验提供三语言示例；小车、机械与应用场景课程依赖 pi_lab 教学接口，暂保持 Python。
+- 新增 `c-runner.js` 教学解释器（wiringPi 风格）：支持 `pinMode`、`digitalWrite / digitalRead`、`pullUpDnControl`、`softPwmCreate / softPwmWrite`、`pwmWrite`、`delay / delayMicroseconds`、`millis`、`wiringPiI2CSetup / wiringPiI2CReadReg8` 与 `printf`；C++ 另支持 `cout << ... << endl`。语法覆盖 `if / else`、`while`、`for(;;)`、`break / continue / return`、`++ / --`、算术与逻辑运算，错误均标注行号。
+- 课程草稿、自定义实验与导出 JSON 现在分别保存三份代码与当前语言，导入 / 载入 / 刷新自动恢复；「下载 .py / .c / .cpp」按当前语言导出，「支持的语法」说明随语言切换。
+- 明确子集边界：仅支持 `main()` 一个函数，不支持指针、数组、宏与完整标准库；引脚统一使用 BCM 编号。
+- 「重置本课」改用应用内确认对话框（替换原生 confirm，避免在沙箱 / 部分浏览器环境中弹窗阻塞页面）。
+- 修复 C/C++ 示例代码中 `\n` 被写成真实换行导致 printf 报「字符串未闭合」的问题。
+- 新增 12 项 C/C++ 运行器测试（GPIO 时序、PWM 占空比、上拉输入、I²C 读取、cout 输出、break/continue、毫秒计时、行号报错等）；全量自动化 244 项通过。22 个 JavaScript 模块语法检查通过。
+
 ## 1.6.2 — 2026-12-25
 
 - 新增「我的实验」：可以把当前接线与代码保存为自定义实验（最多 30 个，存于当前浏览器），在侧边栏「我的实验」标签中载入或删除；课程头部也提供「保存实验」入口。

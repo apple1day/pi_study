@@ -117,7 +117,9 @@
 .lab.code-collapsed .code-splitter,.lab.code-collapsed .code-pane{display:none}
 .lab:has(#practicePanel:not([hidden])) .code-splitter{display:none}
 .lab:has(#practicePanel:not([hidden]) #practiceWiringPane:not([hidden])){grid-template-columns:minmax(0,1fr)}
-.code-toolbar-actions{display:flex;align-items:center;gap:4px}
+.code-toolbar-actions{display:flex;align-items:center;gap:9px}
+.lang-control select{appearance:none;color:#c9dccc;background:#253e34;border:1px solid #3b5447;border-radius:4px;padding:5px 7px;font-size:12px;width:74px}
+.lang-control select:disabled{opacity:.45}
 .code-collapse{font-size:15px;color:#98aea2;padding:6px 8px;border-radius:5px}
 .code-collapse:hover{background:#263d36;color:#d3e5d8}
 .dialog-field{display:flex;flex-direction:column;gap:6px;margin:14px 0;font-size:13px;color:#476a53}

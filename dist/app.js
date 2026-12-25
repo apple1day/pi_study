@@ -1,20 +1,21 @@
-import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.6.2';
-import { PythonRunner, API_SUPPORTED } from './python.js?v=1.6.2';
-import { LESSONS, SOURCES } from './lessons.js?v=1.6.2';
-import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.6.2';
-import { partIcon } from './part-icons.js?v=1.6.2';
-import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.6.2';
-import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.6.2';
-import { renderCameraFrame, qrTextInView } from './camera-bridge.js?v=1.6.2';
-import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.6.2';
-import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.6.2';
-import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.6.2';
-import { mechanismCommand } from './mechanism-controls.js?v=1.6.2';
-import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.6.2';
+import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.7.0';
+import { PythonRunner, API_SUPPORTED } from './python.js?v=1.7.0';
+import { CRunner, C_SUBSET_HELP } from './c-runner.js?v=1.7.0';
+import { LESSONS, SOURCES } from './lessons.js?v=1.7.0';
+import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.7.0';
+import { partIcon } from './part-icons.js?v=1.7.0';
+import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.7.0';
+import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.7.0';
+import { renderCameraFrame, qrTextInView } from './camera-bridge.js?v=1.7.0';
+import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.7.0';
+import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.7.0';
+import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.7.0';
+import { mechanismCommand } from './mechanism-controls.js?v=1.7.0';
+import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.7.0';
 
-import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.6.2';
-import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.6.2';
-import { boardConnectionRows, boardGuideMarkdown } from './board-learning.js?v=1.6.2';
+import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.7.0';
+import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.7.0';
+import { boardConnectionRows, boardGuideMarkdown } from './board-learning.js?v=1.7.0';
 
 const $ = id => document.getElementById(id);
 const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -26,7 +27,29 @@ const examples = new Map(LESSONS.map(l=>[l.id,l]));
 const catalogById = new Map(PART_CATALOG.map(p=>[p.id,p]));
 let catalogCategory='all',catalogQuery='',catalogDrag=null,suppressCatalogClickUntil=0,wirePointer=null;
 const sidebarPositions={lessons:{top:0,left:0},parts:{top:0,left:0}};
-const blank = {id:'blank',title:'我的自由实验',subtitle:'从元件库拖入器件，再连接你的第一条导线',concept:'自由搭建 · GPIO 学习',level:'探索',minutes:0,goals:['添加元件，检查接口与电源。','使用 BCM 编号编写 Python 程序。','连接端子，运行并观察结果。'],steps:['在元件库搜索器件，拖到画布，也可点击添加。','直接点击一个引脚开始拉线，再点击另一个引脚完成；Esc 取消。','代码中的 GPIO 编号使用 BCM 编号，点击主板针脚可以查对应关系。'],explanation:'这个实验属于你。接线、代码和元件参数会保存在当前浏览器，也可以导出项目 JSON。',realWorld:'模型为教学用途，实物接线前请核对模块引脚、电压、电流和驱动支持。',code:'from gpiozero import LED\nfrom time import sleep\n\n# 从元件盒添加 LED 与串联电阻\nled = LED(17)\n\nwhile True:\n    led.on()\n    sleep(0.5)\n    led.off()\n    sleep(0.5)\n',project:{components:[],wires:[]}};
+const C_TEMPLATE = `#include <wiringPi.h>
+
+int main(void) {
+    wiringPiSetupGpio();
+    printf("从 pinMode 开始你的 C 实验\\n");
+    // pinMode(17, OUTPUT);
+    // digitalWrite(17, HIGH);
+    return 0;
+}
+`;
+const CPP_TEMPLATE = `#include <iostream>
+#include <wiringPi.h>
+using namespace std;
+
+int main() {
+    cout << "从 pinMode 开始你的 C++ 实验" << endl;
+    // pinMode(17, OUTPUT);
+    // digitalWrite(17, HIGH);
+    return 0;
+}
+`;
+const LANGUAGE_INFO = {python:{label:'Python',file:'main.py',ext:'py',mime:'text/x-python',badge:'Py',info:'Python 教学子集'},c:{label:'C',file:'main.c',ext:'c',mime:'text/x-csrc',badge:'C',info:'C 教学子集（wiringPi）'},cpp:{label:'C++',file:'main.cpp',ext:'cpp',mime:'text/x-c++src',badge:'C++',info:'C++ 教学子集（wiringPi + cout）'}};
+const blank = {id:'blank',title:'我的自由实验',subtitle:'从元件库拖入器件，再连接你的第一条导线',concept:'自由搭建 · GPIO 学习',level:'探索',minutes:0,languages:['python','c','cpp'],goals:['添加元件，检查接口与电源。','使用 BCM 编号编写 Python / C / C++ 程序。','连接端子，运行并观察结果。'],steps:['在元件库搜索器件，拖到画布，也可点击添加。','直接点击一个引脚开始拉线，再点击另一个引脚完成；Esc 取消。','代码中的 GPIO 编号使用 BCM 编号，点击主板针脚可以查对应关系。'],explanation:'这个实验属于你。接线、代码和元件参数会保存在当前浏览器，也可以导出项目 JSON。',realWorld:'模型为教学用途，实物接线前请核对模块引脚、电压、电流和驱动支持。',code:'from gpiozero import LED\nfrom time import sleep\n\n# 从元件盒添加 LED 与串联电阻\nled = LED(17)\n\nwhile True:\n    led.on()\n    sleep(0.5)\n    led.off()\n    sleep(0.5)\n',cCode:C_TEMPLATE,cppCode:CPP_TEMPLATE,project:{components:[],wires:[]}};
 examples.set('blank',blank);
 let stored = {current:'blink',drafts:{},completed:[]};
 let persistenceAvailable = true;
@@ -36,7 +59,9 @@ if(!stored.ui||typeof stored.ui!=='object')stored.ui={};
 let lesson = examples.get(stored.current)||LESSONS[0];
 let preferredBoard='pi4b';try{preferredBoard=normalizeBoardId(stored.preferredBoard);}catch{/* Older or corrupt preferences use Pi 4B. */}
 let project = {...clone(lesson.project),board:preferredBoard}, source = lesson.code;
-if(stored.drafts[lesson.id]) { try { const d=validateDocument(stored.drafts[lesson.id]);project=d.project;source=d.code;if(d.title&&lesson.id==='blank')lesson={...blank,title:d.title}; } catch { /* Fall back to the verified example. */ } }
+let language='python';const codeByLang={python:'',c:'',cpp:''};
+if(stored.drafts[lesson.id]) { try { const d=validateDocument(stored.drafts[lesson.id]);project=d.project;source=d.code;codeByLang.python=d.code;codeByLang.c=d.cCode||lesson.cCode||C_TEMPLATE;codeByLang.cpp=d.cppCode||lesson.cppCode||CPP_TEMPLATE;if(lessonLanguages().includes(d.language))language=d.language;if(d.title&&lesson.id==='blank')lesson={...blank,title:d.title}; } catch { /* Fall back to the verified example. */ } }
+if(!codeByLang.python){codeByLang.python=lesson.code;codeByLang.c=lesson.cCode||C_TEMPLATE;codeByLang.cpp=lesson.cppCode||CPP_TEMPLATE;}
 let selection=null, tool='select', pendingEndpoint=null, wireColor='#e8953c', activeLine=0, result=null, faultPaused=false, speed=1;
 let undoStack=[],redoStack=[],logs=[],saveTimer=null,renderTime=0,dirty=true,drag=null,lastDiagnosticKey='',currentConsole='log';
 let programState='idle',startedSource='',logsDirty=false;
@@ -48,22 +73,28 @@ let practicePane='observe',practiceInputKey='',practiceWiringKey='',practiceWiri
 const circuit = new Circuit(project);
 const roverWorld = new RoverWorld(project.rover);
 const mechanismWorld = new MechanismWorld(project.mechanism);
-const runner = new PythonRunner({
-  configurePin:(pin,mode,pull)=>{circuit.configurePin(pin,mode,pull);dirty=true;},
-  setPin:(pin,value)=>{circuit.setPin(pin,value);dirty=true;},
-  readPin:pin=>circuit.readPin(pin),
-  getI2CAddresses:()=>circuit.getI2CAddresses(),
-  readI2C:(addr,reg,length)=>circuit.readI2C(addr,reg,length),
-  readDistance:(trigger,echo)=>{syncRoverSensor();return circuit.readDistance(trigger,echo);},
-  getArena:()=>roverWorld.getArena(),
-  cameraFrame:()=>{const frame=renderCameraFrame(roverWorld);if(!frame)throw new Error('当前实验没有小车场景，无法读取车载摄像头。');return frame;},
-  cameraQRText:()=>qrTextInView(roverWorld),
-  showPath:path=>{roverWorld.setPath(path);dirty=true;},
-  arenaStatus:text=>{roverWorld.setStatus(text);dirty=true;},
-  log:message=>addLog(String(message),runner.lastError?'error':'normal'),
-  onLine:line=>{if(runtimeMode==='program')activeLine=line;},
-  onStop:reason=>{if(roverWorld.enabled){circuit.reset();roverWorld.leftSpeed=0;roverWorld.rightSpeed=0;if(runtimeMode==='manual'&&reason==='completed')roverWorld.setStatus('试车完成，电机已自动停止。可以继续选择方向，或修改参数再试。');}if(mechanismWorld.enabled&&reason==='error')circuit.reset();dirty=true;programState=reason==='error'?'error':reason==='completed'?'completed':'idle';if(reason==='error'&&runtimeMode==='program')activeLine=runner.lastError?.line||activeLine;}
-});
+function buildCallbacks(){
+  return {
+    configurePin:(pin,mode,pull)=>{circuit.configurePin(pin,mode,pull);dirty=true;},
+    setPin:(pin,value)=>{circuit.setPin(pin,value);dirty=true;},
+    readPin:pin=>circuit.readPin(pin),
+    getI2CAddresses:()=>circuit.getI2CAddresses(),
+    readI2C:(addr,reg,length)=>circuit.readI2C(addr,reg,length),
+    readDistance:(trigger,echo)=>{syncRoverSensor();return circuit.readDistance(trigger,echo);},
+    getArena:()=>roverWorld.getArena(),
+    cameraFrame:()=>{const frame=renderCameraFrame(roverWorld);if(!frame)throw new Error('当前实验没有小车场景，无法读取车载摄像头。');return frame;},
+    cameraQRText:()=>qrTextInView(roverWorld),
+    showPath:path=>{roverWorld.setPath(path);dirty=true;},
+    arenaStatus:text=>{roverWorld.setStatus(text);dirty=true;},
+    log:message=>addLog(String(message),runner&&runner.lastError?'error':'normal'),
+    onLine:line=>{if(runtimeMode==='program')activeLine=line;},
+    onStop:reason=>{if(roverWorld.enabled){circuit.reset();roverWorld.leftSpeed=0;roverWorld.rightSpeed=0;if(runtimeMode==='manual'&&reason==='completed')roverWorld.setStatus('试车完成，电机已自动停止。可以继续选择方向，或修改参数再试。');}if(mechanismWorld.enabled&&reason==='error')circuit.reset();dirty=true;programState=reason==='error'?'error':reason==='completed'?'completed':'idle';if(reason==='error'&&runtimeMode==='program')activeLine=runner.lastError?.line||activeLine;}
+  };
+}
+const pythonRunner = new PythonRunner(buildCallbacks());
+const cRunner = new CRunner(buildCallbacks(), {cpp:false});
+const cppRunner = new CRunner(buildCallbacks(), {cpp:true});
+let runner = language==='c'?cRunner:language==='cpp'?cppRunner:pythonRunner;
 
 function validateDocument(doc) {
   if(!doc||typeof doc!=='object'||!doc.project||typeof doc.code!=='string')throw new Error('请选择 Pi Lab 导出的项目 JSON。');
@@ -93,9 +124,10 @@ function validateDocument(doc) {
   const rover=validateRoverConfig(p.rover);
   const mechanism=validateMechanismConfig(p.mechanism);
   if(rover&&mechanism)throw new Error('一个项目只能绑定一种运动场景，请分别保存小车与机械机构。');
-  return {version:1,lessonId:examples.has(doc.lessonId)?doc.lessonId:'blank',title:String(doc.title||'我的实验').slice(0,80),code:doc.code,project:{board,components,wires,...(rover?{rover}:{}),...(mechanism?{mechanism}:{})}};
+  const language=['python','c','cpp'].includes(doc.language)?doc.language:'python';
+  return {version:1,lessonId:examples.has(doc.lessonId)?doc.lessonId:'blank',title:String(doc.title||'我的实验').slice(0,80),code:doc.code,cCode:typeof doc.cCode==='string'?doc.cCode.slice(0,100000):'',cppCode:typeof doc.cppCode==='string'?doc.cppCode.slice(0,100000):'',language,project:{board,components,wires,...(rover?{rover}:{}),...(mechanism?{mechanism}:{})}};
 }
-function snapshot(){return {version:1,lessonId:lesson.id,title:lesson.title,code:source,project:clone(project)};}
+function snapshot(){codeByLang[language]=$('codeEditor').value;return {version:1,lessonId:lesson.id,title:lesson.title,code:codeByLang.python,cCode:codeByLang.c,cppCode:codeByLang.cpp,language,project:clone(project)};}
 function saveNow(){clearTimeout(saveTimer);stored.preferredBoard=project.board;stored.current=lesson.id;stored.drafts[lesson.id]=snapshot();try{localStorage.setItem(STORAGE,JSON.stringify(stored));$('saveStatus').textContent='已保存到此浏览器';}catch{persistenceAvailable=false;$('saveStatus').textContent='本地存储不可用，请导出';}}
 function scheduleSave(){clearTimeout(saveTimer);$('saveStatus').textContent='正在保存…';saveTimer=setTimeout(saveNow,400);}
 function history(){undoStack.push(clone(project));if(undoStack.length>40)undoStack.shift();redoStack=[];}
@@ -105,19 +137,53 @@ function restoreHistory(direction){const from=direction==='undo'?undoStack:redoS
 function updateHistoryButtons(){$('undoBtn').disabled=!undoStack.length;$('redoBtn').disabled=!redoStack.length;}
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').hidden=true,3500);}
 function addLog(message,type='normal'){logs.push({time:Number(runner?.time||0),message:String(message).slice(0,3000),type});if(logs.length>220)logs.shift();logsDirty=true;dirty=true;}
-function resetRuntime(announce=false){pressedPointers.clear();keyboardPressed=null;runner.stop();runner.paused=false;runner.time=0;runner.lastError=null;runner.error=null;circuit.reset();runtimeMode='program';activeLine=0;faultPaused=false;programState='idle';startedSource='';dirty=true;project.components.forEach(c=>{if(c.type==='button')c.props.pressed=false;});if(announce){addLog('已停止，GPIO 已复位。','system');if(roverWorld.enabled)roverWorld.setStatus('已停止。试车从当前位置继续；运行程序从起点开始。');}}
+function resetRuntime(announce=false){pressedPointers.clear();keyboardPressed=null;[pythonRunner,cRunner,cppRunner].forEach(r=>{r.stop();r.paused=false;r.time=0;r.lastError=null;r.error=null;});circuit.reset();runtimeMode='program';activeLine=0;faultPaused=false;programState='idle';startedSource='';dirty=true;project.components.forEach(c=>{if(c.type==='button')c.props.pressed=false;});if(announce){addLog('已停止，GPIO 已复位。','system');if(roverWorld.enabled)roverWorld.setStatus('已停止。试车从当前位置继续；运行程序从起点开始。');}}
+function lessonLanguages(){return Array.isArray(lesson.languages)?lesson.languages:['python'];}
+function languageCode(lang){
+  if(lang==='c')return codeByLang.c||lesson.cCode||C_TEMPLATE;
+  if(lang==='cpp')return codeByLang.cpp||lesson.cppCode||CPP_TEMPLATE;
+  return codeByLang.python||lesson.code||'';
+}
+function renderLanguageSelect(){
+  const sel=$('languageSelect');if(!sel)return;
+  const supported=lessonLanguages();
+  sel.innerHTML=Object.entries(LANGUAGE_INFO).map(([id,info])=>`<option value="${id}" ${!supported.includes(id)?'disabled':''}>${info.label}${supported.includes(id)?'':'（本课暂不支持）'}</option>`).join('');
+  sel.value=language;
+}
+function syncLanguageUI(){
+  const info=LANGUAGE_INFO[language]||LANGUAGE_INFO.python;
+  $('fileTabDot').textContent=info.badge;
+  $('fileTabName').textContent=info.file;
+  $('codeInfoLabel').textContent=info.info;
+  $('downloadCodeBtn').textContent='下载 .'+info.ext;
+  renderLanguageSelect();
+}
+function setLanguage(lang){
+  if(!LANGUAGE_INFO[lang])lang='python';
+  if(!lessonLanguages().includes(lang))lang='python';
+  if(lang===language){syncLanguageUI();return;}
+  codeByLang[language]=$('codeEditor').value;
+  language=lang;
+  runner=lang==='python'?pythonRunner:lang==='c'?cRunner:cppRunner;
+  resetRuntime();
+  syncLanguageUI();
+  setEditor(languageCode(lang));
+  saveNow();
+}
 function run(){
   if(runtimeMode==='program'&&runner.running&&$('codeEditor').value===startedSource){if(runner.paused&&result?.fault){toast('请先修正接线检查中的电气冲突。');return;}runner.paused=!runner.paused;addLog(runner.paused?'仿真已暂停。':'继续运行。','system');dirty=true;updateRunControls();return;}
   resetRuntime();roverWorld.configure(project.rover);syncRoverSensor();roverEditMode='observe';source=$('codeEditor').value;saveNow();logs=[];renderLogs();
-  try{const bindingError=roverBindingError()||mechanismBindingError();if(bindingError)throw new Error(bindingError);runner.start(source);startedSource=source;programState='running';runner.paused=false;faultPaused=false;addLog('运行 main.py · Python 教学子集','system');runner.tick(0);dirty=true;renderCircuit();updateRunControls();}
+  try{const bindingError=roverBindingError()||mechanismBindingError();if(bindingError)throw new Error(bindingError);runner.start(source);startedSource=source;programState='running';runner.paused=false;faultPaused=false;addLog(`运行 ${LANGUAGE_INFO[language].file} · ${LANGUAGE_INFO[language].info}`,'system');runner.tick(0);dirty=true;renderCircuit();updateRunControls();}
   catch(error){handleRuntimeError(error);}
 }
 function handleRuntimeError(error){runner.stop();if(mechanismWorld.enabled)circuit.reset();programState='error';faultPaused=true;activeLine=runtimeMode!=='program'?0:error.line||error.lineNumber||activeLine;addLog(`${runtimeMode==='manual'?'试车程序 · ':runtimeMode==='mechanism'?'机械试动 · ':''}${error.line||error.lineNumber?`第 ${error.line||error.lineNumber} 行：`:''}${error.message||error}`,'error');$('runStatus').textContent='程序错误';$('runStatus').className='run-status error';dirty=true;updateRunControls();renderCode();}
 function loadLesson(id,{reset=false}={}){
   const board=project.board;saveNow();resetRuntime();generatedCodeBackup=null;roverPane='drive';lesson=examples.get(id)||blank;let d=stored.drafts[id];
-  if(d&&!reset){try{d=validateDocument(d);project=clone(d.project);source=d.code;}catch{project=clone(lesson.project);source=lesson.code;}}
-  else{project=clone(lesson.project);source=lesson.code;}
-  project.board=board;circuit.setProject(project);configureRover();selection=null;pendingEndpoint=null;wirePointer=null;undoStack=[];redoStack=[];logs=[];activeLine=0;faultPaused=false;tool="select";$("selectTool").classList.add("active");$("wireTool").classList.remove("active");$("wireHint").textContent="点击引脚开始接线 · Esc 取消";setEditor(source);saveNow();renderAll();scrollWorkspaceTo();
+  if(d&&!reset){try{d=validateDocument(d);project=clone(d.project);codeByLang.python=d.code;codeByLang.c=d.cCode||lesson.cCode||C_TEMPLATE;codeByLang.cpp=d.cppCode||lesson.cppCode||CPP_TEMPLATE;language=lessonLanguages().includes(d.language)?d.language:(lessonLanguages().includes(language)?language:'python');}catch{project=clone(lesson.project);codeByLang.python=lesson.code;codeByLang.c=lesson.cCode||C_TEMPLATE;codeByLang.cpp=lesson.cppCode||CPP_TEMPLATE;language=lessonLanguages().includes(language)?language:'python';}}
+  else{project=clone(lesson.project);codeByLang.python=lesson.code;codeByLang.c=lesson.cCode||C_TEMPLATE;codeByLang.cpp=lesson.cppCode||CPP_TEMPLATE;language=lessonLanguages().includes(language)?language:'python';}
+  runner=language==='python'?pythonRunner:language==='c'?cRunner:cppRunner;
+  syncLanguageUI();
+  project.board=board;circuit.setProject(project);configureRover();selection=null;pendingEndpoint=null;wirePointer=null;undoStack=[];redoStack=[];logs=[];activeLine=0;faultPaused=false;tool="select";$("selectTool").classList.add("active");$("wireTool").classList.remove("active");$("wireHint").textContent="点击引脚开始接线 · Esc 取消";setEditor(languageCode(language));saveNow();renderAll();scrollWorkspaceTo();
 }
 
 
@@ -520,18 +586,23 @@ function showSaveExperimentDialog(){
 }
 function saveExperiment(title){
   if(!Array.isArray(stored.experiments))stored.experiments=[];
-  stored.experiments.unshift({id:'exp_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),title,code:source,project:clone(project),savedAt:Date.now()});
+  codeByLang[language]=$('codeEditor').value;
+  stored.experiments.unshift({id:'exp_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),title,code:codeByLang.python,cCode:codeByLang.c,cppCode:codeByLang.cpp,language,project:clone(project),savedAt:Date.now()});
   if(stored.experiments.length>30)stored.experiments.length=30;
   saveNow();renderExperiments();toast(`已保存「${title}」，可在「我的实验」载入`);
 }
 function loadExperiment(id){
   const e=(stored.experiments||[]).find(x=>x.id===id);if(!e)return;
   try{
-    const d=validateDocument({lessonId:'blank',title:e.title,code:e.code,project:e.project});
+    const d=validateDocument({lessonId:'blank',title:e.title,code:e.code,cCode:e.cCode,cppCode:e.cppCode,language:e.language,project:e.project});
     saveNow();resetRuntime();generatedCodeBackup=null;roverPane='drive';
-    lesson={...blank,title:d.title};project=d.project;source=d.code;
+    lesson={...blank,title:d.title};project=d.project;
+    codeByLang.python=d.code;codeByLang.c=d.cCode||C_TEMPLATE;codeByLang.cpp=d.cppCode||CPP_TEMPLATE;
+    language=lessonLanguages().includes(d.language)?d.language:'python';
+    runner=language==='python'?pythonRunner:language==='c'?cRunner:cppRunner;
+    syncLanguageUI();
     circuit.setProject(project);configureRover();selection=null;pendingEndpoint=null;undoStack=[];redoStack=[];logs=[];activeLine=0;faultPaused=false;
-    setEditor(source);saveNow();renderAll();toast(`已载入「${d.title}」`);
+    setEditor(languageCode(language));saveNow();renderAll();toast(`已载入「${d.title}」`);
   }catch(error){toast(`实验数据无法载入：${error.message||'格式错误'}`);}
 }
 function confirmDeleteExperiment(id){
@@ -844,8 +915,34 @@ function press(id,value){const c=project.components.find(c=>c.id===id&&c.type===
 
 function openDialog(title,body,eyebrow='PI LAB'){$('dialogTitle').textContent=title;$('dialogEyebrow').textContent=eyebrow;$('dialogBody').innerHTML=body;$('infoDialog').showModal();}
 function showGuide(){openDialog(lesson.title,`<p>${escapeHTML(lesson.subtitle)}</p><h3>这一课学什么</h3><ul>${lesson.goals.map(g=>`<li>${escapeHTML(g)}</li>`).join('')}</ul><h3>动手做一遍</h3><ol class="guide-steps">${lesson.steps.map(s=>`<li>${escapeHTML(s)}</li>`).join('')}</ol><h3>它为什么这样工作</h3><p>${escapeHTML(lesson.explanation)}</p><h3>迁移到真实树莓派</h3><div class="note">${escapeHTML(lesson.realWorld)}</div>`,lesson.concept);}
-function showHelp(){openDialog('这台实验室能模拟什么',`<p>Pi Lab 是你的 <strong>树莓派 4B / Pi 5 · GPIO 学习实验台</strong>。你可以修改接线和 Python 代码，观察引脚电平、元件状态与错误诊断。</p><table><thead><tr><th>已实现</th><th>范围</th></tr></thead><tbody><tr><td>40 针排针</td><td>物理针脚 / BCM 编号、电源、地与复用功能查询</td></tr><tr><td>Python 教学运行器</td><td>直接解释当前代码，支持所列的 gpiozero、RPi.GPIO 和 smbus2 子集</td></tr><tr><td>电路模型</td><td>数字 GPIO、LED / RGB LED、电阻 / 二极管、按钮 / 开关、电位器 / 光敏电阻、PWM 平均效果、舵机与 NPN 低侧开关</td></tr><tr><td>小车与寻路</td><td>TB6612、电池、直流电机、超声波测距；差速控制、反应避障、Python A* 已知地图导航</td></tr><tr><td>机械与生活应用</td><td>独立 5V 供电、机械夹爪、按钮夹爪、感应道闸、双轴云台、光控夜灯、门磁报警、RGB 混色</td></tr><tr><td>视觉巡线</td><td>车载虚拟相机 pi_lab.camera：画面、黑线位置、色块与二维码读数，配合差速控制完成巡线</td></tr><tr><td>I²C 入门</td><td>BME280 芯片 ID、设备接线与地址探测；OLED 接线与地址识别</td></tr></tbody></table><h3>如何切换主板</h3><p>顶部“主板版本”可切换 Raspberry Pi 4B 与 Raspberry Pi 5，使用 4GB 参考配置。切换会停止运行、复位 GPIO 并取消未完成接线，保留元件、导线、代码与参数；可撤销 / 重做。两代共用标准 40 针位置，但 GPIO 控制器、部分复用和实机后端不同。</p><p>打开“主板与实机”查看差异、当前实际直连导线、源码迁移提示和终端命令，也可下载操作说明。官方名称是 Raspberry Pi 5。4GB 只标注目标 RAM 配置，不分配或模拟内存。</p><h3>元件库与接线</h3><p>打开元件库可搜索名称、型号和引脚，按类别筛选。拖入画布可按落点摆放，点击卡片也能添加。直接点击一个引脚开始拉线，再点击另一个引脚完成；Esc 取消。</p><p>“功能模拟”表示有对应教学行为；“接线与识别”仅实现所述身份读取；“接线学习”提供端子和供电练习，显示屏和 NeoPixel 类的新模型尚未实现图像或数据驱动。</p><h3>元件引脚怎么看</h3><p>LED 固定左脚为 ＋ 阳极 A、右脚为 − 阴极 K。NPN 三极管显示左 E 发射极、中 B 基极、右 C 集电极；E 接公共地、B 经电阻接控制信号、C 接负载。三极管不能简单按正负两极理解，实物的排列需要按具体型号数据手册确认。</p><h3>模型边界</h3><p>本版不启动 ARM CPU、Raspberry Pi OS 或 Linux；没有终端 Shell、pip、USB、HDMI 输出或完整 SPI / UART 仿真。车载摄像头是教学虚拟相机（pi_lab.camera），渲染小车前方的场景并给出简化读数，不模拟真实光学、图像传感器或二维码硬件。Python 是明确列出能力的教学子集，不是完整 CPython。电路采用简化模型，不能验证实物的启动电流、功率、温升或精确时序。NPN 本版只支持低侧数字开关，不模拟 PNP、线性放大和高频特性。</p><p>蜂鸣器以图形显示状态。BME280 仅用于识别芯片，OLED 仅用于接线 / 地址实验，不会假装完成未实现的测量或绘图指令。</p><h3>小车场景的边界</h3><p>小车的位置只随实际接线后的电机输出改变。前方测距由场景生成，再通过正确接线的超声波接口读取。A* 代码运行在编辑器中；pi_lab.arena 提供已知地图与理想位置，不代表真实硬件已经具备定位、SLAM 或相机识别。视觉巡线课的 pi_lab.camera 画面同样来自教学渲染，不是摄像头驱动。场景未模拟惯性、轮胎打滑、供电衰减与精确超声脉冲时序。</p><h3>机械与应用场景的边界</h3><p>机构姿态只随实际接线的舵机输出变化。试动通过生成的 Python 控制 GPIO；完成后保持目标，点击停止释放输出。0–180° 是教学映射，真实舵机需校准。夹爪物块只作几何参照，不反馈阻挡、夹紧力或抓取成功；断电保留图上姿态不表示实物可保持负载。光照滑块不代表 lux 或 ADC，云台不模拟摄像头画面。</p><h3>你的项目保存在什么地方</h3><p>主板版本、代码、接线、地图、参数和手动学习进度自动保存在<strong>当前浏览器</strong>。每门课程保留自己的草稿。点击「保存实验」可以把当前接线与代码存为自定义实验（最多 30 个），从侧边栏「我的实验」载入或删除。导出项目会下载 JSON，导入可在另一台电脑继续；下载 .py 只包含当前代码。应用的源代码已独立保存，实验数据不会自动同步到其他浏览器。</p><p>左侧导航可以点顶部的「◀」收起、再点「☰」展开；右侧代码区拖动边缘可以调整宽度，点「≫」整体收起，方便专心接线或写代码。界面布局偏好同样保存在此浏览器。</p><h3>实物接线需要核对</h3><p>树莓派 GPIO 使用 3.3V 逻辑，不耐 5V。给电机和较大负载选择独立驱动与合适电源，并共地；GPIO 本身没有通用模拟电压输入，模拟传感器需要外接 ADC。</p><h3>下载与自行运行</h3><p><a href="https://github.com/apple1day/pi_study" target="_blank" rel="noopener noreferrer">GitHub 源码仓库</a>包含完整网页源码、${LESSONS.length} 个课程、测试和中文文档。可以<a href="https://github.com/apple1day/pi_study/archive/refs/heads/main.zip" target="_blank" rel="noopener noreferrer">下载 main 分支源码 ZIP</a>，解压后按 README 启动本地 HTTP 服务。</p><h3>官方参考</h3><ul>${SOURCES.map(s=>`<li><a href="${escapeHTML(s.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(s.title||s.label||s.name)}</a></li>`).join('')}</ul>`,'范围与原理');}
+function showHelp(){openDialog('这台实验室能模拟什么',`<p>Pi Lab 是你的 <strong>树莓派 4B / Pi 5 · GPIO 学习实验台</strong>。你可以修改接线和 Python 代码，观察引脚电平、元件状态与错误诊断。</p><table><thead><tr><th>已实现</th><th>范围</th></tr></thead><tbody><tr><td>40 针排针</td><td>物理针脚 / BCM 编号、电源、地与复用功能查询</td></tr><tr><td>Python 教学运行器</td><td>直接解释当前代码，支持所列的 gpiozero、RPi.GPIO 和 smbus2 子集</td></tr><tr><td>C / C++ 教学运行器</td><td>wiringPi 风格 GPIO（pinMode、digitalWrite、softPwmWrite、wiringPiI2CReadReg8 等）与 printf / cout 输出；代码区右上角切换语言，核心 GPIO 课程提供三语言示例</td></tr><tr><td>电路模型</td><td>数字 GPIO、LED / RGB LED、电阻 / 二极管、按钮 / 开关、电位器 / 光敏电阻、PWM 平均效果、舵机与 NPN 低侧开关</td></tr><tr><td>小车与寻路</td><td>TB6612、电池、直流电机、超声波测距；差速控制、反应避障、Python A* 已知地图导航</td></tr><tr><td>机械与生活应用</td><td>独立 5V 供电、机械夹爪、按钮夹爪、感应道闸、双轴云台、光控夜灯、门磁报警、RGB 混色</td></tr><tr><td>视觉巡线</td><td>车载虚拟相机 pi_lab.camera：画面、黑线位置、色块与二维码读数，配合差速控制完成巡线</td></tr><tr><td>I²C 入门</td><td>BME280 芯片 ID、设备接线与地址探测；OLED 接线与地址识别</td></tr></tbody></table><h3>如何切换主板</h3><p>顶部“主板版本”可切换 Raspberry Pi 4B 与 Raspberry Pi 5，使用 4GB 参考配置。切换会停止运行、复位 GPIO 并取消未完成接线，保留元件、导线、代码与参数；可撤销 / 重做。两代共用标准 40 针位置，但 GPIO 控制器、部分复用和实机后端不同。</p><p>打开“主板与实机”查看差异、当前实际直连导线、源码迁移提示和终端命令，也可下载操作说明。官方名称是 Raspberry Pi 5。4GB 只标注目标 RAM 配置，不分配或模拟内存。</p><h3>元件库与接线</h3><p>打开元件库可搜索名称、型号和引脚，按类别筛选。拖入画布可按落点摆放，点击卡片也能添加。直接点击一个引脚开始拉线，再点击另一个引脚完成；Esc 取消。</p><p>“功能模拟”表示有对应教学行为；“接线与识别”仅实现所述身份读取；“接线学习”提供端子和供电练习，显示屏和 NeoPixel 类的新模型尚未实现图像或数据驱动。</p><h3>元件引脚怎么看</h3><p>LED 固定左脚为 ＋ 阳极 A、右脚为 − 阴极 K。NPN 三极管显示左 E 发射极、中 B 基极、右 C 集电极；E 接公共地、B 经电阻接控制信号、C 接负载。三极管不能简单按正负两极理解，实物的排列需要按具体型号数据手册确认。</p><h3>模型边界</h3><p>本版不启动 ARM CPU、Raspberry Pi OS 或 Linux；没有终端 Shell、pip、USB、HDMI 输出或完整 SPI / UART 仿真。车载摄像头是教学虚拟相机（pi_lab.camera），渲染小车前方的场景并给出简化读数，不模拟真实光学、图像传感器或二维码硬件。Python 是明确列出能力的教学子集，不是完整 CPython；C / C++ 同样是教学子集（只支持 main()，不支持指针、数组与宏），用于学习 GPIO 控制思路，不等价于真实编译环境。小车、机械与应用场景课程依赖 pi_lab 教学接口，暂只提供 Python。电路采用简化模型，不能验证实物的启动电流、功率、温升或精确时序。NPN 本版只支持低侧数字开关，不模拟 PNP、线性放大和高频特性。</p><p>蜂鸣器以图形显示状态。BME280 仅用于识别芯片，OLED 仅用于接线 / 地址实验，不会假装完成未实现的测量或绘图指令。</p><h3>小车场景的边界</h3><p>小车的位置只随实际接线后的电机输出改变。前方测距由场景生成，再通过正确接线的超声波接口读取。A* 代码运行在编辑器中；pi_lab.arena 提供已知地图与理想位置，不代表真实硬件已经具备定位、SLAM 或相机识别。视觉巡线课的 pi_lab.camera 画面同样来自教学渲染，不是摄像头驱动。场景未模拟惯性、轮胎打滑、供电衰减与精确超声脉冲时序。</p><h3>机械与应用场景的边界</h3><p>机构姿态只随实际接线的舵机输出变化。试动通过生成的 Python 控制 GPIO；完成后保持目标，点击停止释放输出。0–180° 是教学映射，真实舵机需校准。夹爪物块只作几何参照，不反馈阻挡、夹紧力或抓取成功；断电保留图上姿态不表示实物可保持负载。光照滑块不代表 lux 或 ADC，云台不模拟摄像头画面。</p><h3>你的项目保存在什么地方</h3><p>主板版本、代码、接线、地图、参数和手动学习进度自动保存在<strong>当前浏览器</strong>。每门课程保留自己的草稿，Python / C / C++ 三份代码分别保存。点击「保存实验」可以把当前接线与代码存为自定义实验（最多 30 个），从侧边栏「我的实验」载入或删除。导出项目会下载 JSON，导入可在另一台电脑继续；「下载 .py / .c / .cpp」只包含当前语言代码。应用的源代码已独立保存，实验数据不会自动同步到其他浏览器。</p><p>左侧导航可以点顶部的「◀」收起、再点「☰」展开；右侧代码区拖动边缘可以调整宽度，点「≫」整体收起，方便专心接线或写代码。界面布局偏好同样保存在此浏览器。</p><h3>实物接线需要核对</h3><p>树莓派 GPIO 使用 3.3V 逻辑，不耐 5V。给电机和较大负载选择独立驱动与合适电源，并共地；GPIO 本身没有通用模拟电压输入，模拟传感器需要外接 ADC。</p><h3>下载与自行运行</h3><p><a href="https://github.com/apple1day/pi_study" target="_blank" rel="noopener noreferrer">GitHub 源码仓库</a>包含完整网页源码、${LESSONS.length} 个课程、测试和中文文档。可以<a href="https://github.com/apple1day/pi_study/archive/refs/heads/main.zip" target="_blank" rel="noopener noreferrer">下载 main 分支源码 ZIP</a>，解压后按 README 启动本地 HTTP 服务。</p><h3>官方参考</h3><ul>${SOURCES.map(s=>`<li><a href="${escapeHTML(s.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(s.title||s.label||s.name)}</a></li>`).join('')}</ul>`,'范围与原理');}
 function showAPI(){
+  if(language==='c'||language==='cpp'){
+    const label=language==='c'?'C':'C++';
+    const example=language==='c'
+      ?`#include &lt;wiringPi.h&gt;
+int main(void) {
+    wiringPiSetupGpio();
+    pinMode(17, OUTPUT);
+    digitalWrite(17, HIGH);
+    delay(500);
+    digitalWrite(17, LOW);
+    return 0;
+}`
+      :`#include &lt;iostream&gt;
+#include &lt;wiringPi.h&gt;
+using namespace std;
+int main() {
+    pinMode(17, OUTPUT);
+    digitalWrite(17, HIGH);
+    delay(500);
+    digitalWrite(17, LOW);
+    cout &lt;&lt; "点亮完成" &lt;&lt; endl;
+    return 0;
+}`;
+    openDialog(`${label} 教学子集`,`<p>本实验台内置 ${label} 教学解释器（wiringPi 风格），直接解释编辑器里的 ${label} 代码，错误会标注行号。引脚使用 <strong>BCM 编号</strong>：代码中的 17 就是 GPIO17 = 物理针脚 11。</p><ul>${C_SUBSET_HELP.map(s=>`<li>${escapeHTML(s)}</li>`).join('')}</ul><h3>编号示例</h3><pre>${example}</pre><p>运行时编辑代码，按钮会变成「重新运行」。点击后，新代码从头执行。暂停和继续会保留原程序进度。</p>`,'运行器说明');
+    return;
+  }
   const sections=[['syntax','语法'],['gpiozero','gpiozero'],['gpio','RPi.GPIO'],['i2c','smbus2 / I²C'],['math','math 数学函数'],['arena','pi_lab 小车场景（模拟专用）'],['unsupported','暂不支持']];
   openDialog('Python 教学子集',`<p>${escapeHTML(API_SUPPORTED.description||'本运行器支持下列教学语法。未支持的语法和库会给出带行号的错误。')}</p>${sections.map(([key,title])=>`<h3>${title}</h3><ul>${(Array.isArray(API_SUPPORTED[key])?API_SUPPORTED[key]:[]).map(s=>`<li>${escapeHTML(s)}</li>`).join('')}</ul>`).join('')}<h3>编号示例</h3><pre>from gpiozero import LED\nled = LED(17)   # BCM 17，也就是物理针脚 11\nled.on()</pre><p>运行时编辑代码，按钮会变成「重新运行」。点击后，新代码从头执行。暂停和继续会保留原程序进度。</p>`,'运行器说明');
 }
@@ -900,7 +997,7 @@ $('stepBtn').onclick=()=>{if(!runner.running){run();if(!runner.running)return;}r
 $('speedSelect').onchange=e=>speed=Number(e.target.value);
 $('undoBtn').onclick=()=>restoreHistory('undo');$('redoBtn').onclick=()=>restoreHistory('redo');
 $('selectTool').onclick=()=>setTool('select');$('wireTool').onclick=()=>setTool('wire');
-$('resetBtn').onclick=()=>{if(confirm('恢复这门课程的初始接线与代码？当前草稿将被替换。'))loadLesson(lesson.id,{reset:true});};
+$('resetBtn').onclick=()=>{openDialog('重置本课','<p>恢复这门课程的初始接线与代码？当前草稿将被替换。</p><div class="dialog-actions"><button id="lessonResetCancel" class="button subtle">取消</button><button id="lessonResetConfirm" class="button delete-confirm">重置</button></div>','我的学习进度');$('lessonResetConfirm').onclick=()=>{$('infoDialog').close();loadLesson(lesson.id,{reset:true});toast('已恢复本课初始接线与代码。');};$('lessonResetCancel').onclick=()=>$('infoDialog').close();};
 $('circuitTab').onclick=()=>setBenchView('circuit');
 $('pinoutTab').onclick=()=>setBenchView('pinout');
 $('boardTab').onclick=()=>setBenchView('board');
@@ -963,12 +1060,13 @@ $('clearLogBtn').onclick=()=>{logs=[];renderLogs();};
 $('lessonGuideBtn').onclick=showGuide;$('helpBtn').onclick=showHelp;$('aboutBtn').onclick=showHelp;$('apiHelpBtn').onclick=showAPI;
 $('closeDialog').onclick=()=>$('infoDialog').close();$('infoDialog').addEventListener('click',e=>{if(e.target===$('infoDialog')){const r=$('infoDialog').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('infoDialog').close();}});
 $('exportBtn').onclick=()=>{saveNow();download(`pi-lab-${lesson.id}.json`,JSON.stringify(snapshot(),null,2),'application/json');toast('项目已导出，包含主板版本、代码、接线与场景参数。');};
-$('downloadCodeBtn').onclick=()=>download('main.py',$('codeEditor').value,'text/x-python');
+$('downloadCodeBtn').onclick=()=>{const info=LANGUAGE_INFO[language]||LANGUAGE_INFO.python;download(info.file,$('codeEditor').value,info.mime);};
 $('importBtn').onclick=()=>$('importFile').click();
-$('importFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>500000)throw new Error('请选择小于 500 KB 的教学项目 JSON。');const d=validateDocument(JSON.parse(await file.text()));saveNow();resetRuntime();generatedCodeBackup=null;roverPane='drive';lesson=examples.get(d.lessonId)||blank;if(lesson.id==='blank')lesson={...blank,title:d.title};project=d.project;source=d.code;circuit.setProject(project);configureRover();selection=null;pendingEndpoint=null;undoStack=[];redoStack=[];logs=[];setEditor(source);saveNow();renderAll();toast('已导入项目，可继续编辑和运行。');}catch(error){toast(error.message||'无法导入此项目。');}finally{e.target.value='';}};
-$('codeEditor').addEventListener('input',()=>{source=$('codeEditor').value;renderCode();updateRunControls();scheduleSave();if(benchView==='board')renderBoardPanel();});
+$('importFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>500000)throw new Error('请选择小于 500 KB 的教学项目 JSON。');const d=validateDocument(JSON.parse(await file.text()));saveNow();resetRuntime();generatedCodeBackup=null;roverPane='drive';lesson=examples.get(d.lessonId)||blank;if(lesson.id==='blank')lesson={...blank,title:d.title};project=d.project;codeByLang.python=d.code;codeByLang.c=d.cCode||lesson.cCode||C_TEMPLATE;codeByLang.cpp=d.cppCode||lesson.cppCode||CPP_TEMPLATE;language=lessonLanguages().includes(d.language)?d.language:'python';runner=language==='python'?pythonRunner:language==='c'?cRunner:cppRunner;syncLanguageUI();circuit.setProject(project);configureRover();selection=null;pendingEndpoint=null;undoStack=[];redoStack=[];logs=[];setEditor(languageCode(language));saveNow();renderAll();toast('已导入项目，可继续编辑和运行。');}catch(error){toast(error.message||'无法导入此项目。');}finally{e.target.value='';}};
+$('codeEditor').addEventListener('input',()=>{source=$('codeEditor').value;codeByLang[language]=source;renderCode();updateRunControls();scheduleSave();if(benchView==='board')renderBoardPanel();});
 $('codeEditor').addEventListener('scroll',syncCodeScroll);
-$('codeEditor').addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const t=e.target,start=t.selectionStart,end=t.selectionEnd;t.setRangeText('    ',start,end,'end');source=t.value;renderCode();scheduleSave();}});
+$('codeEditor').addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const t=e.target,start=t.selectionStart,end=t.selectionEnd;t.setRangeText('    ',start,end,'end');source=t.value;codeByLang[language]=source;renderCode();scheduleSave();}});
+$('languageSelect').addEventListener('change',()=>setLanguage($('languageSelect').value));
 document.querySelector('.wire-colors').addEventListener('click',e=>{const b=e.target.closest('[data-color]');if(!b)return;wireColor=b.dataset.color;document.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('selected',x===b));});
 document.addEventListener('click',e=>{const delWire=e.target.closest('[data-delete-wire]');if(delWire)removeWire(delWire.dataset.deleteWire);const delComponent=e.target.closest('[data-delete-component]');if(delComponent)removeComponent(delComponent.dataset.deleteComponent);});
 $('inspectorBody').addEventListener('change',e=>{const input=e.target.closest('[data-prop]');if(!input||selection?.type!=='component')return;const c=project.components.find(c=>c.id===selection.id);if(!c)return;const v=['number','range'].includes(input.type)?Math.max(Number(input.min)||0,Math.min(input.max?Number(input.max):1000000,Number(input.value)||0)):input.value;mutate(()=>c.props[input.dataset.prop]=v);});
@@ -1025,4 +1123,4 @@ function frame(now){
 }
 renderBoardSelect();
 applySidebarState();applyCodePaneState();
-setEditor(source);syncRoverForms();syncMechanismForms();renderAll();saveNow();requestAnimationFrame(frame);
+syncLanguageUI();setEditor(languageCode(language));syncRoverForms();syncMechanismForms();renderAll();saveNow();requestAnimationFrame(frame);

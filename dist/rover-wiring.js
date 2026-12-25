@@ -1,6 +1,6 @@
-import { getBoardProfile } from './board-profiles.js?v=1.6.2';
+import { getBoardProfile } from './board-profiles.js?v=1.7.0';
 /** Live wire-derived learning diagrams. Logical symbols are not package pin order. */
-import { PINS, COMPONENTS } from './simulator.js?v=1.6.2';
+import { PINS, COMPONENTS } from './simulator.js?v=1.7.0';
 const escape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const byBcm=new Map(PINS.filter(p=>p.bcm!==null).map(p=>[p.bcm,p]));
 const byPhysical=new Map(PINS.map(p=>[p.physical,p]));

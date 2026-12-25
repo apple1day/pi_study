@@ -1,12 +1,12 @@
 # 模拟范围、模型机制与实机差异
 
-Pi Lab 面向 Raspberry Pi 4 Model B / Raspberry Pi 5 的 **40 针 GPIO 与常见元件入门学习**。它在浏览器中解释受支持的 Python 代码，按当前接线计算元件响应。修改代码、断开导线或反接 LED，会改变模型的结果。
+Pi Lab 面向 Raspberry Pi 4 Model B / Raspberry Pi 5 的 **40 针 GPIO 与常见元件入门学习**。它在浏览器中解释受支持的 Python / C / C++ 教学代码，按当前接线计算元件响应。修改代码、断开导线或反接 LED，会改变模型的结果。
 
-本说明依据当前 [电路模型](../dist/simulator.js)、[Python 运行器](../dist/python.js)、[小车世界](../dist/rover-world.js)、[机械世界](../dist/mechanism-world.js)、[界面与调度代码](../dist/app.js) 和 [项目说明](../README.md)。实现发生变化时，应同时更新本文件和应用内“模拟范围”。
+本说明依据当前 [电路模型](../dist/simulator.js)、[Python 运行器](../dist/python.js)、[C / C++ 运行器](../dist/c-runner.js)、[小车世界](../dist/rover-world.js)、[机械世界](../dist/mechanism-world.js)、[界面与调度代码](../dist/app.js) 和 [项目说明](../README.md)。实现发生变化时，应同时更新本文件和应用内“模拟范围”。
 
 “4B / Pi 5、4GB”描述的是学习对象。当前程序没有执行 BCM2711 / BCM2712 的 ARM 指令或 RP1 寄存器操作，没有启动 Raspberry Pi OS，也没有分配或模拟 4GB 内存。学习 40 针接口时，内存容量不是这套模型的输入参数。
 
-切换主板更新外形、复用说明、对比和实机操作提示，仍共用同一套 GPIO、电路和 Python 教学模型。两代相同源码 / 接线得到相同教学响应是设计约定，不是实机性能、库兼容性或 Linux 时序的测试。切换停止 GPIO 输出但保留项目内容；详细保存规则见 [BOARD_COMPARISON.md](BOARD_COMPARISON.md)。
+切换主板更新外形、复用说明、对比和实机操作提示，仍共用同一套 GPIO、电路和 Python / C / C++ 教学模型。两代相同源码 / 接线得到相同教学响应是设计约定，不是实机性能、库兼容性或 Linux 时序的测试。切换停止 GPIO 输出但保留项目内容；详细保存规则见 [BOARD_COMPARISON.md](BOARD_COMPARISON.md)。
 
 ## 1. 已实现与未实现矩阵
 
