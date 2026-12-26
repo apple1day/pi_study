@@ -227,3 +227,12 @@ html[data-theme=dark] .board-caption{fill:#8fb6a0}
 html[data-theme=dark] .wire-visible{filter:drop-shadow(0 1px 0 #00000055)}
 html[data-theme=dark] .terminal:hover circle:first-child{stroke:#d9f0e2}
 html[data-theme=dark] .component.selected .component-outline{stroke:#4fd6a0}
+
+/* Independent, board-agnostic hardware experiments. */
+.glasses-link{display:flex;flex:0 0 auto;align-items:center;gap:8px;padding:10px 12px;margin:0 14px 14px;background:#ecf7f2;border:1px solid #cce8db;border-radius:9px;color:#116349;text-decoration:none;font-size:14px;font-weight:650}
+.glasses-link span{margin-left:auto}
+html[data-theme=dark] .glasses-link{background:#173a30;border-color:#2a5646;color:#7ee5b4}
+.sidebar .glasses-link:hover{border-color:var(--green)}
+@media(min-width:651px) and (max-width:1000px){.glasses-link{padding:8px;gap:5px;margin-inline:9px;font-size:13px}}
+@media(max-width:650px){.glasses-link{margin:0 0 10px;padding:7px 12px;font-size:13px}}
+@media(min-width:651px) and (max-height:460px){.glasses-link{margin:6px 9px 0;padding:4px 8px}}

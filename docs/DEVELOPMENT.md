@@ -11,6 +11,7 @@
 | 文件 | 修改入口 |
 | --- | --- |
 | `dist/index.html` | 页面结构、可访问名称、控件入口 |
+| `dist/glasses/` | 独立眼镜实验。model.js 计算输入、电量与显示状态，screens.js 提供共享画面，device.js 和 cutaway.js 绘制外观与结构，app.js 管理控件与时钟 |
 | `dist/styles.css` | 布局、主题、响应式样式 |
 | `dist/app.js` | SVG 绘制、交互、代码编辑、项目保存、运行调度 |
 | `dist/board-profiles.js` | 主板档案、严格板型 ID、复用、实机提示和来源 |

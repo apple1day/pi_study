@@ -1,4 +1,4 @@
-import { PRACTICAL_LESSONS } from './practical-lessons.js?v=1.9.1';
+import { PRACTICAL_LESSONS } from './practical-lessons.js?v=1.10.0';
 // Pi Lab's original lessons. Pin endpoints always use physical header numbers.
 // gpiozero constructor arguments use BCM numbers, as on a real Raspberry Pi.
 
@@ -48,7 +48,7 @@ const trafficProject = { components: [], wires: [] };
   );
 });
 
-import { ROVER_LESSONS } from './rover-lessons.js?v=1.9.1';
+import { ROVER_LESSONS } from './rover-lessons.js?v=1.10.0';
 
 const CORE_LESSONS = [
   {
