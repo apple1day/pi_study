@@ -1,7 +1,7 @@
-import { initialState, output, connect, advance } from './model.js?v=1.10.0';
-import { desktops, widgets, frame, screenSVG, wearer } from './screens.js?v=1.10.0';
-import { cutaway } from './cutaway.js?v=1.10.0';
-import { device } from './device.js?v=1.10.0';
+import { initialState, output, connect, advance } from './model.js?v=1.11.0';
+import { desktops, widgets, frame, screenSVG, wearer } from './screens.js?v=1.11.0';
+import { cutaway } from './cutaway.js?v=1.11.0';
+import { device } from './device.js?v=1.11.0';
 
 const byId = id => document.getElementById(id);
 const paths = {

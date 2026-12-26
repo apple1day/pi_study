@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOARD_PIN_SETS, pinByNumber, pinLayout, pinNumberLabel, isPiBoard } from '../dist/board-pins.js?v=1.10.0';
+import { BOARD_PIN_SETS, pinByNumber, pinLayout, pinNumberLabel, isPiBoard } from '../dist/board-pins.js?v=1.11.0';
 import { Circuit, PINS, activateBoardPins } from '../dist/simulator.js';
 import { CRunner, ARDUINO_HELP } from '../dist/c-runner.js';
 import { PythonRunner } from '../dist/python.js';

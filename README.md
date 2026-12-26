@@ -30,14 +30,16 @@ py -3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 ### 智能眼镜模拟器
 
-启动服务后，从实验台左侧进入 **智能眼镜模拟器**，或打开 [http://localhost:8000/glasses/](http://localhost:8000/glasses/)。无需选择主板、接 GPIO 或启动程序。
+从实验台左侧进入 **智能眼镜模拟器**，或打开 [http://localhost:8000/glasses/](http://localhost:8000/glasses/)。实验默认启动 Arduino UNO，按 [diagram.json](dist/glasses/kit/diagram.json) 连接 17 个元件，执行可编辑的 [sketch.ino](dist/glasses/kit/sketch.ino)。
 
-1. 选“佩戴视角”，在单色模式下切换概览、导航和消息。
-2. 在“眼镜外观”点任一侧 Type-C 接口，接入虚拟电脑。将电脑主屏切到 RGB 测试图，对照镜片是否同步。
-3. 切到“扩展显示”，让主屏显示山湖桌面、眼镜显示数据看板。在“结构拆解”中切换接口，观察供电和双侧电量。
-4. 拔线恢复单色显示。也可以选择“仅充电”，比较有电源但无视频信号时的效果。
+1. 打开“接线表”，选择 `lcdR:CS ↔ uno:8`，点击“断开选中线”。右屏接收字节归零，左屏应正常。点击“撤销”恢复。
+2. 接通左侧或右侧 Type-C，再打开“视频 D4”。在“电脑传图”里给主屏 M 和扩展屏 E 各画一帧，分别发送。拨动 D5，检查两片 ILI9341 的像素。
+3. 拔掉两侧供电回到单色模式。按住 S 拍摄并改变曝光，观察 D7 指示灯、A4 像素读数和 A5 产生的采样时钟。查看 SPI 面板中的指令与数据。
+4. 修改程序后点“运行”。“导出 Wokwi 工程”会把当前接线、程序、驱动和两类自定义芯片一起打包。
 
-实验使用内置画面与演示电量模型，未读取真实桌面、相机或 USB 设备。详细步骤见 [使用指南](how_to_use.md#glasses)。
+[实验步骤](how_to_use.md#glasses) · [Wokwi 工程及引脚表](dist/glasses/kit/README.md) · [开源元件及许可](dist/glasses/parts/README.md)
+
+Pi Lab 在浏览器中解释 Arduino 代码，通过接线网络和 SPI 字节驱动屏幕。Type-C 检测和视频锁定由开关代替，相机与串口帧为 12 × 8 测试数据。安装 Node.js 后也可执行 `npm run export:glasses`，在 `build/glasses/` 生成可直接离线打开的 HTML 与 Wokwi 源码 ZIP。
 
 ## 已实现的能力
 
@@ -170,7 +172,7 @@ pi_study/
   dist/
     index.html
     styles.css
-    glasses/           # 独立智能眼镜模拟器，含模型、视图与本地矢量场景
+    glasses/           # 智能眼镜电路、开源元件、Wokwi 工程及原外观演示
     app.js
     board-profiles.js
     board-learning.js
@@ -194,6 +196,7 @@ pi_study/
     practice-view.js
   docs/
   tests/
+    glasses-hardware.test.mjs
     glasses.test.mjs
     board-profiles.test.mjs
     board-learning.test.mjs

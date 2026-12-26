@@ -3,118 +3,106 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1017">
-  <title>智能眼镜模拟器 · Pi Lab</title>
+  <title>智能眼镜 · 元器件仿真 | Pi Lab</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./glasses.css?v=1.10.0">
+  <link rel="stylesheet" href="./lab.css?v=1.11.0">
 </head>
 <body>
-  <header>
-    <div class="wrap">
-      <a class="brand home" href="../" aria-label="返回 Pi Lab 实验台"><b>π</b> Pi Lab</a>
-      <h1>智能眼镜模拟器</h1>
-      <div class="actions">
-        <button id="help" aria-label="模拟说明" title="模拟说明"><i data-icon="help"></i><span>模拟说明</span></button>
-        <button id="reset" aria-label="重置模拟" title="重置模拟"><i data-icon="reset"></i><span>重置</span></button>
-        <a class="back home" href="../"><i data-icon="back"></i>返回实验台</a>
+<header>
+  <a href="../" title="返回实验台"><b>π</b> Pi Lab</a>
+  <h1>智能眼镜 <span>/ 元器件仿真</span></h1>
+  <button id="guide">实验说明</button>
+  <button id="import">导入</button><input id="files" type="file" accept=".ino,.json" multiple hidden>
+  <button id="export">导出 Wokwi 工程 ↓</button>
+</header>
+<main>
+  <article class="bench">
+    <div class="toolbar">
+      <button id="run" class="primary">▶ 运行</button>
+      <button id="pause">暂停</button>
+      <button id="step" title="推进 50 毫秒">步进</button>
+      <button id="stop">停止</button>
+      <strong id="state" role="status">加载中</strong>
+      <span class="spacer"></span>
+      <button id="undo" title="撤销改线或移动">撤销</button>
+      <button id="reset">恢复出厂</button>
+      <button id="zoomOut" aria-label="缩小">−</button>
+      <button id="zoom" title="适应画布">100%</button>
+      <button id="zoomIn" aria-label="放大">＋</button>
+    </div>
+    <div id="workarea">
+      <div id="paper">
+        <svg xmlns="http://www.w3.org/2000/svg" id="circuit" aria-label="Arduino Uno 双屏电路图"></svg>
+        <section id="live">
+          <div class="signal"><span id="activity">●</span> <strong id="mode">准备启动</strong><span id="time"></span></div>
+          <div class="cells"><span id="socL"></span><span id="socR"></span></div>
+          <div class="buses"><span id="spiL"></span><span id="spiR"></span></div>
+          <p id="tip">点击开关改变电平，按住红色快门取景。点击两个针脚接线，点击导线可断开。</p>
+        </section>
       </div>
     </div>
-  </header>
-  <main class="wrap">
-    <section class="stage panel" aria-label="眼镜模型">
-      <div class="toolbar">
-        <div class="segments" role="group" aria-label="视图">
-          <button data-view="device"><i data-icon="glasses"></i>眼镜外观</button>
-          <button data-view="wearer"><i data-icon="eye"></i>佩戴视角</button>
-          <button data-view="structure"><i data-icon="layers"></i>结构拆解</button>
-        </div>
-        <button id="enlarge" aria-label="放大视图" title="放大视图"><i data-icon="expand"></i></button>
-      </div>
-      <div id="model"></div>
-      <div class="stage-status">
-        <strong id="displayStatus" class="chip"></strong>
-        <span id="viewHint"></span>
-      </div>
-    </section>
-
-    <aside class="panel controls" aria-label="模拟控制">
-      <section>
-        <div class="heading"><h2>工作模式</h2><span id="powerSource"></span></div>
-        <div class="modes" role="group" aria-label="工作模式">
-          <button data-mode="standalone"><i data-icon="glasses"></i>独立使用</button>
-          <button data-mode="mirror"><i data-icon="mirror"></i>电脑镜像</button>
-          <button data-mode="extend"><i data-icon="extend"></i>扩展显示</button>
-          <button data-mode="charge"><i data-icon="bolt"></i>仅充电</button>
-        </div>
-        <p id="modeHint" aria-live="polite"></p>
-        <div class="heading line">
-          <h3>Type-C 接口</h3>
-          <button class="small" id="unplug">拔线</button>
-        </div>
-        <div class="segments ports" role="group" aria-label="选择 Type-C 接口">
-          <button data-side="left"><i data-icon="port"></i>左镜腿</button>
-          <button data-side="right"><i data-icon="port"></i>右镜腿</button>
-        </div>
-      </section>
-      <section>
-        <div class="heading"><h2>镜片与相机</h2><span id="signal"></span></div>
-        <div class="segments" id="widgets" role="group" aria-label="单色信息">
-          <button data-hud="overview">日常概览</button>
-          <button data-hud="navigation">步行导航</button>
-          <button data-hud="message">消息提醒</button>
-        </div>
-        <div class="line" id="videoSource" hidden>
-          <label for="video"></label><select id="video"></select>
-        </div>
-        <div class="line adjust">
-          <label for="brightness"><i data-icon="sun"></i>亮度</label>
-          <input type="range" id="brightness" min="10" max="100" step="5">
-          <output for="brightness" id="brightnessValue"></output>
-        </div>
-        <div class="line">
-          <label for="camera"><i data-icon="camera"></i>鼻梁摄像头</label>
-          <button class="small" id="preview" hidden>查看取景</button>
-          <button id="camera" role="switch" aria-checked="false" aria-label="鼻梁摄像头"></button>
-        </div>
-        <button class="small" id="transfer" hidden></button>
-      </section>
-      <section>
-        <div class="heading"><h2>双侧电池</h2><span id="charging"></span></div>
-        <div class="batteries">
-          <div><div class="line">左镜腿<strong id="leftValue"></strong></div><meter min="0" max="100" id="left" aria-label="左侧电量"></meter></div>
-          <div><div class="line">右镜腿<strong id="rightValue"></strong></div><meter min="0" max="100" id="right" aria-label="右侧电量"></meter></div>
-        </div>
-        <div class="line time"><span id="runtime"></span><button id="advance" class="small"><i data-icon="forward"></i>快进 30 分钟</button></div>
-      </section>
-    </aside>
-
-    <div class="monitors">
-      <section class="panel monitor">
-        <div class="heading"><h2><i data-icon="computer"></i>电脑主屏</h2><select id="desktop" aria-label="切换电脑主屏画面"></select></div>
-        <div class="screen" id="computer"></div>
-      </section>
-      <section class="panel monitor">
-        <div class="heading"><h2><i data-icon="glasses"></i>镜片画面</h2><span id="lensSource"></span></div>
-        <div class="screen" id="lens"></div>
-      </section>
+    <div id="wiring">
+      <span id="hint">接线就绪</span><span class="spacer"></span>
+      <button id="disconnect" disabled>断开选中线</button>
+      <button id="restore">恢复接线</button>
     </div>
-  </main>
-  <footer class="wrap">模拟画面与电量仅供演示，未连接真实显示器、摄像头或 USB 设备。</footer>
-
-  <dialog id="dialog">
-    <div class="heading"><h2 id="dialogTitle"></h2><button aria-label="关闭" id="close"><i data-icon="close"></i></button></div>
-    <div id="dialogContent"></div>
-  </dialog>
-  <template id="guide">
-    <p><b>独立使用</b>　拔下线缆后，镜片只亮绿色。可切换时间、消息、导航等示例信息，单色模式下两片镜片分区显示。</p>
-    <p><b>电脑镜像</b>　假设电脑和线材支持视频。任一侧接入后，两片镜片显示同一幅 RGB 画面。更换电脑主屏内容，两片会一起更新。</p>
-    <p><b>扩展显示</b>　分别切换“电脑主屏”和“扩展屏画面”，两者可独立变化。选择“仅充电”则模拟没有视频信号的供电线。</p>
-    <p><b>左右接口</b>　按佩戴者方向标注。点选接口可预选或换边，同一时间使用一根线。外观图上可直接点击接口来接电脑、换边或拔线。</p>
-    <p><b>鼻梁摄像头</b>　点击开关后亮起指示灯，可查看街景取景并模拟拍照。切换到电脑镜像或扩展显示后，点“照片传到主屏”查看最近拍摄的模拟照片。刷新后照片清除。</p>
-    <p><b>电量实验</b>　调亮镜片、开启摄像头会加快耗电。两边耗尽后自动熄屏，外接供电可恢复。快进仅改变模拟时钟和电量。设备重置或刷新后恢复初始状态。</p>
-    <p>本实验模拟工作模式与可见效果。未实现操作系统投屏、USB 协议、实际光学成像、屏幕采集或相机调用。</p>
-  </template>
-  <noscript>请启用 JavaScript 后运行模拟器。</noscript>
-  <script type="module" src="./app.js?v=1.10.0"></script>
+    <div id="inputs">
+      <button data-sw="usbL">左 Type-C</button><button data-sw="usbR">右 Type-C</button>
+      <button data-sw="video">视频 D4</button><button data-sw="extend">扩展 D5</button>
+      <button data-sw="source">图案 D12</button><button id="fire">按住快门 · S</button>
+    </div>
+    <div class="pot-row">
+      <label>左电池 <input type="range" min="0" max="1023" data-dial="batL"><output id="setL"></output></label>
+      <label>右电池 <input type="range" min="0" max="1023" data-dial="batR"><output id="setR"></output></label>
+      <label>曝光 <input type="range" min="0" max="1023" data-dial="sensor"><output id="setExp"></output></label>
+    </div>
+  </article>
+  <aside>
+    <div class="filebar"><select id="filename" aria-label="工程文件"></select><span id="editorStatus"></span></div>
+    <div class="editor"><pre id="lines" aria-hidden="true"></pre><textarea id="source" spellcheck="false" autocomplete="off" autocapitalize="none" aria-label="编辑 Arduino 源码" wrap="off"></textarea></div>
+    <div class="tabbar" role="group" aria-label="仪器">
+      <button data-tab="console">串口</button><button data-tab="spi">SPI</button>
+      <button data-tab="host">电脑传图</button><button data-tab="nets">接线表</button>
+    </div>
+    <div class="readout">
+      <div id="console">
+        <pre id="problems" role="alert"></pre>
+        <pre id="serial"></pre>
+        <div id="probes"></div>
+      </div>
+      <div id="spi" hidden><div id="stats"></div><pre id="trace"></pre></div>
+      <div id="nets" hidden>
+        <div class="netbar"><select id="from" aria-label="起始引脚"></select><select id="to" aria-label="目标引脚"></select><button id="join">接线</button></div>
+        <div id="netlist"></div>
+      </div>
+      <div id="host" hidden>
+        <div class="host-tools">
+          <select id="channel" aria-label="选择传输目标"><option value="M">主屏 M</option><option value="E">扩展屏 E</option></select>
+          <button id="pattern">换图案</button><button id="transmit">发送 96 像素</button>
+        </div>
+        <div class="paint"><canvas width="240" height="160" id="frame" aria-label="点击绘制 12×8 测试帧"></canvas>
+          <div><div id="palette"></div><p>选择颜色后点像素绘制。打开任一 Type-C 和视频，再用 D5 选择主屏或扩展屏。</p></div></div>
+        <output id="receipt" aria-live="polite"></output>
+      </div>
+    </div>
+  </aside>
+</main>
+<dialog id="manual">
+  <form method="dialog"><button aria-label="关闭">×</button></form>
+  <h2>用接线和程序控制眼镜</h2>
+  <ol>
+    <li>实验会自动运行。两块 ILI9341 竖屏代替左右镜片。D11 传输数据，D13 是时钟，D9 选择命令或数据，D10、D8 分别选中左屏和右屏。</li>
+    <li>拨动 USB L 或 USB R，观察对应镜腿充电。再打开 VIDEO 进入镜像，拨 EXT 切换扩展。断开两个 USB 开关，观察单色信息恢复。</li>
+    <li>打开“电脑传图”，手绘一帧并发送。默认图案由 D12 切换，收到新帧后以新帧为准，重新运行可清除。</li>
+    <li>按住快门或 S 键。D6 拉低后，D7 点亮 LED。A3 触发鼻梁相机，A5 逐像素打时钟，A4 读出 12×8 灰度图。调整曝光后再拍一次。</li>
+    <li>打开“接线表”，点 lcdR:CS 与 uno:8 之间的线并断开。电路自动重启，右屏不再显示。试试撤销，或在图上点两个端子重新接线。拖动元件可调整位置。</li>
+    <li>把 sketch.ino 中的 0x07E0 改成 0xF800，点击“运行”，再看独立模式的颜色。也可把右屏 CS 改接其他数字口，同时修改程序。</li>
+  </ol>
+  <p>本地执行 Pi Lab 的 Arduino C++ 教学子集，支持源码中的 GPIO 和显示函数。编辑后需点击运行。更改接线会重启当前运行的程序。导入支持本套 17 个器件的 diagram.json 及 sketch.ino，导出 ZIP 包含芯片 C 源码和 Arduino 驱动。</p>
+  <p>Type-C 接入与视频锁定由开关代理，主机以 RGB111 串口测试帧代替视频流。双侧充放电为加速演示值。未实现真实 USB 协议、光学、摄像头采集或整机电源设计。</p>
+  <p>开源组件来自 <a href="https://github.com/wokwi/wokwi-elements" target="_blank" rel="noopener">Wokwi Elements</a> 和 <a href="https://github.com/adafruit/Adafruit-GFX-Library" target="_blank" rel="noopener">Adafruit GFX</a>。本地运行无需联网。</p>
+</dialog>
+<noscript>请启用 JavaScript 运行电路仿真。</noscript>
+<script type="module" src="./lab.js?v=1.11.0"></script>
 </body>
 </html>

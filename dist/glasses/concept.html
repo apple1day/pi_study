@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1017">
+  <title>智能眼镜模拟器 · Pi Lab</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./glasses.css?v=1.11.0">
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="brand home" href="../" aria-label="返回 Pi Lab 实验台"><b>π</b> Pi Lab</a>
+      <h1>智能眼镜模拟器</h1>
+      <div class="actions">
+        <button id="help" aria-label="模拟说明" title="模拟说明"><i data-icon="help"></i><span>模拟说明</span></button>
+        <button id="reset" aria-label="重置模拟" title="重置模拟"><i data-icon="reset"></i><span>重置</span></button>
+        <a class="back home" href="../"><i data-icon="back"></i>返回实验台</a>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="stage panel" aria-label="眼镜模型">
+      <div class="toolbar">
+        <div class="segments" role="group" aria-label="视图">
+          <button data-view="device"><i data-icon="glasses"></i>眼镜外观</button>
+          <button data-view="wearer"><i data-icon="eye"></i>佩戴视角</button>
+          <button data-view="structure"><i data-icon="layers"></i>结构拆解</button>
+        </div>
+        <button id="enlarge" aria-label="放大视图" title="放大视图"><i data-icon="expand"></i></button>
+      </div>
+      <div id="model"></div>
+      <div class="stage-status">
+        <strong id="displayStatus" class="chip"></strong>
+        <span id="viewHint"></span>
+      </div>
+    </section>
+
+    <aside class="panel controls" aria-label="模拟控制">
+      <section>
+        <div class="heading"><h2>工作模式</h2><span id="powerSource"></span></div>
+        <div class="modes" role="group" aria-label="工作模式">
+          <button data-mode="standalone"><i data-icon="glasses"></i>独立使用</button>
+          <button data-mode="mirror"><i data-icon="mirror"></i>电脑镜像</button>
+          <button data-mode="extend"><i data-icon="extend"></i>扩展显示</button>
+          <button data-mode="charge"><i data-icon="bolt"></i>仅充电</button>
+        </div>
+        <p id="modeHint" aria-live="polite"></p>
+        <div class="heading line">
+          <h3>Type-C 接口</h3>
+          <button class="small" id="unplug">拔线</button>
+        </div>
+        <div class="segments ports" role="group" aria-label="选择 Type-C 接口">
+          <button data-side="left"><i data-icon="port"></i>左镜腿</button>
+          <button data-side="right"><i data-icon="port"></i>右镜腿</button>
+        </div>
+      </section>
+      <section>
+        <div class="heading"><h2>镜片与相机</h2><span id="signal"></span></div>
+        <div class="segments" id="widgets" role="group" aria-label="单色信息">
+          <button data-hud="overview">日常概览</button>
+          <button data-hud="navigation">步行导航</button>
+          <button data-hud="message">消息提醒</button>
+        </div>
+        <div class="line" id="videoSource" hidden>
+          <label for="video"></label><select id="video"></select>
+        </div>
+        <div class="line adjust">
+          <label for="brightness"><i data-icon="sun"></i>亮度</label>
+          <input type="range" id="brightness" min="10" max="100" step="5">
+          <output for="brightness" id="brightnessValue"></output>
+        </div>
+        <div class="line">
+          <label for="camera"><i data-icon="camera"></i>鼻梁摄像头</label>
+          <button class="small" id="preview" hidden>查看取景</button>
+          <button id="camera" role="switch" aria-checked="false" aria-label="鼻梁摄像头"></button>
+        </div>
+        <button class="small" id="transfer" hidden></button>
+      </section>
+      <section>
+        <div class="heading"><h2>双侧电池</h2><span id="charging"></span></div>
+        <div class="batteries">
+          <div><div class="line">左镜腿<strong id="leftValue"></strong></div><meter min="0" max="100" id="left" aria-label="左侧电量"></meter></div>
+          <div><div class="line">右镜腿<strong id="rightValue"></strong></div><meter min="0" max="100" id="right" aria-label="右侧电量"></meter></div>
+        </div>
+        <div class="line time"><span id="runtime"></span><button id="advance" class="small"><i data-icon="forward"></i>快进 30 分钟</button></div>
+      </section>
+    </aside>
+
+    <div class="monitors">
+      <section class="panel monitor">
+        <div class="heading"><h2><i data-icon="computer"></i>电脑主屏</h2><select id="desktop" aria-label="切换电脑主屏画面"></select></div>
+        <div class="screen" id="computer"></div>
+      </section>
+      <section class="panel monitor">
+        <div class="heading"><h2><i data-icon="glasses"></i>镜片画面</h2><span id="lensSource"></span></div>
+        <div class="screen" id="lens"></div>
+      </section>
+    </div>
+  </main>
+  <footer class="wrap">模拟画面与电量仅供演示，未连接真实显示器、摄像头或 USB 设备。</footer>
+
+  <dialog id="dialog">
+    <div class="heading"><h2 id="dialogTitle"></h2><button aria-label="关闭" id="close"><i data-icon="close"></i></button></div>
+    <div id="dialogContent"></div>
+  </dialog>
+  <template id="guide">
+    <p><b>独立使用</b>　拔下线缆后，镜片只亮绿色。可切换时间、消息、导航等示例信息，单色模式下两片镜片分区显示。</p>
+    <p><b>电脑镜像</b>　假设电脑和线材支持视频。任一侧接入后，两片镜片显示同一幅 RGB 画面。更换电脑主屏内容，两片会一起更新。</p>
+    <p><b>扩展显示</b>　分别切换“电脑主屏”和“扩展屏画面”，两者可独立变化。选择“仅充电”则模拟没有视频信号的供电线。</p>
+    <p><b>左右接口</b>　按佩戴者方向标注。点选接口可预选或换边，同一时间使用一根线。外观图上可直接点击接口来接电脑、换边或拔线。</p>
+    <p><b>鼻梁摄像头</b>　点击开关后亮起指示灯，可查看街景取景并模拟拍照。切换到电脑镜像或扩展显示后，点“照片传到主屏”查看最近拍摄的模拟照片。刷新后照片清除。</p>
+    <p><b>电量实验</b>　调亮镜片、开启摄像头会加快耗电。两边耗尽后自动熄屏，外接供电可恢复。快进仅改变模拟时钟和电量。设备重置或刷新后恢复初始状态。</p>
+    <p>本实验模拟工作模式与可见效果。未实现操作系统投屏、USB 协议、实际光学成像、屏幕采集或相机调用。</p>
+  </template>
+  <noscript>请启用 JavaScript 后运行模拟器。</noscript>
+  <script type="module" src="./app.js?v=1.11.0"></script>
+</body>
+</html>

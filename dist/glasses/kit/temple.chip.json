@@ -1,0 +1,5 @@
+{
+  "name": "Temple",
+  "author": "Pi Lab (SPDX-License-Identifier: MIT)",
+  "pins": ["VCC", "GND", "USB_N", "SET", "SOC", "PRESENT_N", "CHG", ""]
+}

@@ -1,6 +1,6 @@
 {
   "name": "pi4-learning-lab",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "private": true,
   "description": "树莓派 4B / Pi 5 与 Arduino UNO / ESP32 / STM32 / Pi Pico 的 GPIO、元件接线与 Python / MicroPython / C / C++ 教学模拟器",
   "type": "module",
@@ -10,7 +10,8 @@
   },
   "scripts": {
     "serve": "python3 -m http.server 8000 --bind 127.0.0.1 --directory dist",
-    "check": "node --check dist/app.js && node --check dist/glasses/app.js && node --check dist/glasses/cutaway.js && node --check dist/glasses/device.js && node --check dist/glasses/model.js && node --check dist/glasses/screens.js && node --check dist/board-drawing.js && node --check dist/board-learning.js && node --check dist/board-pins.js && node --check dist/board-profiles.js && node --check dist/camera-bridge.js && node --check dist/c-runner.js && node --check dist/catalog.js && node --check dist/extra-components.js && node --check dist/lessons.js && node --check dist/mechanism-components.js && node --check dist/mechanism-controls.js && node --check dist/mechanism-world.js && node --check dist/part-icons.js && node --check dist/practical-lessons.js && node --check dist/practice-view.js && node --check dist/python.js && node --check dist/rover-components.js && node --check dist/rover-controls.js && node --check dist/rover-lessons.js && node --check dist/rover-view.js && node --check dist/rover-wiring.js && node --check dist/rover-world.js && node --check dist/simulator.js",
-    "test": "node --test tests/*.test.mjs"
+    "check": "node --check dist/app.js && node --check dist/glasses/app.js && node --check dist/glasses/cutaway.js && node --check dist/glasses/device.js && node --check dist/glasses/model.js && node --check dist/glasses/screens.js && node --check dist/board-drawing.js && node --check dist/board-learning.js && node --check dist/board-pins.js && node --check dist/board-profiles.js && node --check dist/camera-bridge.js && node --check dist/c-runner.js && node --check dist/catalog.js && node --check dist/extra-components.js && node --check dist/lessons.js && node --check dist/mechanism-components.js && node --check dist/mechanism-controls.js && node --check dist/mechanism-world.js && node --check dist/part-icons.js && node --check dist/practical-lessons.js && node --check dist/practice-view.js && node --check dist/python.js && node --check dist/rover-components.js && node --check dist/rover-controls.js && node --check dist/rover-lessons.js && node --check dist/rover-view.js && node --check dist/rover-wiring.js && node --check dist/rover-world.js && node --check dist/simulator.js && node --check dist/glasses/archive.js && node --check dist/glasses/bench.js && node --check dist/glasses/lab.js && node --check dist/glasses/layout.js && node --check dist/glasses/tft.js && node --check dist/glasses/parts/geometry.js && node --check scripts/export-glasses.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "export:glasses": "node scripts/export-glasses.mjs"
   }
 }

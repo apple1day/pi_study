@@ -1,0 +1,5 @@
+{
+  "name": "BridgeCam",
+  "author": "Pi Lab",
+  "pins": ["VCC", "GND", "EXP", "", "", "PIX", "CLK", "TRIG"]
+}

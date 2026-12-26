@@ -1,0 +1,4 @@
+# Arduino Uno hardware SPI is built in.
+Adafruit GFX Library@2.0.1
+Adafruit ILI9341@1.7.1
+Adafruit BusIO@1.17.4
