@@ -6,7 +6,7 @@
  * Multiple cards may deliberately share one simulated component type.
  */
 
-import { WIRING_COMPONENTS } from './extra-components.js?v=1.13.0';
+import { WIRING_COMPONENTS } from './extra-components.js?v=1.13.1';
 
 export const PART_CATEGORIES = Object.freeze([
   { id: 'basic', label: '基础元件' },
@@ -81,8 +81,11 @@ export const PART_CATALOG = Object.freeze([
     '眼镜相机同款 500 万像素微型摄像头教学模型。VCC/GND 供电（3.3V 或锂电池 3.7V），SDA/SCL 接 GPIO；就绪后配合 pi_lab.glasses 拍照与录像，取景窗显示第一视角画面。',
     ['摄像头', 'OV5640', 'camera', '拍照', '录像', '眼镜', 'ESP32', 'SDA', 'SCL'], {}),
   part('tf_card_32g', 'sd_card', 'TF 卡存储模组', 'sensors',
-    '32GB MicroSD 存储教学模型。VCC/GND 供电，CLK/CMD/D0 接 GPIO；挂载后照片与录像保存到卡里，剩余容量随拍摄减少。',
+    '32GB MicroSD 存储教学模型。VCC/GND 供电，CLK/CMD/D0 接 GPIO；挂载后照片与录像保存到卡里，剩余容量随拍摄减少。也可以换成 USB U 盘存储。',
     ['TF卡', 'SD卡', 'MicroSD', '存储', '保存', '照片', '录像', 'CLK', 'CMD'], { freeMb: 32768 }),
+  part('usb_drive_32g', 'usb_drive', 'USB U 盘存储', 'sensors',
+    'Type-C / USB 接口的 32GB U 盘教学模型。VCC/GND 供电，D+ / D− 数据线接 GPIO；挂载后照片与录像保存到 U 盘里，与 TF 卡互为可替换的存储方案。',
+    ['U盘', 'USB', 'Type-C', '存储', '保存', '照片', '录像', 'D+', 'D-', '替换'], { freeMb: 32768 }),
   part('lipo_400mah', 'lipo_battery', '3.7V 锂电池', 'basic',
     '眼镜镜腿里的 300–500mAh 聚合物电池教学模型：P 正极给摄像头等负载独立供电 3.7V，N 与开发板共地；电量随拍照和录像消耗。',
     ['锂电池', '3.7V', 'lipo', '电池', '充电', '眼镜', '供电'], { level: 100 }),

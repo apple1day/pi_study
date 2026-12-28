@@ -50,7 +50,7 @@
 | 门磁报警：开门亮灯提示 | `door_alarm` | 保持输入、状态语义、两路输出 | GPIO27 输入，LED 17、蜂鸣器 22 |
 | RGB 情景灯：三路亮度混色 | `rgb_mixer` | 三路 PWM、独立限流 | R/G/B 为 GPIO17/27/22 |
 | 眼镜相机：单击拍照 | `glasses-photo` | 按键下降沿、摄像头模组、TF 卡存储 | ESP32 拍摄键 GPIO0，指示灯 GPIO5 |
-| 眼镜相机：长按录像 | `glasses-video` | 按键状态机、长按识别、录像状态 | ESP32 拍摄键 GPIO0，指示灯 GPIO5 |
+| 眼镜相机：长按录像 | `glasses-video` | 按键状态机、长按识别、U 盘存储（与 TF 卡可替换） | ESP32 拍摄键 GPIO0，指示灯 GPIO5 |
 
 ## 1. 第一颗闪烁的 LED
 

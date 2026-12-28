@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOARD_PIN_SETS, pinByNumber, pinLayout, pinNumberLabel, isPiBoard } from '../dist/board-pins.js?v=1.13.0';
+import { BOARD_PIN_SETS, pinByNumber, pinLayout, pinNumberLabel, isPiBoard } from '../dist/board-pins.js?v=1.13.1';
 import { Circuit, PINS, activateBoardPins } from '../dist/simulator.js';
 import { CRunner, ARDUINO_HELP } from '../dist/c-runner.js';
 import { PythonRunner } from '../dist/python.js';
@@ -125,7 +125,10 @@ test('the board lessons are self-contained, board-bound and runnable', () => {
     if (lesson.id.startsWith('glasses-')) {
       assert.equal(lesson.project.components.length, 6, lesson.id + ' has the six glasses components');
       const types = lesson.project.components.map(c => c.type).sort();
-      assert.deepEqual(types, ['button', 'cam_module', 'led', 'lipo_battery', 'resistor', 'sd_card']);
+      const storeType = lesson.id === 'glasses-video' ? 'usb_drive' : 'sd_card';
+      assert.deepEqual(types, ['button', 'cam_module', 'led', 'lipo_battery', 'resistor', storeType], lesson.id + ' storage medium');
+      const store = lesson.project.components.find(c => c.type === storeType);
+      assert.equal(store.id, storeType === 'usb_drive' ? 'usb1' : 'sd1');
       const runner = new PythonRunner({
         log: () => {}, configurePin: () => {}, setPin: () => {}, readPin: () => 0, readPinVoltage: () => 0.5, onStop: () => {},
         glassesPhoto: () => ({ name: 'IMG_0001.JPG', photos: 1 }),

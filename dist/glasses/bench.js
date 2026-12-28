@@ -1,7 +1,7 @@
 // Circuit and firmware share the same diagram.json, pin names and sketch.ino as the Wokwi kit.
-import { CRunner } from '../c-runner.js?v=1.13.0';
-import { TFT, driver } from './tft.js?v=1.13.0';
-import { geometry } from './parts/geometry.js?v=1.13.0';
+import { CRunner } from '../c-runner.js?v=1.13.1';
+import { TFT, driver } from './tft.js?v=1.13.1';
+import { geometry } from './parts/geometry.js?v=1.13.1';
 
 export const kinds = {
   'wokwi-arduino-uno':'uno', 'wokwi-ili9341':'ili9341', 'wokwi-slide-switch':'switch',

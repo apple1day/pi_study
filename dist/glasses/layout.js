@@ -1,5 +1,5 @@
-import { geometry } from './parts/geometry.js?v=1.13.0';
-import { types } from './bench.js?v=1.13.0';
+import { geometry } from './parts/geometry.js?v=1.13.1';
+import { types } from './bench.js?v=1.13.1';
 
 export const titles = {
   lcdL:'左镜片 · ILI9341', lcdR:'右镜片 · ILI9341', uno:'Arduino UNO R3',

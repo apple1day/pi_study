@@ -7,13 +7,13 @@
  * by duty cycle, so the displayed voltage/current is a teaching average.
  */
 
-import { WIRING_COMPONENTS } from './extra-components.js?v=1.13.0';
-import { ROVER_COMPONENTS } from './rover-components.js?v=1.13.0';
-import { MECHANISM_COMPONENTS } from './mechanism-components.js?v=1.13.0';
-import { PINS as ACTIVE_PINS, activateBoardPins, pinByNumber } from './board-pins.js?v=1.13.0';
+import { WIRING_COMPONENTS } from './extra-components.js?v=1.13.1';
+import { ROVER_COMPONENTS } from './rover-components.js?v=1.13.1';
+import { MECHANISM_COMPONENTS } from './mechanism-components.js?v=1.13.1';
+import { PINS as ACTIVE_PINS, activateBoardPins, pinByNumber } from './board-pins.js?v=1.13.1';
 
 // Live binding: activateBoardPins() replaces the pin table when the board changes.
-export { PINS } from './board-pins.js?v=1.13.0';
+export { PINS } from './board-pins.js?v=1.13.1';
 export { activateBoardPins };
 export const pinMap = () => ACTIVE_PINS;
 
@@ -52,6 +52,9 @@ export const COMPONENTS = Object.freeze({
     defaults: {} },
   sd_card: { label: 'TF 卡存储模组', description: 'MicroSD（TF）卡教学模型：VCC/GND 供电，CLK/CMD/D0 接 GPIO。照片与录像保存在这里，断开时无法拍摄。', color: '#8a9a6b', width: 170, height: 100,
     terminals: [terminal('VCC', '3V3', 0, 20), terminal('GND', 'GND', 0, 70), terminal('CLK', 'CLK', 170, 12), terminal('CMD', 'CMD', 170, 38), terminal('D0', 'D0', 170, 78)],
+    defaults: { freeMb: 32768 } },
+  usb_drive: { label: 'USB U 盘存储', description: 'Type-C / USB 接口的 U 盘教学模型：VCC/GND 供电，D+ / D− 数据线接 GPIO。与 TF 卡互为可替换的存储方案，照片与录像保存在这里。', color: '#7a6a9b', width: 170, height: 100,
+    terminals: [terminal('VCC', '3V3', 0, 20), terminal('GND', 'GND', 0, 70), terminal('DP', 'D+', 170, 25), terminal('DN', 'D−', 170, 65)],
     defaults: { freeMb: 32768 } },
   lipo_battery: { label: '3.7V 锂电池', description: '300–500mAh 聚合物锂电池教学模型：P 正极、N 负极，为摄像头等负载独立供电 3.7V；需共地。电量随拍摄与录像消耗。', color: '#d9b13b', width: 110, height: 76,
     terminals: [terminal('P', '＋', 110, 22), terminal('N', '−', 110, 54)], defaults: { level: 100 } },
@@ -861,6 +864,19 @@ export class Circuit {
         out.error = null;
         if (!out.powered) diagnostic(wired(`${c.id}:VCC`) || wired(`${c.id}:GND`) ? 'error' : 'info', 'SD_SUPPLY', `${c.id}：TF 卡需 3.3V 供电并与 GND 共地。`, c.id);
         if (out.powered && !busOk) diagnostic('info', 'SD_BUS', `${c.id}：CLK、CMD、D0 需分别接三个 GPIO 引脚。`, c.id);
+      }
+      if (c.type === 'usb_drive') {
+        const supply = voltage(`${c.id}:VCC`), ground = voltage(`${c.id}:GND`);
+        out.voltage = supply !== null && ground !== null ? supply - ground : null;
+        out.powered = out.voltage !== null && out.voltage >= 3 && out.voltage <= 3.6 && same(`${c.id}:GND`, gndRef);
+        const onGpio = endpoint => ACTIVE_PINS.some(p => (p.kind === 'gpio' || p.kind === 'adc') && same(`pi:${p.physical}`, endpoint));
+        const [dp, dn] = [`${c.id}:DP`, `${c.id}:DN`];
+        const busOk = onGpio(dp) && onGpio(dn) && !same(dp, dn);
+        out.mounted = !boardFault && out.powered && busOk;
+        out.freeMb = clamp(validNumber(p.freeMb, 32768), 0, 32768);
+        out.error = null;
+        if (!out.powered) diagnostic(wired(`${c.id}:VCC`) || wired(`${c.id}:GND`) ? 'error' : 'info', 'USB_SUPPLY', `${c.id}：U 盘需 3.3V 供电并与 GND 共地。`, c.id);
+        if (out.powered && !busOk) diagnostic('info', 'USB_BUS', `${c.id}：D+ 与 D− 需分别接两个 GPIO 引脚。`, c.id);
       }
       if (c.type === 'lipo_battery') {
         const state = lipoBatteries.get(c.id);

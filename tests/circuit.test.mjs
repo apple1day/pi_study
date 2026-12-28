@@ -579,6 +579,32 @@ test('glasses camera, TF card and lithium battery report wiring readiness', asyn
   } finally { activateBoardPins('pi4b'); }
 });
 
+test('USB drive mounts as a drop-in replacement for the TF card', async () => {
+  activateBoardPins('esp32');
+  try {
+    const unpowered = new Circuit({
+      components: [part('cam', 'cam_module'), part('usb', 'usb_drive'), part('lipo', 'lipo_battery')],
+      wires: [wire('lipo:P', 'cam:VCC'), wire('lipo:N', 'pi:16'), wire('cam:GND', 'pi:16'),
+        wire('cam:SDA', 'pi:26'), wire('cam:SCL', 'pi:29'),
+        wire('usb:GND', 'pi:16'), wire('usb:DP', 'pi:24'), wire('usb:DN', 'pi:25')],
+    });
+    const out = unpowered.evaluate();
+    assert.equal(out.components.usb.mounted, false, 'unpowered USB drive stays unmounted');
+
+    const ready = new Circuit({
+      components: [part('cam', 'cam_module'), part('usb', 'usb_drive'), part('lipo', 'lipo_battery')],
+      wires: [wire('lipo:P', 'cam:VCC'), wire('lipo:N', 'pi:16'), wire('cam:GND', 'pi:16'),
+        wire('cam:SDA', 'pi:26'), wire('cam:SCL', 'pi:29'),
+        wire('usb:VCC', 'pi:1'), wire('usb:GND', 'pi:16'), wire('usb:DP', 'pi:24'), wire('usb:DN', 'pi:25')],
+    });
+    const ok = ready.evaluate();
+    assert.equal(ok.components.usb.powered, true);
+    assert.equal(ok.components.usb.mounted, true, 'USB drive mounts with 3V3 and D+/D- on GPIOs');
+    assert.equal(ok.components.usb.freeMb, 32768);
+    assert.equal(ok.fault, false);
+  } finally { activateBoardPins('pi4b'); }
+});
+
 test('glasses camera refuses to shoot without its data bus and rejects battery onto the 3V3 rail', async () => {
   activateBoardPins('esp32');
   try {

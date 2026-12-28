@@ -1,4 +1,4 @@
-import { PRACTICAL_LESSONS } from './practical-lessons.js?v=1.13.0';
+import { PRACTICAL_LESSONS } from './practical-lessons.js?v=1.13.1';
 // Pi Lab's original lessons. Pin endpoints always use physical header numbers.
 // gpiozero constructor arguments use BCM numbers, as on a real Raspberry Pi.
 
@@ -48,7 +48,7 @@ const trafficProject = { components: [], wires: [] };
   );
 });
 
-import { ROVER_LESSONS } from './rover-lessons.js?v=1.13.0';
+import { ROVER_LESSONS } from './rover-lessons.js?v=1.13.1';
 
 const CORE_LESSONS = [
   {
@@ -861,13 +861,19 @@ const BOARD_LESSONS = [
   },
 ];
 
-function glassesProject() {
-  // ESP32 眼镜相机接线：锂电池给摄像头独立供电 3.7V，TF 卡用开发板 3V3；
+function glassesProject(storage = 'sd') {
+  // ESP32 眼镜相机接线：锂电池给摄像头独立供电 3.7V，存储用开发板 3V3；
+  // storage='sd' 用 TF 卡（CLK/CMD/D0），'usb' 用 U 盘（D+/D−），两者互为可替换方案。
   // 拍摄键接 GPIO0（低电平按下），状态指示灯接 GPIO5。
+  const storeId = storage === 'usb' ? 'usb1' : 'sd1';
+  const storeType = storage === 'usb' ? 'usb_drive' : 'sd_card';
+  const storeWires = storage === 'usb'
+    ? [wire('g8', 'usb1:DP', 'pi:24', SIGNAL), wire('g9', 'usb1:DN', 'pi:25', SIGNAL)]
+    : [wire('g8', 'sd1:CLK', 'pi:24', SIGNAL), wire('g9', 'sd1:CMD', 'pi:30', SIGNAL), wire('g10', 'sd1:D0', 'pi:25', SIGNAL)];
   return {
     components: [
       component('cam1', 'cam_module', 640, 120),
-      component('sd1', 'sd_card', 640, 360),
+      component(storeId, storeType, 640, 360),
       component('lipo1', 'lipo_battery', 360, 120, { level: 100 }),
       component('button1', 'button', 330, 380),
       component('r1', 'resistor', 300, 560, { ohms: 330 }),
@@ -879,11 +885,9 @@ function glassesProject() {
       wire('g3', 'cam1:GND', 'pi:16', GROUND),
       wire('g4', 'cam1:SDA', 'pi:26', DATA),
       wire('g5', 'cam1:SCL', 'pi:29', DATA),
-      wire('g6', 'sd1:VCC', 'pi:1', POWER),
-      wire('g7', 'sd1:GND', 'pi:16', GROUND),
-      wire('g8', 'sd1:CLK', 'pi:24', SIGNAL),
-      wire('g9', 'sd1:CMD', 'pi:30', SIGNAL),
-      wire('g10', 'sd1:D0', 'pi:25', SIGNAL),
+      wire('g6', `${storeId}:VCC`, 'pi:1', POWER),
+      wire('g7', `${storeId}:GND`, 'pi:16', GROUND),
+      ...storeWires,
       wire('g11', 'pi:18', 'button1:A', DATA),
       wire('g12', 'button1:B', 'pi:16', GROUND),
       wire('g13', 'pi:23', 'r1:A', SIGNAL),
@@ -967,13 +971,13 @@ export const GLASSES_LESSONS = [
       '本课自动载入 ESP32 与整套眼镜相机接线，先看右上角「元件库」认识三个新模组。',
       '点击运行，用鼠标按住画布上的 button1 再松开，观察取景窗闪光与照片计数。',
       '按住不松超过 2 秒，看看长按会不会重复拍照。',
-      '把 time.sleep(0.02) 改大，观察轮询间隔对按键响应的影响。',
+      '把 time.sleep(0.02) 改大，观察轮询间隔对按键响应的影响；还可以删除 TF 卡，从元件库换成「USB U 盘存储」重新接线。',
     ],
-    explanation: '代码用轮询检测按键下降沿：上一次读数是 1（松开），这一次是 0（按下），就是一次有效的单击。拍摄动作由 pi_lab.glasses.take_photo() 完成——教学接口要求摄像头模组（OV5640）与 TF 卡都接线就绪，成功后照片写进 TF 卡，指示灯闪一下表示「正在拍照」。',
+    explanation: '代码用轮询检测按键下降沿：上一次读数是 1（松开），这一次是 0（按下），就是一次有效的单击。拍摄动作由 pi_lab.glasses.take_photo() 完成——教学接口要求摄像头模组（OV5640）与存储介质都接线就绪，成功后照片写进 TF 卡（本课）或 USB U 盘（第 25 课），指示灯闪一下表示「正在拍照」。',
     realWorld: '真实方案使用 XIAO ESP32-S3 Sense（约 21×17.8mm，集成摄像头、TF 卡槽、Type-C 与充电管理），配合 300–500mAh 电池装在镜腿里。模拟器只演示按键、指示灯与拍摄状态机，不替代真实摄像头的成像、功耗与散热测试。',
     code: GLASSES_PHOTO_PY,
     languages: ['python'],
-    project: glassesProject(),
+    project: glassesProject('sd'),
   },
   {
     id: 'glasses-video',
@@ -992,13 +996,13 @@ export const GLASSES_LESSONS = [
       '点击运行，按住 button1 约 3 秒再松开，观察开始录像与指示灯常亮。',
       '录像中再单击一次 button1，观察停止录像与保存时长。',
       '把阈值 2（长按秒数）改成 1，重新运行对比手感。',
-      '录像时看摄像头取景窗上的 REC 标记，并留意 TF 卡剩余容量与电池电量。',
+      '录像时看摄像头取景窗上的 REC 标记，并留意 U 盘剩余容量与电池电量。',
     ],
-    explanation: '这是典型的按键状态机：待机→按住计时→满 2 秒进入录像状态（指示灯常亮）→松开后武装「停止」分支→再次单击停止并保存。armed 标志防止「开始录像时按键还没松开」被误判成停止。录像时长由 pi_lab.glasses.stop_recording() 返回，教学模型按约 0.45MB/秒占用 TF 卡空间并消耗电池。',
+    explanation: '这是典型的按键状态机：待机→按住计时→满 2 秒进入录像状态（指示灯常亮）→松开后武装「停止」分支→再次单击停止并保存。armed 标志防止「开始录像时按键还没松开」被误判成停止。本课把第 24 课的 TF 卡换成了 Type-C / USB 接口的 U 盘：供电相同，数据线换成 D+ / D−，程序完全不用改——存储介质可替换。录像时长由 pi_lab.glasses.stop_recording() 返回，教学模型按约 0.45MB/秒占用存储空间并消耗电池。',
     realWorld: '真实固件中长按计时用毫秒级定时器而不是轮询延时；录像由摄像头连续输出 JPEG 帧再合成 MJPEG AVI 文件（Seeed 官方示例），默认关闭麦克风。第一版目标 640×480 约 10–20FPS，模拟器不生成真实视频文件。',
     code: GLASSES_VIDEO_PY,
     languages: ['python'],
-    project: glassesProject(),
+    project: glassesProject('usb'),
   },
 ];
 
