@@ -228,3 +228,4 @@ html[data-theme=dark] .wire-visible{filter:drop-shadow(0 1px 0 #00000055)}
 html[data-theme=dark] .terminal:hover circle:first-child{stroke:#d9f0e2}
 html[data-theme=dark] .component.selected .component-outline{stroke:#4fd6a0}
 .hidden{display:none}.rec-blink{animation:recBlink 1s steps(2,start) infinite}@keyframes recBlink{0%,100%{opacity:1}50%{opacity:.25}}
+.glasses-link{display:flex;flex:0 0 auto;align-items:center;gap:8px;padding:10px 12px;margin:0 14px 14px;background:#ecf7f2;border:1px solid #cce8db;border-radius:9px;color:#116349;text-decoration:none;font-size:14px;font-weight:650}.glasses-link:hover{background:#e0f2ea}html[data-theme=dark] .glasses-link{background:#173a30;border-color:#2a5646;color:#7ee5b4}html[data-theme=dark] .glasses-link:hover{background:#1d4638}
