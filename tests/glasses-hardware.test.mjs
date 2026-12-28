@@ -222,3 +222,36 @@ test('diagram validation rejects invalid terminals, duplicates and substituted c
   }
   assert.throws(() => validate({ ...diagram, connections: Array(181).fill(diagram.connections[0]) }, pins));
 });
+
+test('shared GND/VCC corridors fan out so every wire stays visible', async () => {
+  const { routePoints, spreadWires } = await import('../dist/glasses/layout.js');
+  const { geometry } = await import('../dist/glasses/parts/geometry.js');
+  const { types } = await import('../dist/glasses/bench.js');
+  const dip = chip => {
+    const pins = {};
+    chip.pins.forEach((name, index) => {
+      if (!name) return;
+      const left = index < 4;
+      pins[name] = [left ? 0 : 82, 9 + (left ? index : 7 - index) * 10];
+    });
+    return { pins };
+  };
+  const pins = {};
+  for (const part of diagram.parts) {
+    if (part.type === 'wokwi-text') continue;
+    const geo = geometry[types[part.id]] || dip(chips[types[part.id]]);
+    for (const [pin, [dx, dy]] of Object.entries(geo.pins)) {
+      pins[part.id + ':' + pin] = [Number(part.left) + dx, Number(part.top) + dy];
+    }
+  }
+  const pointsList = diagram.connections.map(([a, b, , moves]) => routePoints(pins[a], pins[b], moves));
+  const out = spreadWires(pointsList);
+  assert.equal(out.length, pointsList.length);
+  // The fan-out changes several bus wires but keeps every wire connected to its pins.
+  assert.ok(out.some((pts, i) => pts.some((p, j) => p[0] !== pointsList[i][j][0] || p[1] !== pointsList[i][j][1])));
+  out.forEach((pts, i) => {
+    assert.deepEqual(pts[0], pointsList[i][0]);
+    assert.deepEqual(pts.at(-1), pointsList[i].at(-1));
+    for (const p of pts) assert.ok(p.every(Number.isFinite));
+  });
+});

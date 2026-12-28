@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>智能眼镜 · 元器件仿真 | Pi Lab</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./lab.css?v=1.13.1">
+  <link rel="stylesheet" href="./lab.css?v=1.13.2">
 </head>
 <body>
 <header>
@@ -43,7 +43,9 @@
       </div>
     </div>
     <div id="wiring">
-      <span id="hint">接线就绪</span><span class="spacer"></span>
+      <span id="hint">接线就绪</span>
+      <span id="wirecolor" hidden>线颜色 <span id="swatches"></span><input type="color" id="pickcolor" value="#e5870b" title="自定义颜色"></span>
+      <span class="spacer"></span>
       <button id="disconnect" disabled>断开选中线</button>
       <button id="restore">恢复接线</button>
     </div>
@@ -104,6 +106,6 @@
   <p>开源组件来自 <a href="https://github.com/wokwi/wokwi-elements" target="_blank" rel="noopener">Wokwi Elements</a> 和 <a href="https://github.com/adafruit/Adafruit-GFX-Library" target="_blank" rel="noopener">Adafruit GFX</a>。本地运行无需联网。</p>
 </dialog>
 <noscript>请启用 JavaScript 运行电路仿真。</noscript>
-<script type="module" src="./lab.js?v=1.13.1"></script>
+<script type="module" src="./lab.js?v=1.13.2"></script>
 </body>
 </html>

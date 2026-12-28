@@ -1,5 +1,5 @@
-import { geometry } from './parts/geometry.js?v=1.13.1';
-import { types } from './bench.js?v=1.13.1';
+import { geometry } from './parts/geometry.js?v=1.13.2';
+import { types } from './bench.js?v=1.13.2';
 
 export const titles = {
   lcdL:'左镜片 · ILI9341', lcdR:'右镜片 · ILI9341', uno:'Arduino UNO R3',
@@ -37,7 +37,7 @@ function trace(point,moves) {
 }
 
 // Wokwi h/v segments before and after * are relative to opposite endpoints.
-export function route(a,b,moves=[]) {
+export function routePoints(a,b,moves=[]) {
   const split=moves.indexOf('*');
   const start=split<0?moves:moves.slice(0,split);
   const end=split<0?[]:moves.slice(split+1).reverse();
@@ -49,7 +49,47 @@ export function route(a,b,moves=[]) {
     else if(firstV) left.push([(x+u)/2,y],[(x+u)/2,v]);
     else left.push([x,(y+v)/2],[u,(y+v)/2]);
   }
-  return [...left,...right.reverse()].join(' ');
+  return [...left,...right.reverse()];
+}
+
+export function route(a,b,moves=[]) {
+  return routePoints(a,b,moves).map(p=>p.join(',')).join(' ');
+}
+
+// Several wires share one long h/v corridor (GND bus, VCC bus): rendering them on top of
+// each other hides every wire but the last. Fan shared inner segments apart so each wire
+// stays visible; the segments next to a pin keep their position and the bundle fans back in.
+export function spreadWires(pointsList, gap=3.6) {
+  const key = p => p.map(v=>Math.round(v*100)).join(',');
+  const owners = new Map();
+  pointsList.forEach((pts,wire)=>{
+    for (let i=0;i<pts.length-1;i++) {
+      const a=pts[i], b=pts[i+1];
+      const horiz=Math.abs(a[1]-b[1])<.5 && Math.abs(a[0]-b[0])>.5;
+      const vert=Math.abs(a[0]-b[0])<.5 && Math.abs(a[1]-b[1])>.5;
+      if (!horiz && !vert) continue;
+      const k=key([a[0],a[1],b[0],b[1]]);
+      if (!owners.has(k)) owners.set(k,[]);
+      owners.get(k).push({wire,i,horiz});
+    }
+  });
+  const deltas = new Map();
+  for (const [,list] of owners) {
+    if (list.length<2) continue;
+    const usable=list.filter(({wire,i})=>i>0 && i<pointsList[wire].length-2);
+    if (usable.length<2) continue;
+    usable.forEach(({wire,i,horiz},k)=>{
+      deltas.set(wire+':'+i,{horiz,d:(k-(usable.length-1)/2)*gap});
+    });
+  }
+  if (!deltas.size) return pointsList;
+  return pointsList.map((pts,wire)=>pts.map((p,i)=>{
+    const d=deltas.get(wire+':'+i);
+    if (!d) return p;
+    const q=[...p];
+    if (d.horiz) q[1]+=d.d; else q[0]+=d.d;
+    return q;
+  }));
 }
 
 export function renderBoard(diagram,chips,asset) {
@@ -82,12 +122,15 @@ export function renderBoard(diagram,chips,asset) {
       contacts+=`<circle class="terminal" data-pin="${name}" cx="${cx}" cy="${cy}" r="3.25" fill="#fff" stroke="#364654" stroke-width="1.4"><title>${name}</title></circle>`;
     }
   }
-  const wires=diagram.connections.map(([a,b,c,moves],index)=>{
-    const color=Object.hasOwn(colors,c)?colors[c]:/^#[a-fA-F0-9]{6}$/.test(c)?c:'#257e64';
-    const points=route(pins[a],pins[b],moves);
-    return `<g data-wire="${index}" fill="none" stroke-linejoin="round"><title>${a} ↔ ${b}</title>
-      <polyline points="${points}" stroke="transparent" stroke-width="8"/>
-      <polyline class="wire" points="${points}" stroke="${color}" stroke-width="2.4"/></g>`;
-  }).join('');
+  const wires=spreadWires(diagram.connections.map(([a,b,,moves])=>routePoints(pins[a],pins[b],moves)))
+    .map((points,index)=>{
+      const [a,b,c]=diagram.connections[index];
+      const color=Object.hasOwn(colors,c)?colors[c]:/^#[a-fA-F0-9]{6}$/.test(c)?c:'#257e64';
+      const d=points.map(p=>p.map(v=>+v.toFixed(2)).join(',')).join(' ');
+      return `<g data-wire="${index}" fill="none" stroke-linejoin="round" stroke-linecap="round"><title>${a} ↔ ${b}</title>
+      <polyline points="${d}" stroke="#f7f9fa" stroke-width="4.6"/>
+      <polyline points="${d}" stroke="transparent" stroke-width="9"/>
+      <polyline class="wire" points="${d}" stroke="${color}" stroke-width="2.4"/></g>`;
+    }).join('');
   return `<g id="wires">${wires}</g>${drawing}<g id="contacts">${contacts}</g>`;
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOARD_PIN_SETS, pinByNumber, pinLayout, pinNumberLabel, isPiBoard } from '../dist/board-pins.js?v=1.13.1';
+import { BOARD_PIN_SETS, pinByNumber, pinLayout, pinNumberLabel, isPiBoard } from '../dist/board-pins.js?v=1.13.2';
 import { Circuit, PINS, activateBoardPins } from '../dist/simulator.js';
 import { CRunner, ARDUINO_HELP } from '../dist/c-runner.js';
 import { PythonRunner } from '../dist/python.js';
@@ -82,7 +82,7 @@ test('C/C++ runner supports Arduino setup/loop, LED_BUILTIN and analog functions
     log: () => {},
     onStop: () => {},
   }, { cpp: true });
-  runner.boardConstants = { LED_BUILTIN: 13, isPi: false };
+  runner.maxMillisPerTick = 1000; runner.boardConstants = { LED_BUILTIN: 13, isPi: false };
   runner.start(`void setup(){ pinMode(LED_BUILTIN, OUTPUT); analogWrite(9, 128); }\nvoid loop(){ digitalWrite(LED_BUILTIN, HIGH); int x = analogRead(A0); digitalWrite(LED_BUILTIN, LOW); delay(100); }`);
   runner.tick(0.05);
   assert.ok(configs.some(c => c.p === 13 && c.m === 'out'), 'setup configures LED_BUILTIN');
@@ -91,6 +91,20 @@ test('C/C++ runner supports Arduino setup/loop, LED_BUILTIN and analog functions
   assert.deepEqual(reads, [14]);
   assert.equal(runner.error, null);
   assert.match(ARDUINO_HELP.join(' '), /setup/);
+});
+
+test('Arduino D13/D0-D13 constants resolve when isPi is false', () => {
+  const pins = {}; const writes = [];
+  const runner = new CRunner({
+    configurePin: () => {}, setPin: (p, v) => { pins[p] = v; writes.push([p, v]); },
+    readPin: () => 0, readPinVoltage: () => 0.5, log: () => {}, onStop: () => {},
+  }, { cpp: true });
+  runner.maxMillisPerTick = 1000; runner.boardConstants = { LED_BUILTIN: 13, isPi: false };
+  runner.start(`void setup(){ pinMode(D13, OUTPUT); }\nvoid loop(){ digitalWrite(D13, HIGH); delay(10); digitalWrite(D13, LOW); }`);
+  runner.tick(0.02);
+  runner.tick(0.02);
+  assert.equal(runner.error, null, 'D13 constant is defined on non-Pi boards');
+  assert.deepEqual(writes.slice(0, 2), [[13, 1], [13, 0]], 'loop drives D13 high then low');
 });
 
 test('Arduino main() is still accepted and duplicate setup/loop functions are rejected', () => {

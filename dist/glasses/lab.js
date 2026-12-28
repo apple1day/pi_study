@@ -1,7 +1,7 @@
-import { Bench, types, validate, pattern } from './bench.js?v=1.13.1';
-import { renderBoard, boardBox, titles, colors } from './layout.js?v=1.13.1';
-import { geometry } from './parts/geometry.js?v=1.13.1';
-import { projectZip } from './archive.js?v=1.13.1';
+import { Bench, types, validate, pattern } from './bench.js?v=1.13.2';
+import { renderBoard, boardBox, titles, colors } from './layout.js?v=1.13.2';
+import { geometry } from './parts/geometry.js?v=1.13.2';
+import { projectZip } from './archive.js?v=1.13.2';
 
 const $ = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);
@@ -16,7 +16,7 @@ canvas.width=240; canvas.height=320;
 const ctx=canvas.getContext('2d'), surface=ctx.createImageData(240,320);
 const palette=['#091421','#2555ff','#19de64','#17ddfa','#ff4540','#e948df','#ffda35','#ffffff'];
 const key='pi-lab-glasses-circuit-v1';
-let kit, chips, factory, bench, code, compiled, selected=-1, pending='', scale=1;
+let kit, chips, factory, bench, code, compiled, selected=-1, pending='', scale=1.3;
 let drag=null, shot=null, warned=false;
 const revisions={}, historyStack=[];
 const picture={M:[],E:[]};
@@ -86,8 +86,21 @@ function selection() {
   $('disconnect').disabled=selected<0;
   $('undo').disabled=!historyStack.length;
   const link=bench.diagram.connections[selected];
+  $('wirecolor').hidden=selected<0;
+  for(const swatch of all('#swatches button')) pressed(swatch,selected>=0 && swatch.value===link?.[2]);
+  const picker=$('pickcolor');
+  if (selected>=0 && /^#[a-fA-F0-9]{6}$/.test(link?.[2])) picker.value=link[2];
+  for(const pin of all('[data-pin]')) pin.classList.toggle('lit',selected>=0 && (pin.dataset.pin===link?.[0] || pin.dataset.pin===link?.[1]));
   text('hint',pending?'从 '+pending+' 接到… · Esc 取消':link?link[0]+'  ↔  '+link[1]:
     '17 个元件 · '+bench.diagram.connections.length+' 根线 · 点针脚接线，点线可断开');
+}
+
+function recolorWire(color) {
+  if (selected<0) return;
+  const i=selected;
+  edit(()=>{ bench.diagram.connections[i][2]=color; });
+  selected=i; pending='';
+  selection();
 }
 
 function selectWire(i) {
@@ -262,6 +275,19 @@ function renderFrame() {
   for(const b of $('palette').children) pressed(b,Number(b.value)===ink);
 }
 
+function initWireColors() {
+  const palette=['red','orange','yellow','green','cyan','blue','purple','magenta','brown','black'];
+  const hex={red:'#dc3748',orange:'#e5870b',yellow:'#e8b60c',green:'#009269',cyan:'#069cba',blue:'#2372d2',purple:'#8056d8',magenta:'#c53899',brown:'#8a5a2b',black:'#324151'};
+  const wrap=$('swatches');
+  for(const name of palette) {
+    const b=document.createElement('button');
+    b.value=name; b.style.backgroundColor=hex[name]; b.title=name;
+    b.onclick=()=>recolorWire(name);
+    wrap.append(b);
+  }
+  $('pickcolor').onchange=e=>recolorWire(e.target.value);
+}
+
 function initHost() {
   for(const channel of ['M','E']) picture[channel]=Array.from({length:96},(_,i)=>pattern(channel==='E',i,false));
   palette.forEach((c,i)=>{
@@ -387,8 +413,19 @@ function bindBoard() {
     drag.y=Math.round(Math.max(0,Math.min(829-size.height,p.top+dy)));
     part.setAttribute('transform','translate('+drag.x+' '+drag.y+')');
   };
-  board.onpointerover=e=>{const pin=e.target.closest('[data-pin]');if(pin&&!pending)text('hint',pin.dataset.pin);};
-  board.onpointerout=e=>{if(e.target.closest('[data-pin]'))selection();};
+  board.onpointerover=e=>{
+    const pin=e.target.closest('[data-pin]'), wire=e.target.closest('[data-wire]');
+    if (pin && !pending) text('hint',pin.dataset.pin);
+    if (wire && wire.nextElementSibling) {
+      $('wires').appendChild(wire);
+      const [a,b]=bench.diagram.connections[+wire.dataset.wire];
+      for(const pin of all('[data-pin]')) if(pin.dataset.pin===a||pin.dataset.pin===b) pin.classList.add('lit');
+    }
+  };
+  board.onpointerout=e=>{
+    if(e.target.closest('[data-pin]')) selection();
+    else if(e.target.closest('[data-wire]')) selection();
+  };
   window.addEventListener('pointercancel',()=>{shutter(false);drag=null;drawCircuit();});
   window.addEventListener('pointerup',e=>{
     shutter(false);
@@ -415,7 +452,7 @@ async function boot() {
   factory=JSON.parse(kit['diagram.json']);
   chips={temple:JSON.parse(kit['temple.chip.json']),camera:JSON.parse(kit['bridgecam.chip.json'])};
   for (const name of files) $('filename').add(new Option(name,name));
-  initHost();bind();bindBoard();fit();
+  initHost();initWireColors();bind();bindBoard();fit();
   new ResizeObserver(fit).observe($('workarea'));
   let draft;
   try {draft=JSON.parse(localStorage.getItem(key));} catch {}

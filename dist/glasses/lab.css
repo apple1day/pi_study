@@ -41,6 +41,13 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(
 #tip{margin-top:.65em;padding-top:.58em;border-top:1px solid var(--line);color:#516879;font-size:.94em}
 #wiring{min-height:45px;border-top:1px solid var(--line);background:#fafcfc}
 #hint{font-family:var(--mono);font-size:12px;overflow-wrap:anywhere}
+#wirecolor{display:flex;align-items:center;gap:6px;font-size:12px;color:#48655d;background:#eef5f2;border:1px solid #cfe2d9;border-radius:8px;padding:4px 8px;margin-left:8px}
+#wirecolor[hidden]{display:none!important}
+#swatches{display:flex;gap:4px}
+#swatches button{width:19px;height:19px;padding:0;border-radius:5px;border:1px solid #00000022}
+#swatches button[aria-pressed=true]{outline:2px solid #117855;outline-offset:1px}
+#pickcolor{width:26px;height:24px;padding:0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.terminal.lit{fill:#ffd166;stroke:#8a5a00}
 #inputs{border-top:1px solid var(--line)}
 #inputs button{flex:1}
 #inputs button::before{content:"";width:7px;height:7px;display:inline-block;border-radius:50%;background:#b0bfc8;margin-right:6px}
