@@ -1,5 +1,5 @@
-import { Bench } from './bench.js?v=1.12.0';
-import { encodeFrame, streamRGB } from './stream.js?v=1.12.0';
+import { Bench } from './bench.js?v=1.13.0';
+import { encodeFrame, streamRGB } from './stream.js?v=1.13.0';
 
 // UART is one 8N1 packet at a time. Model the link floor using bytes actually
 // transferred. The JS interpreter and its scheduler are not an AVR cycle clock.

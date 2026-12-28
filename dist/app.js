@@ -1,22 +1,22 @@
-import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.12.0';
-import { PythonRunner, API_SUPPORTED } from './python.js?v=1.12.0';
-import { CRunner, C_SUBSET_HELP, ARDUINO_HELP } from './c-runner.js?v=1.12.0';
-import { LESSONS, SOURCES } from './lessons.js?v=1.12.0';
-import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.12.0';
-import { partIcon } from './part-icons.js?v=1.12.0';
-import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.12.0';
-import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.12.0';
-import { renderCameraFrame, qrTextInView } from './camera-bridge.js?v=1.12.0';
-import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.12.0';
-import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.12.0';
-import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.12.0';
-import { mechanismCommand } from './mechanism-controls.js?v=1.12.0';
-import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.12.0';
+import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.13.0';
+import { PythonRunner, API_SUPPORTED } from './python.js?v=1.13.0';
+import { CRunner, C_SUBSET_HELP, ARDUINO_HELP } from './c-runner.js?v=1.13.0';
+import { LESSONS, SOURCES } from './lessons.js?v=1.13.0';
+import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.13.0';
+import { partIcon } from './part-icons.js?v=1.13.0';
+import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.13.0';
+import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.13.0';
+import { renderCameraFrame, qrTextInView } from './camera-bridge.js?v=1.13.0';
+import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.13.0';
+import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.13.0';
+import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.13.0';
+import { mechanismCommand } from './mechanism-controls.js?v=1.13.0';
+import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.13.0';
 
-import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.12.0';
-import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.12.0';
-import { boardConnectionRows, boardGuideMarkdown } from './board-learning.js?v=1.12.0';
-import { activateBoardPins, pinLayout, pinNumberLabel, isPiBoard, pinByNumber, BOARD_PIN_SETS } from './board-pins.js?v=1.12.0';
+import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.13.0';
+import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.13.0';
+import { boardConnectionRows, boardGuideMarkdown } from './board-learning.js?v=1.13.0';
+import { activateBoardPins, pinLayout, pinNumberLabel, isPiBoard, pinByNumber, BOARD_PIN_SETS } from './board-pins.js?v=1.13.0';
 
 const $ = id => document.getElementById(id);
 const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -114,10 +114,37 @@ let benchView=project.rover?'rover':project.mechanism||lesson.scene?'practice':'
 let roverPane='drive',wiringGroup='left',wiringSelectedRow=null,wiringCacheKey='',wiringModel=null;
 let runtimeMode='program',manualAction='forward',generatedCodeBackup=null,boardPanelKey='';
 let practicePane='observe',practiceInputKey='',practiceWiringKey='',practiceWiringRows=[],sceneInputBefore=null,mechanismAction='open';
+let glassesState={photos:0,recording:false,recordStartedAt:0,recordSeconds:0,flashUntil:0};
 const circuit = new Circuit(project);
 const roverWorld = new RoverWorld(project.rover);
 const mechanismWorld = new MechanismWorld(project.mechanism);
 activateBoardPins(project.board);syncPinIndex();
+function resetGlasses(){if(glassesState.recording){glassesState.recording=false;glassesState.recordSeconds=0;}updateGlassesView();}
+function drainLipo(percent){
+  const lipo=project.components.find(c=>c.type==='lipo_battery');
+  if(lipo){const next=Math.max(0,(Number(lipo.props.level)||100)-percent);lipo.props.level=Math.round(next*10)/10;}
+}
+function updateGlassesView(){
+  document.querySelectorAll('[data-glasses-photos]').forEach(n=>{const count=glassesState.photos||0;n.textContent=`${count} 张`;n.parentElement?.classList.toggle('hidden',count<1);});
+  document.querySelectorAll('[data-glasses-rec]').forEach(n=>n.classList.toggle('hidden',!glassesState.recording));
+  document.querySelectorAll('[data-glasses-flash]').forEach(n=>n.setAttribute('opacity',Date.now()<glassesState.flashUntil?'0.9':'0'));
+  const battery=circuit.evaluate().components,cell=Object.entries(battery).find(([,v])=>v && Object.prototype.hasOwnProperty.call(v,'level')&&!Number.isNaN(Number(v.level)));
+  document.querySelectorAll('[data-lipo-level]').forEach(n=>{
+    const level=cell?Math.max(0,Math.min(100,Number(cell[1].level))):100;
+    const fill=n.getAttribute('fill')||'#8fd28f';
+    n.setAttribute('width',`${54*level/100}`);
+  });
+}
+function glassesCamCheck(){
+  const state=circuit.evaluate();
+  const cam=project.components.filter(c=>c.type==='cam_module').map(c=>({c,s:state.components[c.id]})).find(x=>x.s);
+  const sd=project.components.filter(c=>c.type==='sd_card').map(c=>({c,s:state.components[c.id]})).find(x=>x.s);
+  if(!cam)throw new Error('实验台上没有摄像头模组；从元件库拖入「OV5640 摄像头模组」。');
+  if(!cam.s.ready)throw new Error('摄像头未就绪：需要 3.3–4.2V 供电（VCC/GND），并把 SDA、SCL 分别接到两个 GPIO 引脚。');
+  if(!sd)throw new Error('实验台上没有 TF 卡存储模组；从元件库拖入「TF 卡存储模组」。');
+  if(!sd.s.mounted)throw new Error('TF 卡未就绪：需要 3.3V 供电（VCC/GND），并把 CLK、CMD、D0 分别接到 GPIO 引脚。');
+  return {cam,sd};
+}
 function buildCallbacks(){
   return {
     configurePin:(pin,mode,pull)=>{circuit.configurePin(pin,mode,pull);dirty=true;},
@@ -132,9 +159,46 @@ function buildCallbacks(){
     cameraQRText:()=>qrTextInView(roverWorld),
     showPath:path=>{roverWorld.setPath(path);dirty=true;},
     arenaStatus:text=>{roverWorld.setStatus(text);dirty=true;},
+    glassesPhoto:()=>{
+      const {cam,sd}=glassesCamCheck();
+      glassesState.photos+=1;
+      glassesState.flashUntil=Date.now()+450;
+      const used=Math.min(sd.s.freeMb,0.35+Math.round(Math.random()*2)/10);
+      sd.c.props.freeMb=Math.max(0,sd.s.freeMb-used);sd.c.props=sd.c.props;
+      drainLipo(0.02);
+      updateGlassesView();dirty=true;
+      return {name:`IMG_${String(glassesState.photos).padStart(4,'0')}.JPG`,photos:glassesState.photos};
+    },
+    glassesRecordStart:()=>{
+      glassesCamCheck();
+      if(glassesState.recording)throw new Error('已经在录像中；先停止再开始新一段。');
+      glassesState.recording=true;glassesState.recordStartedAt=Date.now();glassesState.recordSeconds=0;
+      updateGlassesView();dirty=true;
+      return {seconds:0};
+    },
+    glassesRecordStop:()=>{
+      const {sd}=glassesCamCheck();
+      if(!glassesState.recording)throw new Error('当前没有在录像。');
+      const seconds=(Date.now()-glassesState.recordStartedAt)/1000;
+      glassesState.recording=false;glassesState.recordSeconds=0;
+      const used=Math.min(sd.s.freeMb,Math.max(0.1,seconds*0.45));
+      sd.c.props.freeMb=Math.max(0,sd.s.freeMb-used);
+      drainLipo(Math.min(5,seconds*0.06));
+      updateGlassesView();dirty=true;
+      return {seconds:Math.max(0.05,seconds)};
+    },
+    glassesState:()=>{
+      const state=circuit.evaluate();
+      const cam=project.components.find(c=>c.type==='cam_module');
+      const sd=project.components.find(c=>c.type==='sd_card');
+      const lipo=project.components.find(c=>c.type==='lipo_battery');
+      const camS=cam?state.components[cam.id]:null,sdS=sd?state.components[sd.id]:null,lipoS=lipo?state.components[lipo.id]:null;
+      return {photos:glassesState.photos,recording:glassesState.recording,recordSeconds:glassesState.recording?(Date.now()-glassesState.recordStartedAt)/1000:glassesState.recordSeconds,
+        storageFreeMb:sdS&&Number.isFinite(sdS.freeMb)?Math.round(sdS.freeMb):0,batteryLevel:lipoS&&Number.isFinite(lipoS.level)?Math.round(lipoS.level):100};
+    },
     log:message=>addLog(String(message),runner&&runner.lastError?'error':'normal'),
     onLine:line=>{if(runtimeMode==='program')activeLine=line;},
-    onStop:reason=>{if(roverWorld.enabled){circuit.reset();roverWorld.leftSpeed=0;roverWorld.rightSpeed=0;if(runtimeMode==='manual'&&reason==='completed')roverWorld.setStatus('试车完成，电机已自动停止。可以继续选择方向，或修改参数再试。');}if(mechanismWorld.enabled&&reason==='error')circuit.reset();dirty=true;programState=reason==='error'?'error':reason==='completed'?'completed':'idle';if(reason==='error'&&runtimeMode==='program')activeLine=runner.lastError?.line||activeLine;}
+    onStop:reason=>{if(roverWorld.enabled){circuit.reset();roverWorld.leftSpeed=0;roverWorld.rightSpeed=0;if(runtimeMode==='manual'&&reason==='completed')roverWorld.setStatus('试车完成，电机已自动停止。可以继续选择方向，或修改参数再试。');}if(mechanismWorld.enabled&&reason==='error')circuit.reset();resetGlasses();dirty=true;programState=reason==='error'?'error':reason==='completed'?'completed':'idle';if(reason==='error'&&runtimeMode==='program')activeLine=runner.lastError?.line||activeLine;}
   };
 }
 const pythonRunner = new PythonRunner(buildCallbacks());
@@ -809,6 +873,20 @@ function componentSVG(c){
   if(c.type==='oled'){body=`<rect width="150" height="100" rx="7" fill="#406998"/><rect x="13" y="15" width="124" height="68" rx="3" fill="#142936"/><text x="75" y="42" text-anchor="middle" fill="#91c8d7" font-size="12">SSD1306</text><text x="75" y="62" text-anchor="middle" fill="#689eac" font-size="10">${s.connected?'I²C 地址 0x3C':'等待接线'}</text>`;status='本版支持接线与地址识别';}
   if(c.type==='supply_5v'){body=`<rect x="5" y="5" width="94" height="80" rx="9" fill="#477e77" stroke="#34605a" stroke-width="2"/><rect x="17" y="15" width="69" height="31" rx="4" fill="#dcece0"/><text x="51" y="37" text-anchor="middle" fill="#345c42" font-size="21" font-family="monospace">5.0V</text><text x="51" y="68" text-anchor="middle" fill="#e1eee4" font-size="12">独立舵机供电</text><path d="M99 26H112" stroke="#d97976" stroke-width="4"/><path d="M99 64H112" stroke="#809990" stroke-width="4"/>`;status=s.error?'检查供电接线':s.connected?'5V 有效 · 已共地':'P +5V / N GND';}
   if(c.type==='battery'){body=`<rect x="6" y="8" width="90" height="74" rx="9" fill="#65745b" stroke="#4b604c" stroke-width="2"/><rect x="17" y="18" width="30" height="54" rx="6" fill="#c6bd89"/><rect x="55" y="18" width="30" height="54" rx="6" fill="#d5ca95"/><text x="32" y="38" text-anchor="middle" fill="#645b36" font-size="20">+</text><text x="70" y="61" text-anchor="middle" fill="#645b36" font-size="20">−</text><path d="M96 26H112M96 64H112" stroke="#a5a37a" stroke-width="4"/><text x="51" y="96" font-size="11" text-anchor="middle" fill="#697c5e">独立 6V 电源</text>`;status=s.error?'检查电池连接':'P 正极 / N 负极';}
+  if(c.type==='cam_module'){const photoCount=glassesState?.photos||0,rec=!!glassesState?.recording;
+    body=`<rect width="170" height="110" rx="9" fill="#3d5a75" stroke="#2c4358" stroke-width="2"/><circle cx="14" cy="12" r="4" fill="#c7d3b2"/><circle cx="156" cy="98" r="4" fill="#c7d3b2"/>
+      <g data-glasses-view><rect x="14" y="38" width="142" height="62" rx="4" fill="#9fb9cf" stroke="#55718c"/><rect x="14" y="38" width="142" height="20" fill="#7fa8d0"/><path d="M14 58l24-12 18 10 30-16 34 20 36-14v22H14z" fill="#5f8868"/><path d="M96 58v42" stroke="#7a5b45" stroke-width="6"/><circle cx="96" cy="50" r="15" fill="#4e7d55"/><circle cx="45" cy="72" r="4" fill="#e8e4d2"/><rect data-glasses-flash x="14" y="38" width="142" height="62" fill="#fff" opacity="0"/></g>
+      <circle cx="26" cy="27" r="12" fill="#1b2a38" stroke="#8fb0cc" stroke-width="3"/><circle cx="26" cy="27" r="5.5" fill="#4d6f8f"/><circle cx="23" cy="24" r="2" fill="#a9c6dd"/>
+      <g data-glasses-rec class="${rec?'':'hidden'}"><circle cx="148" cy="16" r="5" fill="#e14b4b" class="rec-blink"/><text x="140" y="31" text-anchor="middle" fill="#ffb1b1" font-size="10">REC</text></g>
+      <rect data-glasses-badge x="86" y="18" width="70" height="17" rx="4" fill="#203a52" class="${photoCount>0?'':'hidden'}"/><text data-glasses-photos x="121" y="30" text-anchor="middle" fill="#cfe4f2" font-size="11">${photoCount} 张</text>
+      <text x="85" y="97" text-anchor="middle" fill="#c8d9e9" font-size="10">OV5640 · 第一视角</text>`;
+    status=s.error?s.error:s.ready?`就绪 · ${photoCount} 张照片${rec?' · 录像中':''}`:'等待供电与 SDA/SCL';}
+  if(c.type==='sd_card'){const freeMb=Number.isFinite(s.freeMb)?s.freeMb:32768;
+    body=`<rect width="170" height="100" rx="9" fill="#7d8f5e" stroke="#5d6e42" stroke-width="2"/><rect x="16" y="22" width="104" height="56" rx="6" fill="#dfd9b8" stroke="#a89f74"/><rect x="24" y="30" width="24" height="40" rx="3" fill="#b7ad7c"/><path d="M52 30v14m0 6v6m0 6v8" stroke="#a89f74" stroke-width="4"/><path d="M60 30v14m0 6v6m0 6v8M68 30v14m0 6v6m0 6v8" stroke="#a89f74" stroke-width="2"/><rect x="82" y="40" width="24" height="20" rx="3" fill="#c8bd88"/><text x="68" y="94" text-anchor="middle" fill="#f0f2dd" font-size="10">TF · ${(freeMb/1024).toFixed(1)} GB 可用</text><text x="44" y="55" text-anchor="middle" fill="#8a8a6a" font-size="10" font-family="monospace">32GB</text>`;
+    status=s.error?s.error:s.mounted?'TF 卡已挂载':'等待供电与 CLK/CMD/D0';}
+  if(c.type==='lipo_battery'){const level=Math.max(0,Math.min(100,Number(s.level)||0));
+    body=`<rect x="6" y="6" width="70" height="64" rx="10" fill="#d9b13b" stroke="#a8842a" stroke-width="2"/><rect x="79" y="26" width="12" height="24" rx="4" fill="#a8842a"/><rect data-lipo-level x="14" y="14" width="${54*level/100}" height="48" rx="6" fill="${level>30?'#8fd28f':'#e07a5f'}"/><path d="M58 14V62M14 38H58" stroke="#f3e6bd" stroke-width="2" opacity=".7"/><text x="41" y="47" text-anchor="middle" fill="#5c4a16" font-size="17" font-weight="700">${Math.round(level)}%</text><path d="M92 22H110" stroke="#d97976" stroke-width="4"/><path d="M92 54H110" stroke="#809990" stroke-width="4"/>`;
+    status=s.error?s.error:s.connected?'供电中 · 已共地':'P 正极 / N 负极 · 需共地';}
   if(c.type==='tb6612'){body=`<rect x="9" y="9" width="202" height="202" rx="9" fill="#755998" stroke="#59436f" stroke-width="2"/>${[60,100,140].map(y=>`<path d="M0 ${y}H25M195 ${y}H220" stroke="#d9bd7c" stroke-width="4"/>`).join('')}${[20,80,140,200].map(x=>`<path d="M${x} 0V22M${x} 198V220" stroke="#d9bd7c" stroke-width="4"/>`).join('')}<rect x="64" y="72" width="92" height="60" rx="3" fill="#30343c"/><text x="110" y="96" text-anchor="middle" fill="#cbd3d5" font-size="14">TB6612FNG</text><text x="110" y="117" text-anchor="middle" fill="#9ca8aa" font-size="11">DUAL H-BRIDGE</text><text x="110" y="40" text-anchor="middle" fill="#e3d7ed" font-size="12">逻辑 3.3V / 电机 6V</text><text x="110" y="165" text-anchor="middle" fill="#e3d7ed" font-size="13">A 左轮 · B 右轮</text><circle cx="110" cy="188" r="5" fill="${s.on?'#9ed9a0':'#a391b6'}"/>`;status=s.error?'检查驱动接线':s.enabled?'驱动已使能':'等待 STBY / 供电';}
   if(c.type==='dc_motor'){const direction=(s.speed||0)>=0?1:-1;body=`<path d="M0 30H18M0 70H18" stroke="#9daca1" stroke-width="3"/><rect x="15" y="15" width="60" height="70" rx="9" fill="#e6bd56" stroke="#b99843"/><rect x="66" y="21" width="30" height="59" rx="6" fill="#c2d0cd" stroke="#8eaba3"/><rect x="32" y="10" width="13" height="81" rx="3" fill="#edca71"/><path d="M96 50H112" stroke="#8eaaa0" stroke-width="5"/><circle cx="37" cy="50" r="16" fill="#fff0b8"/><g transform="rotate(${s.on?(runner.time*360*(s.speed||0))%360:0} 37 50)"><path d="M37 36V64M23 50H51" stroke="#a98b3b" stroke-width="2"/></g>${s.on?`<path d="M54 9q15 8 0 16" stroke="#5f8f6d" fill="none" stroke-width="2"/><text x="65" y="15" fill="#5f8f6d" font-size="13">${direction>0?'↻':'↺'}</text>`:''}`;status=s.error?'检查电机接线':`速度 ${Math.round((s.speed||0)*100)}%`;}
   if(c.type==='hc_sr04'){body=`<rect x="3" y="8" width="158" height="66" rx="6" fill="#477f9d" stroke="#34627b" stroke-width="2"/>${[43,121].map(x=>`<circle cx="${x}" cy="40" r="27" fill="#dce4e2" stroke="#a1b4b3" stroke-width="2"/><circle cx="${x}" cy="40" r="20" fill="#729091"/><circle cx="${x}" cy="40" r="14" fill="#94adad" stroke="#536f70" stroke-dasharray="2 2" stroke-width="3"/>`).join('')}${[16,60,104,148].map(x=>`<path d="M${x} 74V90" stroke="#c8b777" stroke-width="4"/>`).join('')}<text x="82" y="73" text-anchor="middle" fill="#deeced" font-size="10">HC-SR04</text>`;status=s.connected?`${Number(s.distanceCm).toFixed(1)} cm`:'检查 5V / TRIG / ECHO 分压';}
@@ -924,6 +1002,14 @@ function renderInspector(){
   if(c.type==='buzzer')content+=`<div class="inspector-grid" style="margin-top:10px">${property('状态','—','liveComponentState')}</div><p class="observation-copy">声音用图形状态表示，浏览器不播放音频。</p>`;
   if(c.type==='bme280')content+=`<div class="inspector-grid" style="margin-top:10px">${property('I²C 地址','0x76')}${property('连接状态','—','liveComponentState')}</div><p class="observation-copy" style="margin-top:8px">本版读取芯片 ID（0xD0 → 0x60），未实现温湿度测量与补偿驱动。</p>`;
   if(c.type==='oled')content+=`<div class="inspector-grid" style="margin-top:10px">${property('I²C 地址','0x3C')}${property('连接状态','—','liveComponentState')}</div><p class="observation-copy" style="margin-top:8px">支持接线识别和地址探测。本版未实现屏幕绘图指令。</p>`;
+  if(c.type==='cam_module'){
+    const sdC=project.components.find(p=>p.type==='sd_card');
+    const sdS=sdC&&result?.components?.[sdC.id]?result.components[sdC.id]:{};
+    const freeLabel=Number(sdS.freeMb)>=1024?`${(Number(sdS.freeMb)/1024).toFixed(1)} GB`:`${Math.round(Number(sdS.freeMb)||0)} MB`;
+    content+=`<div class="inspector-grid" style="margin-top:10px">${property('供电','—','liveComponentVoltage')}${property('状态',(glassesState?.recording?'录像中':'待机'),'liveComponentState')}</div><div class="inspector-grid" style="margin-top:8px">${property('照片数',`${glassesState?.photos||0} 张`)}${property('TF 卡剩余',freeLabel)}</div><p class="observation-copy" style="margin-top:8px">眼镜相机教学模型：接线就绪后，程序可用 pi_lab.glasses 拍照与录像。真实模组为 OV5640（500 万像素，JPEG 硬压缩）。</p>`;
+  }
+  if(c.type==='sd_card')content+=`<div class="inspector-grid" style="margin-top:10px">${property('挂载状态','—','liveComponentState')}${property('剩余容量',`${((Number(s.freeMb)||0)/1024).toFixed(1)} GB`)}</div><p class="observation-copy" style="margin-top:8px">TF 卡教学模型：照片约 0.3–0.5MB/张，录像约 0.45MB/秒。真实方案用 32GB FAT32 卡本地保存。</p>`;
+  if(c.type==='lipo_battery')content+=`<div class="inspector-grid" style="margin-top:10px">${property('电量',`${Math.round(Number(s.level)||0)}%`)}${property('状态','—','liveComponentState')}</div><p class="observation-copy" style="margin-top:8px">3.7V 锂电池教学模型：正极给摄像头独立供电、负极共地；拍照与录像会消耗电量。实物选用 300–500mAh 带保护板电池。</p>`;
   if(c.type==='supply_5v')content+=`<div class="lead-legend"><span class="lead-chip positive"><strong>P +5V</strong>接舵机 VCC</span><span class="lead-chip negative"><strong>N GND</strong>与 Pi / 舵机共地</span></div><div class="inspector-grid">${property('模型电压','5 V')}${property('连接状态','—','liveComponentState')}</div><p class="observation-copy">独立供电，不将正极并接 Pi 电源针。模型只检查连接与电压，不验证电源电流容量、舵机堵转电流或电压跌落。</p>`;
   if(c.type==='battery')content+=`<div class="lead-legend"><span class="lead-chip positive"><strong>P 正极</strong>接驱动器 VM</span><span class="lead-chip negative"><strong>N 负极</strong>与 Pi / 驱动器共地</span></div><div class="inspector-grid">${property('模型电压','6 V')}${property('连接状态','—','liveComponentState')}</div><p class="observation-copy">本课的电机电源固定为 6V。树莓派自身用独立稳压电源；不计算电池剩余电量与电机电流。</p>`;
   if(c.type==='tb6612')content+=`<div class="inspector-grid" style="margin-top:10px">${property('驱动状态','—','liveComponentState')}${property('A / B 归一化速度','—','liveDrive')}</div><p class="observation-copy">VCC=3.3V、VM=独立 6V；GND 共地且 STBY 为高才能驱动。课程将 PWMA/PWMB 接 3.3V，Motor 在 IN 方向脚输出 PWM。端子分组是教学示意，以实物模块丝印确认。</p>`;

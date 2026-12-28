@@ -4,7 +4,7 @@
  * Cooperative generators keep even a `while True: pass` program interruptible.
  */
 
-import { CAMERA_VIEW, frameLuminance, frameAverageColor, frameLineCenter, frameBlobCenter } from './camera-bridge.js?v=1.12.0';
+import { CAMERA_VIEW, frameLuminance, frameAverageColor, frameLineCenter, frameBlobCenter } from './camera-bridge.js?v=1.13.0';
 
 export const API_SUPPORTED = Object.freeze({
   title: 'Python 教学子集',
@@ -16,6 +16,7 @@ export const API_SUPPORTED = Object.freeze({
   math: ['pi、tau、e', 'sin、cos、tan、atan2、sqrt、hypot、floor、ceil、radians、degrees'],
   arena: ['pi_lab.arena：只读动态 grid、rows、cols、goal_row、goal_col、x、y、heading、row、col、cell_size', 'arena.show_path / show_path、arena.status / status；仅显示 Python 提供的路径和文字', 'pi_lab 是模拟器教学真值接口，不是实物树莓派定位、传感器或自动路径规划库'],
   camera: ['pi_lab.camera：width、height；luminance、average_color(x1,y1,x2,y2)、line_center、blob_center(r,g,b,tolerance)、qr_text', '画面来自小车场景前方的虚拟相机；line_center / blob_center 返回 0–1 归一化位置，看不到目标时返回 None', '这是教学视觉接口，不是真实图像传感器、OpenCV 或 pi_camera 库'],
+  glasses: ['pi_lab.glasses：take_photo()、start_recording()、stop_recording()、photo_count()、recording()、storage_free_mb()、battery_level()', '眼镜相机教学接口：摄像头模组与 TF 卡接线就绪后可用；拍照返回文件名，录像返回时长（秒）', '这是模拟拍摄状态机，不是真实 ESP32 摄像头驱动、SD 卡文件系统或电池管理'],
   machine: ['Pin(id, mode, pull)：IN / OUT / PULL_UP / PULL_DOWN；value()、on、off、high、low、toggle', 'PWM(pin, freq, duty_u16)：freq、duty_u16、duty（0–1023）、deinit', 'ADC(pin)：read_u16（0–65535）、read（0–4095）', '使用主板原生引脚编号：Pi 用 BCM、ESP32 用 GPIO 编号、Pico 用 GP 编号'],
   unsupported: ['def / class', '异常捕获 try / except', '回调 when_pressed', '任意 pip 包、文件、网络或操作系统访问', '列表推导式和 f-string'],
 });
@@ -571,6 +572,8 @@ export class PythonRunner {
       if (name === 'width') return CAMERA_VIEW.width;
       if (name === 'height') return CAMERA_VIEW.height;
       if (own(object.methods, name)) return object.methods[name];
+    } else if (object?.tag === 'glasses') {
+      if (own(object.methods, name)) return object.methods[name];
     } else if (object?.tag === 'arena') {
       if (own(object.methods, name)) return object.methods[name];
       return this.arenaAttribute(name);
@@ -806,6 +809,58 @@ export class PythonRunner {
     });
     return { tag: 'camera', name: 'pi_lab.camera', methods };
   }
+  glassesCall(name, fallback) {
+    if (typeof this.callbacks[name] !== 'function') this.fail('pi_lab.glasses 需要已接线的摄像头模组与 TF 卡；当前实验没有眼镜相机元件。');
+    try { return this.callbacks[name](); }
+    catch (error) { this.fail(error?.message || '眼镜相机没有准备好。'); }
+    return fallback;
+  }
+  createGlasses() {
+    const methods = Object.create(null);
+    methods.take_photo = native('glasses.take_photo', (a, k) => {
+      this.args(a, k, []);
+      const r = this.glassesCall('glassesPhoto');
+      if (!r || typeof r.name !== 'string' || !Number.isSafeInteger(r.photos) || r.photos < 1) this.fail('拍照模型没有返回有效结果。');
+      return r.name;
+    });
+    methods.start_recording = native('glasses.start_recording', (a, k) => {
+      this.args(a, k, []);
+      const r = this.glassesCall('glassesRecordStart');
+      if (!r || typeof r.seconds !== 'number') this.fail('录像模型没有返回有效结果。');
+      return r.seconds;
+    });
+    methods.stop_recording = native('glasses.stop_recording', (a, k) => {
+      this.args(a, k, []);
+      const r = this.glassesCall('glassesRecordStop');
+      if (!r || typeof r.seconds !== 'number' || r.seconds < 0) this.fail('录像模型没有返回有效结果。');
+      return Math.round(r.seconds * 10) / 10;
+    });
+    methods.photo_count = native('glasses.photo_count', (a, k) => {
+      this.args(a, k, []);
+      const s = this.glassesCall('glassesState');
+      if (!s || !Number.isSafeInteger(s.photos)) this.fail('眼镜相机状态不可用。');
+      return s.photos;
+    });
+    methods.recording = native('glasses.recording', (a, k) => {
+      this.args(a, k, []);
+      const s = this.glassesCall('glassesState');
+      if (!s || typeof s.recording !== 'boolean') this.fail('眼镜相机状态不可用。');
+      return s.recording;
+    });
+    methods.storage_free_mb = native('glasses.storage_free_mb', (a, k) => {
+      this.args(a, k, []);
+      const s = this.glassesCall('glassesState');
+      if (!s || !Number.isSafeInteger(s.storageFreeMb)) this.fail('眼镜相机状态不可用。');
+      return s.storageFreeMb;
+    });
+    methods.battery_level = native('glasses.battery_level', (a, k) => {
+      this.args(a, k, []);
+      const s = this.glassesCall('glassesState');
+      if (!s || !Number.isSafeInteger(s.batteryLevel)) this.fail('眼镜相机状态不可用。');
+      return s.batteryLevel;
+    });
+    return { tag: 'glasses', name: 'pi_lab.glasses', methods };
+  }
   createDevice(kind, args, kwargs) {
     const button = kind === 'Button', servo = kind === 'Servo';
     const names = button ? ['pin','pull_up','active_state','bounce_time','hold_time','hold_repeat'] : servo ? ['pin','initial_value','min_pulse_width','max_pulse_width','frame_width'] : kind === 'PWMLED' ? ['pin','active_high','initial_value','frequency'] : ['pin','active_high','initial_value'];
@@ -884,6 +939,7 @@ export class PythonRunner {
     });
     const arena = this.createArena();
     const camera = this.createCamera();
+    const glasses = this.createGlasses();
     const zero = Object.create(null);
     for (const kind of ['LED','PWMLED','Button','Buzzer','Servo','DigitalOutputDevice']) zero[kind]=native(kind,(a,k)=>this.createDevice(kind,a,k));
     zero.Motor = native('Motor', (a, k) => this.createMotor(a, k));
@@ -958,6 +1014,6 @@ export class PythonRunner {
         read: native('ADC.read', (a, k) => { this.args(a, k, []); return Math.round(voltage() * 4095); }),
       } };
     });
-    return {time,math:moduleObject('math',mathMembers),pi_lab:moduleObject('pi_lab',{arena,camera,show_path:arena.methods.show_path,status:arena.methods.status}),gpiozero:moduleObject('gpiozero',zero),'RPi.GPIO':moduleObject('RPi.GPIO',gpio),smbus2:moduleObject('smbus2',{SMBus}),smbus:moduleObject('smbus',{SMBus}),machine:moduleObject('machine',machine)};
+    return {time,math:moduleObject('math',mathMembers),pi_lab:moduleObject('pi_lab',{arena,camera,glasses,show_path:arena.methods.show_path,status:arena.methods.status}),gpiozero:moduleObject('gpiozero',zero),'RPi.GPIO':moduleObject('RPi.GPIO',gpio),smbus2:moduleObject('smbus2',{SMBus}),smbus:moduleObject('smbus',{SMBus}),machine:moduleObject('machine',machine)};
   }
 }

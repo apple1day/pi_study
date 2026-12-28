@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Circuit, PINS, COMPONENTS } from '../dist/simulator.js';
+import { Circuit, PINS, COMPONENTS, activateBoardPins } from '../dist/simulator.js';
 
 const part = (id, type, props = {}) => ({ id, type, x: 0, y: 0, props });
 const wire = (from, to, id = `${from}_${to}`) => ({ id, from, to, color: '#55aaff' });
@@ -552,4 +552,49 @@ test('a divider cannot silently rely on the internal pull-down as its only groun
   assert.equal(r.components.sonar.connected, false);
   assert.ok(r.diagnostics.some(d => d.code === 'HC_SR04_ECHO_DIVIDER'));
   assert.throws(() => c.readDistance(25, 24));
+});
+
+test('glasses camera, TF card and lithium battery report wiring readiness', async () => {
+  activateBoardPins('esp32');
+  try {
+    const project = {
+      components: [
+        part('cam', 'cam_module'), part('sd', 'sd_card'), part('lipo', 'lipo_battery'),
+      ],
+      wires: [
+        wire('lipo:P', 'cam:VCC'), wire('lipo:N', 'pi:16'), wire('cam:GND', 'pi:16'),
+        wire('cam:SDA', 'pi:26'), wire('cam:SCL', 'pi:29'),
+        wire('sd:VCC', 'pi:1'), wire('sd:GND', 'pi:16'),
+        wire('sd:CLK', 'pi:24'), wire('sd:CMD', 'pi:30'), wire('sd:D0', 'pi:25'),
+      ],
+    };
+    const c = new Circuit(project);
+    const out = c.evaluate();
+    assert.equal(out.components.cam.powered, true, 'camera powered by the 3.7V battery');
+    assert.equal(out.components.cam.ready, true, 'camera SDA/SCL wired to GPIOs');
+    assert.equal(out.components.sd.mounted, true, 'TF card mounted with CLK/CMD/D0 wired');
+    assert.equal(out.components.lipo.connected, true, 'battery shares ground and supplies 3.7V');
+    assert.equal(out.components.lipo.level, 100);
+    assert.equal(out.fault, false);
+  } finally { activateBoardPins('pi4b'); }
+});
+
+test('glasses camera refuses to shoot without its data bus and rejects battery onto the 3V3 rail', async () => {
+  activateBoardPins('esp32');
+  try {
+    const noBus = new Circuit({
+      components: [part('cam', 'cam_module'), part('sd', 'sd_card'), part('lipo', 'lipo_battery')],
+      wires: [wire('lipo:P', 'cam:VCC'), wire('lipo:N', 'pi:16'), wire('cam:GND', 'pi:16'), wire('cam:SDA', 'pi:26'), wire('sd:VCC', 'pi:1'), wire('sd:GND', 'pi:16'), wire('sd:CLK', 'pi:24'), wire('sd:CMD', 'pi:30'), wire('sd:D0', 'pi:25')],
+    });
+    const out = noBus.evaluate();
+    assert.equal(out.components.cam.powered, true);
+    assert.equal(out.components.cam.ready, false, 'SCL missing keeps the camera idle');
+
+    const rail = new Circuit({
+      components: [part('cam', 'cam_module'), part('lipo', 'lipo_battery')],
+      wires: [wire('lipo:P', 'pi:1'), wire('lipo:N', 'pi:16')],
+    });
+    const faulted = rail.evaluate();
+    assert.equal(faulted.fault, true, 'battery onto the 3V3 rail is an electrical fault');
+  } finally { activateBoardPins('pi4b'); }
 });

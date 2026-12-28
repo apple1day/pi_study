@@ -1,4 +1,4 @@
-import { PRACTICAL_LESSONS } from './practical-lessons.js?v=1.12.0';
+import { PRACTICAL_LESSONS } from './practical-lessons.js?v=1.13.0';
 // Pi Lab's original lessons. Pin endpoints always use physical header numbers.
 // gpiozero constructor arguments use BCM numbers, as on a real Raspberry Pi.
 
@@ -48,7 +48,7 @@ const trafficProject = { components: [], wires: [] };
   );
 });
 
-import { ROVER_LESSONS } from './rover-lessons.js?v=1.12.0';
+import { ROVER_LESSONS } from './rover-lessons.js?v=1.13.0';
 
 const CORE_LESSONS = [
   {
@@ -861,7 +861,148 @@ const BOARD_LESSONS = [
   },
 ];
 
-export const LESSONS = [...CORE_LESSONS, ...ROVER_LESSONS, ...PRACTICAL_LESSONS, ...BOARD_LESSONS];
+function glassesProject() {
+  // ESP32 眼镜相机接线：锂电池给摄像头独立供电 3.7V，TF 卡用开发板 3V3；
+  // 拍摄键接 GPIO0（低电平按下），状态指示灯接 GPIO5。
+  return {
+    components: [
+      component('cam1', 'cam_module', 640, 120),
+      component('sd1', 'sd_card', 640, 360),
+      component('lipo1', 'lipo_battery', 360, 120, { level: 100 }),
+      component('button1', 'button', 330, 380),
+      component('r1', 'resistor', 300, 560, { ohms: 330 }),
+      component('led1', 'led', 470, 560, { color: '#ff6478', vf: 1.9 }),
+    ],
+    wires: [
+      wire('g1', 'lipo1:P', 'cam1:VCC', POWER),
+      wire('g2', 'lipo1:N', 'pi:16', GROUND),
+      wire('g3', 'cam1:GND', 'pi:16', GROUND),
+      wire('g4', 'cam1:SDA', 'pi:26', DATA),
+      wire('g5', 'cam1:SCL', 'pi:29', DATA),
+      wire('g6', 'sd1:VCC', 'pi:1', POWER),
+      wire('g7', 'sd1:GND', 'pi:16', GROUND),
+      wire('g8', 'sd1:CLK', 'pi:24', SIGNAL),
+      wire('g9', 'sd1:CMD', 'pi:30', SIGNAL),
+      wire('g10', 'sd1:D0', 'pi:25', SIGNAL),
+      wire('g11', 'pi:18', 'button1:A', DATA),
+      wire('g12', 'button1:B', 'pi:16', GROUND),
+      wire('g13', 'pi:23', 'r1:A', SIGNAL),
+      wire('g14', 'r1:B', 'led1:A', SIGNAL),
+      wire('g15', 'led1:K', 'pi:16', GROUND),
+    ],
+  };
+}
+
+const GLASSES_PHOTO_PY = `from machine import Pin
+import time
+import pi_lab
+
+# ESP32 眼镜相机：GPIO0 接拍摄键（低电平按下），GPIO5 接状态指示灯
+button = Pin(0, Pin.IN, Pin.PULL_UP)
+led = Pin(5, Pin.OUT)
+last = 1
+print('眼镜相机已就绪：单击按键拍照')
+
+while True:
+    now = button.value()
+    if last == 1 and now == 0:      # 检测到按下瞬间（下降沿）
+        name = pi_lab.glasses.take_photo()
+        print('已保存照片', name, '· TF 卡剩余', pi_lab.glasses.storage_free_mb(), 'MB')
+        led.on()                    # 指示灯闪一下 = 正在拍照
+        time.sleep(0.15)
+        led.off()
+    last = now
+    time.sleep(0.02)`;
+
+const GLASSES_VIDEO_PY = `from machine import Pin
+import time
+import pi_lab
+
+# 眼镜相机状态机：长按 2 秒开始录像，录像中单击停止
+button = Pin(0, Pin.IN, Pin.PULL_UP)   # 拍摄键（低电平按下）
+led = Pin(5, Pin.OUT)                  # 指示灯：常亮 = 录像中
+recording = False
+armed = True                           # 录像中松开后，允许下一次单击停止
+pressed_at = 0
+print('长按 2 秒开始录像；录像中单击停止')
+
+while True:
+    if button.value() == 0:            # 按键被按住
+        if pressed_at == 0:
+            pressed_at = time.time()
+        if recording:
+            if armed and time.time() - pressed_at >= 0.3:   # 单击确认
+                seconds = pi_lab.glasses.stop_recording()
+                recording = False
+                led.off()
+                print('已保存录像', seconds, '秒 · 电池', pi_lab.glasses.battery_level(), '%')
+        else:
+            if time.time() - pressed_at >= 2:               # 长按 2 秒
+                pi_lab.glasses.start_recording()
+                recording = True
+                armed = False
+                led.on()
+                print('开始录像（指示灯常亮，默认不录音）')
+    else:                              # 按键松开
+        pressed_at = 0
+        if recording:
+            armed = True
+    time.sleep(0.05)`;
+
+export const GLASSES_LESSONS = [
+  {
+    id: 'glasses-photo',
+    board: 'esp32',
+    title: '眼镜相机 · 单击拍照',
+    subtitle: '按下拍摄键，第一张照片存进 TF 卡',
+    level: '入门',
+    minutes: 8,
+    concept: '可穿戴 · 按键检测 · 相机模组 · 存储',
+    goals: [
+      '按「第一视角拍照眼镜」方案搭出相机电路：电池、摄像头、TF 卡、按键、指示灯。',
+      '检测按键下降沿，完成一次单击拍照。',
+      '理解指示灯闪烁 = 正在拍照，照片保存到 TF 卡。',
+    ],
+    steps: [
+      '本课自动载入 ESP32 与整套眼镜相机接线，先看右上角「元件库」认识三个新模组。',
+      '点击运行，用鼠标按住画布上的 button1 再松开，观察取景窗闪光与照片计数。',
+      '按住不松超过 2 秒，看看长按会不会重复拍照。',
+      '把 time.sleep(0.02) 改大，观察轮询间隔对按键响应的影响。',
+    ],
+    explanation: '代码用轮询检测按键下降沿：上一次读数是 1（松开），这一次是 0（按下），就是一次有效的单击。拍摄动作由 pi_lab.glasses.take_photo() 完成——教学接口要求摄像头模组（OV5640）与 TF 卡都接线就绪，成功后照片写进 TF 卡，指示灯闪一下表示「正在拍照」。',
+    realWorld: '真实方案使用 XIAO ESP32-S3 Sense（约 21×17.8mm，集成摄像头、TF 卡槽、Type-C 与充电管理），配合 300–500mAh 电池装在镜腿里。模拟器只演示按键、指示灯与拍摄状态机，不替代真实摄像头的成像、功耗与散热测试。',
+    code: GLASSES_PHOTO_PY,
+    languages: ['python'],
+    project: glassesProject(),
+  },
+  {
+    id: 'glasses-video',
+    board: 'esp32',
+    title: '眼镜相机 · 长按录像',
+    subtitle: '长按 2 秒开录，指示灯常亮，单击停止',
+    level: '进阶',
+    minutes: 10,
+    concept: '状态机 · 长按识别 · 录像状态',
+    goals: [
+      '实现「长按 2 秒开始录像、录像中单击停止」的拍摄状态机。',
+      '区分短按（忽略）与长按（开始录像）两种按键动作。',
+      '理解指示灯常亮 = 录像中，录像默认不录音。',
+    ],
+    steps: [
+      '点击运行，按住 button1 约 3 秒再松开，观察开始录像与指示灯常亮。',
+      '录像中再单击一次 button1，观察停止录像与保存时长。',
+      '把阈值 2（长按秒数）改成 1，重新运行对比手感。',
+      '录像时看摄像头取景窗上的 REC 标记，并留意 TF 卡剩余容量与电池电量。',
+    ],
+    explanation: '这是典型的按键状态机：待机→按住计时→满 2 秒进入录像状态（指示灯常亮）→松开后武装「停止」分支→再次单击停止并保存。armed 标志防止「开始录像时按键还没松开」被误判成停止。录像时长由 pi_lab.glasses.stop_recording() 返回，教学模型按约 0.45MB/秒占用 TF 卡空间并消耗电池。',
+    realWorld: '真实固件中长按计时用毫秒级定时器而不是轮询延时；录像由摄像头连续输出 JPEG 帧再合成 MJPEG AVI 文件（Seeed 官方示例），默认关闭麦克风。第一版目标 640×480 约 10–20FPS，模拟器不生成真实视频文件。',
+    code: GLASSES_VIDEO_PY,
+    languages: ['python'],
+    project: glassesProject(),
+  },
+];
+
+export const LESSONS = [...CORE_LESSONS, ...ROVER_LESSONS, ...PRACTICAL_LESSONS, ...BOARD_LESSONS, ...GLASSES_LESSONS];
 
 export const SOURCES = [
   { title: 'GPIO Zero 舵机、Servo.value 与 RGB LED', url: 'https://gpiozero.readthedocs.io/en/stable/api_output.html#servo' },

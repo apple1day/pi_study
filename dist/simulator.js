@@ -7,13 +7,13 @@
  * by duty cycle, so the displayed voltage/current is a teaching average.
  */
 
-import { WIRING_COMPONENTS } from './extra-components.js?v=1.12.0';
-import { ROVER_COMPONENTS } from './rover-components.js?v=1.12.0';
-import { MECHANISM_COMPONENTS } from './mechanism-components.js?v=1.12.0';
-import { PINS as ACTIVE_PINS, activateBoardPins, pinByNumber } from './board-pins.js?v=1.12.0';
+import { WIRING_COMPONENTS } from './extra-components.js?v=1.13.0';
+import { ROVER_COMPONENTS } from './rover-components.js?v=1.13.0';
+import { MECHANISM_COMPONENTS } from './mechanism-components.js?v=1.13.0';
+import { PINS as ACTIVE_PINS, activateBoardPins, pinByNumber } from './board-pins.js?v=1.13.0';
 
 // Live binding: activateBoardPins() replaces the pin table when the board changes.
-export { PINS } from './board-pins.js?v=1.12.0';
+export { PINS } from './board-pins.js?v=1.13.0';
 export { activateBoardPins };
 export const pinMap = () => ACTIVE_PINS;
 
@@ -47,6 +47,14 @@ export const COMPONENTS = Object.freeze({
   oled: { label: 'SSD1306 OLED', description: 'I²C 地址默认 0x3C。此版本支持接线识别与地址扫描。', color: '#77c9ef', width: 150, height: 100,
     terminals: [terminal('VCC', '3V3', 0, 20), terminal('GND', 'GND', 0, 70), terminal('SDA', 'SDA', 150, 20), terminal('SCL', 'SCL', 150, 70)],
     defaults: { address: 0x3c, text: 'I2C OLED\n等待扫描' } },
+  cam_module: { label: 'OV5640 摄像头模组', description: '眼镜相机的 500 万像素摄像头教学模型：VCC/GND 供电（3.3V 或锂电池 3.7V），SDA/SCL 接 GPIO。支持第一视角拍照与录像演示。', color: '#5a7d9a', width: 170, height: 110,
+    terminals: [terminal('VCC', '3V3', 0, 22), terminal('GND', 'GND', 0, 80), terminal('SDA', 'SDA', 170, 22), terminal('SCL', 'SCL', 170, 80)],
+    defaults: {} },
+  sd_card: { label: 'TF 卡存储模组', description: 'MicroSD（TF）卡教学模型：VCC/GND 供电，CLK/CMD/D0 接 GPIO。照片与录像保存在这里，断开时无法拍摄。', color: '#8a9a6b', width: 170, height: 100,
+    terminals: [terminal('VCC', '3V3', 0, 20), terminal('GND', 'GND', 0, 70), terminal('CLK', 'CLK', 170, 12), terminal('CMD', 'CMD', 170, 38), terminal('D0', 'D0', 170, 78)],
+    defaults: { freeMb: 32768 } },
+  lipo_battery: { label: '3.7V 锂电池', description: '300–500mAh 聚合物锂电池教学模型：P 正极、N 负极，为摄像头等负载独立供电 3.7V；需共地。电量随拍摄与录像消耗。', color: '#d9b13b', width: 110, height: 76,
+    terminals: [terminal('P', '＋', 110, 22), terminal('N', '−', 110, 54)], defaults: { level: 100 } },
   ...WIRING_COMPONENTS,
   ...ROVER_COMPONENTS,
   ...MECHANISM_COMPONENTS,
@@ -313,7 +321,7 @@ export class Circuit {
       }
     }
     let boardFault = false;
-    const batteries = new Map(), supplies5v = new Map(), ultrasonic = new Map();
+    const batteries = new Map(), supplies5v = new Map(), ultrasonic = new Map(), lipoBatteries = new Map();
     for (const c of knownComponents.filter(c => c.type === 'battery')) {
       const voltage = Number(propsOf(c).voltage);
       const b = { id: c.id, voltage, grounded: same(`${c.id}:N`, gndRef), connected: wired(`${c.id}:P`) && wired(`${c.id}:N`), error: null };
@@ -346,6 +354,19 @@ export class Circuit {
       if(!s.grounded&&!s.error)issue('SUPPLY_5V_GROUND','独立电源 N 必须与 Pi 及舵机 GND 共地；未共地时不提供驱动。',false,'info');
       s.valid=!s.error&&s.grounded;
       if(s.valid)addSource(`${c.id}:P`,5,1,'supply_5v',c.id);
+    }
+    for (const c of knownComponents.filter(c => c.type === 'lipo_battery')) {
+      const s = { id: c.id, level: clamp(validNumber(propsOf(c).level, 100), 0, 100), grounded: same(`${c.id}:N`, gndRef), connected: wired(`${c.id}:P`) && wired(`${c.id}:N`), error: null };
+      lipoBatteries.set(c.id, s);
+      const issue = (code, message, fatal = false) => { s.error = message; diagnostic(fatal ? 'error' : 'info', code, `${c.id}：${message}`, c.id); if (fatal) boardFault = true; };
+      if (same(`${c.id}:P`, `${c.id}:N`)) issue('LIPO_SHORT', '锂电池正负极短接，已暂停输出。', true);
+      if (same(`${c.id}:P`, gndRef)) issue('LIPO_POLARITY', '锂电池正极接到了公共地，请核对 P/N。', true);
+      if (same(`${c.id}:P`, p3Ref) || same(`${c.id}:P`, p5Ref) || same(`${c.id}:N`, p3Ref)) issue('LIPO_PI_RAIL', '锂电池不可并接开发板的 3.3V/5V 电源针；只将负极与 GND 共地，正极给摄像头等独立负载供电。', true);
+      const external = knownComponents.filter(p => ['supply_5v', 'battery'].includes(p.type) && p.id !== c.id);
+      if (external.some(p => same(`${c.id}:P`, `${p.id}:P`) || same(`${c.id}:P`, `${p.id}:N`))) issue('LIPO_MULTIPLE', '独立电源之间不能直接并联正极；本模型只允许共享公共地。', true);
+      if (!s.grounded && !s.error) issue('LIPO_GROUND', '锂电池负极必须与开发板及负载 GND 共地；未共地时不提供驱动。');
+      s.valid = !s.error && s.grounded;
+      if (s.valid) addSource(`${c.id}:P`, 3.7, 1, 'lipo_battery', c.id);
     }
     for (const c of knownComponents.filter(c => c.type === 'hc_sr04')) {
       const s = { id: c.id, powered: same(`${c.id}:VCC`, p5Ref) && same(`${c.id}:GND`, gndRef), error: null };
@@ -816,6 +837,39 @@ export class Circuit {
           out.temperature = validNumber(p.temperature, 24); out.humidity = clamp(validNumber(p.humidity, 48), 0, 100); out.pressure = validNumber(p.pressure, 1013);
         } else out.text = out.on ? String(p.text || 'I2C OLED\n0x3C 已连接') : '';
         if (!out.connected) diagnostic('info', 'I2C_WIRING', `${c.id}：需 3.3V、GND、SDA 接物理3、SCL 接物理5；GPIO2/3 不应配置为数字输出。`, c.id);
+      }
+      if (c.type === 'cam_module') {
+        const supply = voltage(`${c.id}:VCC`), ground = voltage(`${c.id}:GND`);
+        out.voltage = supply !== null && ground !== null ? supply - ground : null;
+        out.powered = out.voltage !== null && out.voltage >= 3 && out.voltage <= 4.2 && same(`${c.id}:GND`, gndRef);
+        const onGpio = endpoint => ACTIVE_PINS.some(p => (p.kind === 'gpio' || p.kind === 'adc') && same(`pi:${p.physical}`, endpoint));
+        const busOk = onGpio(`${c.id}:SDA`) && onGpio(`${c.id}:SCL`) && !same(`${c.id}:SDA`, `${c.id}:SCL`);
+        out.ready = !boardFault && out.powered && busOk;
+        out.error = null;
+        if (!out.powered) diagnostic(wired(`${c.id}:VCC`) || wired(`${c.id}:GND`) ? 'error' : 'info', 'CAM_SUPPLY', `${c.id}：摄像头需 3.3–4.2V 供电（开发板 3V3 或锂电池 3.7V）并与 GND 共地。`, c.id);
+        if (out.powered && !busOk) diagnostic('info', 'CAM_BUS', `${c.id}：SDA 与 SCL 需分别接两个 GPIO 引脚。`, c.id);
+      }
+      if (c.type === 'sd_card') {
+        const supply = voltage(`${c.id}:VCC`), ground = voltage(`${c.id}:GND`);
+        out.voltage = supply !== null && ground !== null ? supply - ground : null;
+        out.powered = out.voltage !== null && out.voltage >= 3 && out.voltage <= 3.6 && same(`${c.id}:GND`, gndRef);
+        const onGpio = endpoint => ACTIVE_PINS.some(p => (p.kind === 'gpio' || p.kind === 'adc') && same(`pi:${p.physical}`, endpoint));
+        const [clk, cmd, d0] = [`${c.id}:CLK`, `${c.id}:CMD`, `${c.id}:D0`];
+        const busOk = onGpio(clk) && onGpio(cmd) && onGpio(d0) && !same(clk, cmd) && !same(clk, d0) && !same(cmd, d0);
+        out.mounted = !boardFault && out.powered && busOk;
+        out.freeMb = clamp(validNumber(p.freeMb, 32768), 0, 32768);
+        out.error = null;
+        if (!out.powered) diagnostic(wired(`${c.id}:VCC`) || wired(`${c.id}:GND`) ? 'error' : 'info', 'SD_SUPPLY', `${c.id}：TF 卡需 3.3V 供电并与 GND 共地。`, c.id);
+        if (out.powered && !busOk) diagnostic('info', 'SD_BUS', `${c.id}：CLK、CMD、D0 需分别接三个 GPIO 引脚。`, c.id);
+      }
+      if (c.type === 'lipo_battery') {
+        const state = lipoBatteries.get(c.id);
+        out.level = state ? state.level : clamp(validNumber(p.level, 100), 0, 100);
+        out.supplyVoltage = state && state.valid ? 3.7 : null;
+        out.connected = !!state && state.valid;
+        out.on = out.connected;
+        out.error = state && state.error ? state.error : null;
+        out.state = out.connected ? 'discharging' : 'idle';
       }
       if (COMPONENTS[c.type].capability === 'wiring') {
         const power = COMPONENTS[c.type].power;

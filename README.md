@@ -74,7 +74,7 @@ LED 左右端子常驻显示“＋ 阳极 A”和“− 阴极 K”；NPN 三极
 
 在顶部“主板版本”选择 4B 或 Pi 5，再打开“主板对比”。切换会停止当前程序、清除 GPIO 输出并取消待接线，保留元件、参数、导线和 `main.py`，支持撤销 / 重做与刷新恢复。再次运行可在相同实验上学习两代差异；切换课程和重置本课沿用当前主板，导出 JSON 记录 `project.board`，旧 JSON 缺省为 4B。
 
-也可以切换到 Arduino UNO、ESP32 DevKit、STM32F103C8T6（Blue Pill）或 Raspberry Pi Pico：电路实验台与排针引脚图换成对应主板，代码使用各板原生编号（Uno 的 D0–D13 / A0–A5、ESP32 与 Pico 的 GPIO / GP、Blue Pill 的 Arduino 核心映射），语言支持随主板变化（UNO / Blue Pill 用 Arduino C++，ESP32 支持 MicroPython 与 C++，Pico 用 MicroPython，树莓派支持 Python / C / C++）。第 20–23 课是四块新板的“板载 LED”入门课，无需元件和导线即可运行；非树莓派主板暂无小车 / 机械场景。
+也可以切换到 Arduino UNO、ESP32 DevKit、STM32F103C8T6（Blue Pill）或 Raspberry Pi Pico：电路实验台与排针引脚图换成对应主板，代码使用各板原生编号（Uno 的 D0–D13 / A0–A5、ESP32 与 Pico 的 GPIO / GP、Blue Pill 的 Arduino 核心映射），语言支持随主板变化（UNO / Blue Pill 用 Arduino C++，ESP32 支持 MicroPython 与 C++，Pico 用 MicroPython，树莓派支持 Python / C / C++）。第 20–23 课是四块新板的“板载 LED”入门课，无需元件和导线即可运行；第 24–25 课是 ESP32“眼镜相机”实验（单击拍照 / 长按录像状态机，含摄像头、TF 卡与锂电池元件）。非树莓派主板暂无小车 / 机械场景。
 
 两代的标准 40 针物理号、BCM 编号和 3.3V GPIO 关系保持相同，因此 LED、按钮、TB6612 小车、舵机和 I²C 课程不需要因换板而重接。实机差异包括 Pi 5 的 RP1、主板供电与接口、PWM 复用通道，以及默认 `serial0` 指向独立调试口。原版 RPi.GPIO 不能直接用于 Pi 5；本项目实机说明优先介绍 GPIO Zero + `lgpio`，旧代码可另行评估 `rpi-lgpio` 兼容层。[硬件规格](https://www.raspberrypi.com/products/raspberry-pi-5/) · [GPIO Zero 后端支持](https://gpiozero.readthedocs.io/en/stable/api_pins.html)
 

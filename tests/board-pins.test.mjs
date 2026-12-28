@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOARD_PIN_SETS, pinByNumber, pinLayout, pinNumberLabel, isPiBoard } from '../dist/board-pins.js?v=1.12.0';
+import { BOARD_PIN_SETS, pinByNumber, pinLayout, pinNumberLabel, isPiBoard } from '../dist/board-pins.js?v=1.13.0';
 import { Circuit, PINS, activateBoardPins } from '../dist/simulator.js';
 import { CRunner, ARDUINO_HELP } from '../dist/c-runner.js';
 import { PythonRunner } from '../dist/python.js';
@@ -116,11 +116,28 @@ test('Python machine module drives pins, PWM duty and ADC reads', () => {
   assert.ok(Math.abs(pins[4] - 32768 / 65535) < 1e-4, 'PWM duty_u16 maps to the output average');
 });
 
-test('the four new board lessons are self-contained, board-bound and runnable', () => {
+test('the board lessons are self-contained, board-bound and runnable', () => {
   const boardLessons = LESSONS.filter(l => l.board);
-  assert.deepEqual(boardLessons.map(l => l.id), ['uno-blink', 'esp32-blink', 'stm32-blink', 'pico-blink']);
+  assert.deepEqual(boardLessons.map(l => l.id), ['uno-blink', 'esp32-blink', 'stm32-blink', 'pico-blink', 'glasses-photo', 'glasses-video']);
   for (const lesson of boardLessons) {
     const profile = getBoardProfile(lesson.board);
+    assert.ok(profile, lesson.id + ' board profile exists');
+    if (lesson.id.startsWith('glasses-')) {
+      assert.equal(lesson.project.components.length, 6, lesson.id + ' has the six glasses components');
+      const types = lesson.project.components.map(c => c.type).sort();
+      assert.deepEqual(types, ['button', 'cam_module', 'led', 'lipo_battery', 'resistor', 'sd_card']);
+      const runner = new PythonRunner({
+        log: () => {}, configurePin: () => {}, setPin: () => {}, readPin: () => 0, readPinVoltage: () => 0.5, onStop: () => {},
+        glassesPhoto: () => ({ name: 'IMG_0001.JPG', photos: 1 }),
+        glassesRecordStart: () => ({ seconds: 0 }),
+        glassesRecordStop: () => ({ seconds: 2 }),
+        glassesState: () => ({ photos: 0, recording: false, storageFreeMb: 32768, batteryLevel: 100 }),
+      });
+      runner.start(lesson.code);
+      runner.tick(0.05);
+      assert.equal(runner.error, null, lesson.id + ' python runs');
+      continue;
+    }
     assert.deepEqual(lesson.project.components, []);
     assert.deepEqual(lesson.project.wires, []);
     assert.ok(profile.builtinLed, lesson.id + ' board has a builtin LED');

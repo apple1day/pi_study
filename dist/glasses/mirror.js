@@ -1,5 +1,5 @@
-import { FrameMeter } from './stream.js?v=1.12.0';
-import { MirrorBoard } from './mirror-board.js?v=1.12.0';
+import { FrameMeter } from './stream.js?v=1.13.0';
+import { MirrorBoard } from './mirror-board.js?v=1.13.0';
 
 const localKit = null;
 const get = id => document.getElementById(id);
