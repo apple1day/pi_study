@@ -104,3 +104,5 @@ dialog a{color:var(--green)}
  #live{font-size:1.8cqw}
  #tip{display:none}
 }
+
+header a.mirror-link{font-size:14px;color:#9ef0cf;margin:0;text-decoration:underline;text-underline-offset:4px;white-space:nowrap}

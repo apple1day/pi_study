@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>双屏实时镜像 · Pi Lab</title>
+<link rel="stylesheet" href="./mirror.css?v=1.12.0">
+</head>
+<body>
+<header><div class="head">
+  <div class="brand"><i>π</i> Pi Lab</div>
+  <span>智能眼镜实验</span>
+  <a id="circuitLink" href="./" target="_blank" rel="noopener">接线与程序</a>
+</div></header>
+<main>
+  <section class="hero">
+    <div><h1>双屏实时镜像</h1><p>选一个正在播放视频的窗口，并让本页保持可见。</p></div>
+    <div class="actions">
+      <button id="test" disabled>测试动态图 · 10 秒</button>
+      <button id="start" class="primary" disabled>选择共享屏幕</button>
+      <button id="stop" hidden>停止并清屏</button>
+    </div>
+  </section>
+  <section class="stage">
+    <div class="bar">
+      <div id="status" role="status">正在初始化电路</div>
+      <button id="size" aria-pressed="false">查看完整镜片</button>
+    </div>
+    <div id="lenses">
+      <figure>
+        <canvas width="240" height="135" id="left" aria-label="左侧镜片"></canvas>
+        <figcaption>左镜片 <span>ILI9341 &nbsp; CS D10</span></figcaption>
+      </figure>
+      <figure>
+        <canvas width="240" height="135" id="right" aria-label="右侧镜片"></canvas>
+        <figcaption>右镜片 <span>ILI9341 &nbsp; CS D8</span></figcaption>
+      </figure>
+    </div>
+    <div class="performance">
+      <div><span>双屏完成帧率</span><strong id="fps">—</strong><small>FPS</small></div>
+      <div><span>输入帧率</span><strong id="input">—</strong><small>FPS</small></div>
+      <div><span>前 10 秒平均</span><strong id="avg">—</strong><small>FPS</small></div>
+      <div><span>完成帧数</span><strong id="frames">0</strong><small>帧</small></div>
+    </div>
+    <progress value="0" max="10" aria-label="十秒采样进度"></progress>
+    <p id="detail" aria-live="polite">每帧都写入左右两块模拟屏的显存。默认放大显示画面区域。</p>
+  </section>
+  <section class="settings">
+    <div>
+      <label for="route">显示路径</label>
+      <select id="route">
+        <option value="rgb">双屏直写 · 240 × 135</option>
+        <option value="uno">UNO 串口模型 · 12 × 8</option>
+      </select>
+    </div>
+    <div>
+      <label for="speed">输入目标</label>
+      <select id="speed">
+        <option value="60">60 FPS</option><option value="30">30 FPS</option><option value="16">16 FPS</option>
+      </select>
+    </div>
+    <div>
+      <label for="usb">模拟供电</label>
+      <select id="usb">
+        <option value="usbL">左侧 Type-C</option>
+        <option value="usbR">右侧 Type-C</option>
+      </select>
+    </div>
+  </section>
+  <p id="explain"></p>
+  <p class="private">画面只在本页处理，不传到服务器或 Wokwi，不录音、不存图。结束共享会清空两块镜片。</p>
+  <details>
+    <summary>帧率怎么算？</summary>
+    <p>双屏完成帧率按最近两秒内同时写完左右显存、并提交到两块画布的图像计数。一对镜片算一帧，不代表物理屏幕扫描次数。输入帧率按浏览器交付的新视频帧或动态测试图计数。静止画面、隐藏标签页或电脑负载会影响读数。</p>
+    <p>开始有画面后测量前 10 秒。实时共享在测速完成后继续，内置动态图使用 1280 × 720 画布视频流，十秒后自动停止。切换后台会中断本次 10 秒统计，回到前台后从头测量。只保留最新输入，处理不完的旧帧会被跳过。</p>
+    <p>两条路径使用相同的电路与 ILI9341 模型。串口路径运行 Pi Lab 的教学解释器，按 9600 波特传入 97 字节，等待双屏写完才取下一帧。浏览器不按 AVR 指令周期运行。若要测试 Wokwi 的仿真速度，请用 <a href="https://github.com/apple1day/pi_study/tree/main/tools/wokwi-screen" target="_blank" rel="noopener">VS Code 串口桥</a>。</p>
+  </details>
+</main>
+<script type="module" src="./mirror.js?v=1.12.0"></script>
+</body></html>

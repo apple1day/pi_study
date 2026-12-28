@@ -24,6 +24,7 @@ new Script(script); // detect unhandled imports, name collisions and invalid syn
 const html = read('index.html')
   .replace(/<link rel="stylesheet"[^>]+>/, () => '<style>' + read('lab.css') + '</style>')
   .replace(/<script type="module"[^>]+><\/script>/, () => '<script>\n' + script + '\n</script>')
+  .replace('href="./mirror.html"', 'href="./Pi-Lab-Mirror.html"')
   .replace('href="../" title="返回实验台"', 'href="https://github.com/apple1day/pi_study/tree/main/dist/glasses" target="_blank" rel="noopener" title="查看仓库"');
 if (!html.includes(script) || html.includes('rel="stylesheet"')) throw Error('Offline bundle is incomplete');
 
@@ -31,3 +32,24 @@ mkdirSync(out, { recursive: true });
 writeFileSync(new URL('Pi-Lab-Circuit.html', out), html);
 writeFileSync(new URL('Pi-Lab-Glasses-Wokwi.zip', out), Buffer.from(await projectZip(files).arrayBuffer()));
 console.log('Built build/glasses/Pi-Lab-Circuit.html and Pi-Lab-Glasses-Wokwi.zip');
+
+// Same Bench and ILI9341 models, also usable from a single offline page.
+const circuit = JSON.stringify({
+  diagram: JSON.parse(files['diagram.json']),
+  sketch: files['sketch.ino'],
+  chips: { temple: JSON.parse(files['temple.chip.json']), camera: JSON.parse(files['bridgecam.chip.json']) }
+}).replaceAll('<', '\\u003c');
+const mirrorModules = ['../c-runner','parts/geometry','tft','bench','stream','mirror-board','mirror'];
+const mirrorBody = mirrorModules.map(name => read(name+'.js')
+  .replace(/^import .*;\s*$/gm, '').replace(/^export /gm, '')).join('\n');
+if (!mirrorBody.includes('const localKit = null;') || /<\/script/i.test(mirrorBody)) throw Error('Unexpected mirror source');
+const mirrorScript = '(()=>{\n"use strict";\n'+
+  mirrorBody.replace('const localKit = null;', ()=>'const localKit = '+circuit+';')+'\n})();';
+new Script(mirrorScript);
+const mirrorPage = read('mirror.html')
+  .replace(/<link rel="stylesheet"[^>]+>/, () => '<style>'+read('mirror.css')+'</style>')
+  .replace(/<script type="module"[^>]+><\/script>/, () => '<script>\n'+mirrorScript+'\n</script>')
+  .replace('href="./"', 'href="./Pi-Lab-Circuit.html"');
+if (!mirrorPage.includes(mirrorScript) || mirrorPage.includes('rel="stylesheet"')) throw Error('Incomplete mirror bundle');
+writeFileSync(new URL('Pi-Lab-Mirror.html', out), mirrorPage);
+console.log('Built build/glasses/Pi-Lab-Mirror.html');

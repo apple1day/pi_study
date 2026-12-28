@@ -4,6 +4,15 @@
 
 ## 智能眼镜模拟器
 
+### 双屏实时镜像
+
+- 运行 `node --test tests/glasses-{stream,mirror}.test.mjs`（Bash）与 `(cd tools/wokwi-screen && python3 -B -m unittest -v test_bridge.py)`。覆盖像素编码、显存、断线、串口等待、通道回执、计时、复位和模拟串口。后者使用测试替身，不连接 Wokwi。
+- 在桌面 Chrome 用“测试动态图”分别运行直写和串口模式。十秒后检查两块画布清空，平均值等于样本帧数除以十。手工验证取消、窗口授权、停止共享、切到后台后重新采样。浏览器每次共享都需要手工选择源。
+- 运行 `node scripts/wokwi-fps.mjs > /tmp/glasses-fps.ino`，在[在线电路](https://wokwi.com/projects/484466429786957825)的临时副本替换 sketch.ino，保留 Display.h 和原接线。固件预热一帧，随后全屏重绘 8 帧、局部更新 24 帧。在串口看 FULL 和 PARTIAL 的毫秒数。该测试预置解码后的图像，保留 50 ms 轮询，未传输桌面图像。
+- 2026-12-28 的一次 Wokwi 网页测试中，全屏 7067 ms、局部 6793 ms，分别为每仿真秒 1.13 和 3.53 帧。根据串口 MODE 输出在电脑上的出现时间估计，全屏 8 个间隔约 34.34 秒，局部 23 个间隔约 33.85 秒，即约 0.23 和 0.68 FPS。输出轮询和仿真速度会影响估计值。真实投屏须在本机授权后另测。
+
+### 电路回归
+
 运行 `node --test tests/glasses-hardware.test.mjs`。测试加载原始接线与 Arduino 程序，依据屏幕 RAM、SPI 接收字节、ADC、时钟和 LED 电流断言。旧外观演示保留在 `concept.html`，仍由 `tests/glasses.test.mjs` 单独覆盖。
 
 1. 从首页进入电路，拔掉右屏 CS，确认右屏为 0 B，左屏继续刷新。撤销后检查两屏恢复。再拆除相机 CLK，对照按住快门时的像素计数。

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Pi Lab · Wokwi 本机投屏</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d1b22;color:#eef7fc;font:16px/1.55 system-ui,sans-serif}
+main{max-width:640px;margin:4vh auto;padding:20px}small{letter-spacing:.12em;color:#8cebc1}
+h1{margin:.3em 0;font-size:25px}p{color:#aec2ce}button{margin:6px 6px 6px 0;background:#275065;border:0;padding:12px;color:inherit;font:inherit;font-weight:600;border-radius:9px;cursor:pointer}
+#choose{background:#8cebc1;color:#102632}button:disabled{opacity:.4;cursor:default}
+section{background:#182e38;padding:16px;border-radius:14px;margin:1em 0}
+canvas{width:min(100%,360px);display:block;background:#000;margin:1em auto;image-rendering:pixelated}
+output{font-variant-numeric:tabular-nums;display:block;color:#8cebc1;font-size:25px}#status{color:#ffd18d}
+</style>
+<main>
+<small>PI LAB / UNO · RFC2217</small>
+<h1>Wokwi 双镜片投屏</h1>
+<p>请让 VS Code 仿真页与本页并排可见，等两屏出现 PC MIRROR。先跑测试图，再选择单独窗口。只将 12 × 8 的八色像素发给本机串口桥，无音频。</p>
+<button id="choose">选择共享窗口</button><button id="sample">测试图</button><button id="stop" disabled>停止</button>
+<div role="status" id="status">等候操作</div>
+<section>
+<output id="rate">— FPS</output>
+<div id="stats">双屏写完后计一帧</div>
+<canvas width="12" height="8" id="pixels" aria-label="最近发送的测试帧"></canvas>
+<video id="source" hidden autoplay muted playsinline></video>
+<div>上图为发送预览。FPS 按固件回执与本机实际经过的时间计算。</div>
+</section>
+<p>停止会结束共享并清空本地预览，Wokwi 仍可能保留最后一帧。退出仿真以清除镜片内容。</p>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const video = $('source'), canvas = $('pixels'), ctx = canvas.getContext('2d', {willReadFrequently:true});
+const choose = $('choose'), sample = $('sample'), stop = $('stop');
+let session;
+function stats(s) {
+  const sec = ((s.end ?? performance.now()) - s.start) / 1000;
+  $('rate').textContent = (sec > 0 ? (s.done / sec).toFixed(2) : '—') + ' FPS';
+  $('stats').textContent = s.done + ' 帧已确认 · ' + sec.toFixed(1) + ' 秒 · 最近往返 ' + s.ms + ' ms';
+}
+function finish(s, text) {
+  if (!s || session !== s) return;
+  session = null;
+  if (s.start != null) { s.end = performance.now(); stats(s); }
+  clearInterval(s.timer);
+  if (s.callback != null) video.cancelVideoFrameCallback(s.callback);
+  s.stream?.getTracks().forEach(track => track.stop());
+  video.srcObject = null;
+  ctx.clearRect(0,0,12,8);
+  $('status').textContent = text;
+  choose.disabled = sample.disabled = false;
+  stop.disabled = true;
+}
+function encode(s) {
+  if (s.stream) ctx.drawImage(video,0,0,12,8);
+  const image = ctx.getImageData(0,0,12,8), a = image.data;
+  let packet = 'M';
+  for (let i=0; i<96; i++) {
+    const j = i*4;
+    const value = s.stream ? ((a[j]>>7)*4 + (a[j+1]>>7)*2 + (a[j+2]>>7)) : ((i%12+s.done)%8);
+    packet += value;
+    a[j] = value&4 ? 255 : 0;
+    a[j+1] = value&2 ? 255 : 0;
+    a[j+2] = value&1 ? 255 : 0;
+    a[j+3] = 255;
+  }
+  ctx.putImageData(image,0,0);
+  return packet;
+}
+async function frame(s) {
+  if (session !== s) return;
+  const t = performance.now();
+  try {
+    const response = await fetch('/frame', {method:'POST', headers:{'Content-Type':'application/octet-stream'}, body:encode(s)});
+    if (session !== s) return;
+    if (response.status === 409) return finish(s,'串口正忙，请等上一帧结束后重试。');
+    if (response.status !== 204) return finish(s,'未收到主屏回执，请检查 USB L、VIDEO、EXT 和固件版本，再重启仿真与桥接。');
+    s.done++;
+    s.ms = Math.round(performance.now()-t);
+    stats(s);
+    schedule(s);
+  } catch {
+    finish(s,'采样或本地通信失败，请检查屏幕共享及串口桥。');
+  }
+}
+function schedule(s) {
+  if (s.stream && video.requestVideoFrameCallback) {
+    s.callback = video.requestVideoFrameCallback(() => frame(s));
+  } else requestAnimationFrame(() => frame(s));
+}
+async function begin(capture) {
+  if (session) return;
+  const s = session = {done:0, ms:'—'};
+  choose.disabled = sample.disabled = true;
+  stop.disabled = false;
+  if (capture) {
+    if (!navigator.mediaDevices?.getDisplayMedia) return finish(s,'请用支持屏幕共享的浏览器打开本机 HTTP 地址。');
+    $('status').textContent = '请在浏览器中选择允许共享的窗口。';
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({video:true, audio:false});
+      if (session !== s) { stream.getTracks().forEach(track => track.stop()); return; }
+      s.stream = stream;
+      stream.getVideoTracks()[0].onended = () => finish(s,'共享已结束');
+      video.srcObject = stream;
+      await video.play();
+    } catch {
+      return finish(s,'未开始共享。请检查浏览器或系统录屏权限，也可以改跑测试图。');
+    }
+  }
+  if (session !== s) return;
+  $('status').textContent = (capture ? '正在共享' : '正在发送测试图') + ' · 等待双屏回执';
+  s.start = performance.now();
+  stats(s);
+  s.timer = setInterval(() => stats(s), 500);
+  schedule(s);
+}
+choose.onclick = () => begin(true);
+sample.onclick = () => begin(false);
+stop.onclick = () => finish(session,'已停止');
+window.addEventListener('pagehide',() => finish(session,'已停止'));
+</script>
+</html>

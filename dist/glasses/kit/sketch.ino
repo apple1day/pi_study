@@ -54,23 +54,27 @@ void loop() {
     if (previous != mode || previousFrame != generation ||
         previousTest != test || (mode == 5 && lastExposure != exposure)) {
       report(mode, left, right, exposure);
-      for (eye = 0; eye < 2; eye++) {
-        cs = 10;
-        if (eye == 1) cs = 8;
-        box(cs, 0, 0, 240, 320, 0);
-        if (mode == 1 || mode == 2) {
-          if (mode == 1) label(cs, 18, 22, 3, green, "MONO HUD");
-          else label(cs, 18, 22, 3, green, "CHARGING");
-          box(cs, 18, 60, 204, 2, green);
-          label(cs, 18, 86, 5, green, "200 m");
-          label(cs, 18, 145, 3, green, "TURN RIGHT");
-          box(cs, 28, 187, 10, 45, green);
-          box(cs, 28, 187, 142, 10, green);
-          for (i = 0; i < 5; i++) box(cs, 149 + i * 8, 172 + i * 4, 8, 40 - i * 8, green);
+      // Only the 12 x 8 pixel region changes during continuous video.
+      if (previous != mode) {
+        lastL = -1;
+        for (eye = 0; eye < 2; eye++) {
+          cs = 10;
+          if (eye == 1) cs = 8;
+          box(cs, 0, 0, 240, 320, 0);
+          if (mode == 1 || mode == 2) {
+            if (mode == 1) label(cs, 18, 22, 3, green, "MONO HUD");
+            else label(cs, 18, 22, 3, green, "CHARGING");
+            box(cs, 18, 60, 204, 2, green);
+            label(cs, 18, 86, 5, green, "200 m");
+            label(cs, 18, 145, 3, green, "TURN RIGHT");
+            box(cs, 28, 187, 10, 45, green);
+            box(cs, 28, 187, 142, 10, green);
+            for (i = 0; i < 5; i++) box(cs, 149 + i * 8, 172 + i * 4, 8, 40 - i * 8, green);
+          }
+          if (mode == 3) label(cs, 18, 22, 3, white, "PC MIRROR");
+          if (mode == 4) label(cs, 18, 22, 3, white, "PC EXTEND");
+          if (mode == 5) label(cs, 18, 22, 3, green, "CAM 12x8");
         }
-        if (mode == 3) label(cs, 18, 22, 3, white, "PC MIRROR");
-        if (mode == 4) label(cs, 18, 22, 3, white, "PC EXTEND");
-        if (mode == 5) label(cs, 18, 22, 3, green, "CAM 12x8");
       }
 
       if (mode >= 3) {
@@ -99,7 +103,6 @@ void loop() {
       previousFrame = generation;
       previousTest = test;
       lastExposure = exposure;
-      lastL = -1;
     }
 
     if (mode != 0 && (lastL != left || lastR != right)) {
@@ -115,6 +118,7 @@ void loop() {
       lastL = left;
       lastR = right;
     }
+    if (mode == 3 || mode == 4) frameDone(extend);
     delay(50);
   }
 }

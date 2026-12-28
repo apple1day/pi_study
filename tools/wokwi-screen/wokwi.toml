@@ -1,0 +1,13 @@
+[wokwi]
+version = 1
+firmware = "build/glasses.ino.hex"
+elf = "build/glasses.ino.elf"
+rfc2217ServerPort = 4000
+
+[[chip]]
+name = "temple"
+binary = "temple.chip.wasm"
+
+[[chip]]
+name = "bridgecam"
+binary = "bridgecam.chip.wasm"

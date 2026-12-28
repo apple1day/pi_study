@@ -1,7 +1,7 @@
 // Circuit and firmware share the same diagram.json, pin names and sketch.ino as the Wokwi kit.
-import { CRunner } from '../c-runner.js?v=1.11.0';
-import { TFT, driver } from './tft.js?v=1.11.0';
-import { geometry } from './parts/geometry.js?v=1.11.0';
+import { CRunner } from '../c-runner.js?v=1.12.0';
+import { TFT, driver } from './tft.js?v=1.12.0';
+import { geometry } from './parts/geometry.js?v=1.12.0';
 
 export const kinds = {
   'wokwi-arduino-uno':'uno', 'wokwi-ili9341':'ili9341', 'wokwi-slide-switch':'switch',
@@ -117,7 +117,7 @@ export class Bench {
     this.runner?.stop();
     this.cells={L:{charge:818,set:-1},R:{charge:818,set:-1}};
     this.logs=[]; this.traces=[]; this.sent=0; this.accepted={L:0,R:0};
-    this.frames=[null,null]; this.pending=[]; this.generation=0;
+    this.frames=[null,null]; this.pendingAck=[null,null]; this.finished=[0,0]; this.pending=[]; this.generation=0;
     this.cameraIndex=96; this.pixelCount=0; this.camExposure=0;
     this.nextSample=0.1; this.runner=null;
     this.screens.L.reset(); this.screens.R.reset();
@@ -273,11 +273,24 @@ export class Bench {
       receiveFrame:()=>{
         if (this.port && this.pending.length) {
           const [,channel,frame]=this.pending.shift();
-          this.frames[channel==='M'?0:1]=frame;
+          const index=channel==='M'?0:1;
+          this.frames[index]=frame;
+          this.pendingAck[index]=[this.screens.L.revision,this.screens.R.revision];
           this.log('RX '+channel+' · 96 px');
           this.generation=(this.generation+1)%1000;
         }
         return this.generation;
+      },
+      // Count both completed 96-block TFT writes, never queue insertions.
+      frameDone:index=>{
+        const start=this.pendingAck[index];
+        if (!start) return;
+        this.pendingAck[index]=null;
+        if (sides.every((side,i)=>this.screens[side].visible &&
+            this.screens[side].revision-start[i]>=96*17*17)) {
+          this.finished[index]++;
+          this.log('FRAME_DONE '+(index?'E':'M'));
+        }
       },
       framePixel:(display,index,test)=>{
         if (display<0 || display>1 || index<0 || index>=96) return 0;

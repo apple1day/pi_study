@@ -8,7 +8,7 @@ static char frames[2][96];
 static char pendingFrame[96];
 static int stream = -1, cursor = 0;
 static int version = 0;
-static bool validFrame[2];
+static bool validFrame[2], pendingAck[2];
 
 inline void startPort() { Serial.begin(9600); }
 inline int receiveFrame() {
@@ -22,6 +22,7 @@ inline int receiveFrame() {
       if (cursor == 96) {
         memcpy(frames[stream], pendingFrame, 96);
         validFrame[stream] = true;
+        pendingAck[stream] = true;
         version = (version + 1) % 1000;
         stream = -1;
       }
@@ -44,4 +45,12 @@ inline void report(int mode, int left, int right, int exposure) {
   Serial.print(F("  A0=")); Serial.print(left);
   Serial.print(F("  A1=")); Serial.print(right);
   Serial.print(F("  A2=")); Serial.println(exposure);
+}
+
+// Stop-and-wait host protocol. Acknowledge only the channel actually drawn.
+// This confirms completed SPI writes, not physical LCD scanout.
+inline void frameDone(int screen) {
+  if (screen < 0 || screen > 1 || !pendingAck[screen]) return;
+  pendingAck[screen] = false;
+  Serial.println(screen ? F("FRAME_DONE E") : F("FRAME_DONE M"));
 }
