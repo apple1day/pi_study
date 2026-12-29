@@ -1,4 +1,4 @@
-// Electrical and software prerequisites for the two Sense lessons.
+// Electrical and software prerequisites for both Sense storage presets.
 // The solver supplies real net membership. Interface groups model factory
 // connectors, not a single wire capable of carrying the whole bus.
 export function senseModel({ pins, board, parts, endpoints, same, wired, propsOf,
@@ -97,7 +97,7 @@ export function senseModel({ pins, board, parts, endpoints, same, wired, propsOf
   // Validate the dedicated forward LED, not an arbitrary lit LED elsewhere.
   function indicator(outputs) {
     if (!sense) return false;
-    const ledPin = 'pi:'+pins.find(p=>p.num===2).physical;
+    const ledPin = 'pi:'+pins.find(p=>p.num===4).physical;
     return partsOf('led').some(led=>outputs[led.id]?.on && same(led.id+':K',gndRef) &&
       partsOf('resistor').some(r=>Number(propsOf(r).ohms)>=220 &&
         [['A','B'],['B','A']].some(([a,b])=>pair(ledPin,r.id+':'+a) && pair(led.id+':A',r.id+':'+b))));

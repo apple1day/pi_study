@@ -1,23 +1,24 @@
-import { Capture } from './capture.js?v=1.13.3';
-import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.13.3';
-import { PythonRunner, API_SUPPORTED } from './python.js?v=1.13.3';
-import { CRunner, C_SUBSET_HELP, ARDUINO_HELP } from './c-runner.js?v=1.13.3';
-import { LESSONS, SOURCES } from './lessons.js?v=1.13.3';
-import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.13.3';
-import { partIcon } from './part-icons.js?v=1.13.3';
-import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.13.3';
-import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.13.3';
-import { renderCameraFrame, qrTextInView } from './camera-bridge.js?v=1.13.3';
-import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.13.3';
-import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.13.3';
-import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.13.3';
-import { mechanismCommand } from './mechanism-controls.js?v=1.13.3';
-import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.13.3';
+import { CAMERA_ID, cameraMode, cameraPanel, migrateCameraDrafts, switchCameraMedia, wiringImage } from './camera-lesson.js?v=1.14.0';
+import { Capture, cameraJournal } from './capture.js?v=1.14.0';
+import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.14.0';
+import { PythonRunner, API_SUPPORTED } from './python.js?v=1.14.0';
+import { CRunner, C_SUBSET_HELP, ARDUINO_HELP } from './c-runner.js?v=1.14.0';
+import { LESSONS, SOURCES } from './lessons.js?v=1.14.0';
+import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.14.0';
+import { partIcon } from './part-icons.js?v=1.14.0';
+import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.14.0';
+import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.14.0';
+import { renderCameraFrame, qrTextInView } from './camera-bridge.js?v=1.14.0';
+import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.14.0';
+import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.14.0';
+import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.14.0';
+import { mechanismCommand } from './mechanism-controls.js?v=1.14.0';
+import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.14.0';
 
-import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.13.3';
-import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.13.3';
-import { boardConnectionRows, boardGuideMarkdown } from './board-learning.js?v=1.13.3';
-import { activateBoardPins, pinLayout, pinNumberLabel, isPiBoard, pinByNumber, BOARD_PIN_SETS } from './board-pins.js?v=1.13.3';
+import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.14.0';
+import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.14.0';
+import { boardConnectionRows, boardGuideMarkdown } from './board-learning.js?v=1.14.0';
+import { activateBoardPins, pinLayout, pinNumberLabel, isPiBoard, pinByNumber, BOARD_PIN_SETS } from './board-pins.js?v=1.14.0';
 
 const $ = id => document.getElementById(id);
 const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -114,15 +115,9 @@ let persistenceAvailable = true;
 try { const saved=JSON.parse(localStorage.getItem(STORAGE)||'null'); if(saved&&typeof saved==='object'&&saved.drafts&&Array.isArray(saved.completed))stored=saved; } catch { /* A corrupt local draft does not prevent opening the lab. */ }
 if(!Array.isArray(stored.experiments))stored.experiments=[];
 if(!stored.ui||typeof stored.ui!=='object')stored.ui={};
-// Keep old DevKit drafts recoverable without reinterpreting their physical pins.
-for(const id of ['glasses-photo','glasses-video']){
-  const old=stored.drafts[id];
-  if(!Array.isArray(old?.project?.wires))continue;
-  if(old?.project?.board==='esp32' && old.project.wires.some(w=>[w?.from,w?.to].some(t=>/:SDA$|:SCL$|^pi:(24|25)$/.test(t)))){
-    (stored.legacyGlasses??={})[id]=old;
-    delete stored.drafts[id];
-  }
-}
+migrateCameraDrafts(stored);
+const requestedLesson=new URLSearchParams(location.search).get('lesson');
+if ([CAMERA_ID,'glasses-video'].includes(requestedLesson)) stored.current=CAMERA_ID;
 let lesson = examples.get(stored.current)||LESSONS[0];
 let preferredBoard='pi4b';try{preferredBoard=normalizeBoardId(stored.preferredBoard);}catch{/* Older or corrupt preferences use Pi 4B. */}
 let project = {...clone(lesson.project),board:lesson.board||preferredBoard}, source = lesson.code;
@@ -137,17 +132,20 @@ let simpleView=!!stored.ui.simpleView,simplePinCache=null,simplePinKey='';
 let theme=stored.ui.theme||(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
 const DARK_PALETTE={'#102118':'#24483a','#0e241f':'#1c382e','#12302a':'#2b4d3f','#172b20':'#26433a','#273932':'#37574b','#14291c':'#234437','#1b3022':'#2a4a38','#1b3024':'#2a4a38','#1c3023':'#2b4b39','#1d2c22':'#2c4737','#263c2d':'#35594a','#263d31':'#35594a','#263f2d':'#35594a','#283f30':'#37574b','#293e32':'#38584c','#2c4935':'#3b634a','#0b5f38':'#128a52','#0f7a48':'#129a5c','#2a633d':'#3d7f52','#347b4d':'#479967','#367746':'#479967','#57915d':'#6aa972','#3e5145':'#52705f','#3f5744':'#52705f','#425c4b':'#5f8069','#425e4d':'#5f8069','#465e4d':'#5f8069','#496451':'#64846f','#4d6255':'#6a8775','#536c5c':'#6f8f7a','#5b7761':'#74957c','#607866':'#7c9484','#647867':'#7c9484','#698273':'#7fa08e','#6a7e6d':'#7c9484','#6c806b':'#7c9484','#71877a':'#8aa396','#748979':'#8aa396','#6a6250':'#7f7661','#907b62':'#a58e74','#0e141b':'#1e2730','#141f26':'#22323c','#15171f':'#23262f','#16232b':'#24343e','#18222c':'#273540','#1e3038':'#2e4751','#21242e':'#323540','#24313a':'#354552','#272c31':'#3a4148','#3d4348':'#556069','#4a5d66':'#5f7a86','#5a626a':'#72808a','#5c636b':'#72808a','#0b5c86':'#1272a6','#084a6c':'#0f6391','#1f4482':'#2a5aa8','#246f9d':'#2f87ba','#2a5aa8':'#3574c4','#829883':'#93ad94','#8ca192':'#9db8a4','#8cc781':'#9ed491','#8ea58e':'#9db8a4','#9bc783':'#9ed491','#a7a78d':'#b8b89e','#b8a36b':'#c3ad72','#baa76c':'#c3ad72','#c9cd87':'#d2d691','#df8581':'#e59895','#e0cb68':'#e6d57a','#eef4f0':'#2a3a33','#2c5240':'#b9d4c4','#345043':'#cfe0d5','#4a6856':'#a9c4b2','#567966':'#8fb6a0','#789380':'#9fc0ab','#c1d9c5':'#b9d4c4','#bdcba9':'#9fb893','#dbffe9':'#c9f2d8','#d8e9dd':'#cfe6d7','#9fb4a6':'#8fb6a0','#dce4d9':'#c9dccd','#e3d7ed':'#cdb9dd','#fff0b8':'#f0dfa0','#f5f6e9':'#dce4cf','#f3f0dc':'#dcd6c0','#edca71':'#e8c76f','#d9bd7c':'#d4b977','#c8d7ba':'#a9c39a','#c7d3b2':'#a5b893','#c5cabb':'#a9b0a0','#879b8f':'#7f988a','#8d9e90':'#7f9589','#645b36':'#6e643c','#4c683c':'#577a45','#5f8f6d':'#6fa37d','#8eb7c5':'#7fabbc','#2d6a9f':'#4a86b8','#267a53':'#2f9163','#879389':'#7f9589','#ddcba4':'#cbb58a','#b7a078':'#a08a62','#d38439':'#d18a44','#866142':'#8a6849','#b3a054':'#b09d50','#2d8c5f':'#35a872','#1b8b61':'#2aa573'};
 function themeApply(s){return theme==='dark'?String(s).replace(/#[0-9a-f]{6}/gi,m=>DARK_PALETTE[m.toLowerCase()]||m):s;}
-let benchView=project.rover?'rover':project.mechanism||lesson.scene?'practice':'circuit',roverEditMode='observe';
+const cameraActive=()=>lesson.id===CAMERA_ID&&project.board==='xiao_s3';
+let benchView=cameraActive()?'camera':project.rover?'rover':project.mechanism||lesson.scene?'practice':'circuit',roverEditMode='observe';
 let roverPane='drive',wiringGroup='left',wiringSelectedRow=null,wiringCacheKey='',wiringModel=null;
 let runtimeMode='program',manualAction='forward',generatedCodeBackup=null,boardPanelKey='';
 let practicePane='observe',practiceInputKey='',practiceWiringKey='',practiceWiringRows=[],sceneInputBefore=null,mechanismAction='open';
 const circuit = new Circuit(project);
 const glassesState = new Capture(circuit);
+let cameraNotice='',cameraDownAt=0;
+const drawCamera=cameraPanel({redraw:renderCamera,changeMedia:changeCameraMedia,locate:locateCamera,endpointName});
 const roverWorld = new RoverWorld(project.rover);
 const mechanismWorld = new MechanismWorld(project.mechanism);
 activateBoardPins(project.board);syncPinIndex();
 function resetGlasses(){
-  if(glassesState.recording) addLog('录像中断，未保存成片。','error');
+  if(glassesState.recording){cameraNotice='录像中断，未保存成片。';addLog(cameraNotice,'error');}
   if(glassesState.recording)scheduleSave();
   glassesState.abort();
   if(project.board==='xiao_s3'&&project.components.some(c=>['cam_module','usb_drive','sd_card'].includes(c.type)))circuit.reset();
@@ -168,7 +166,7 @@ function buildCallbacks(){
     arenaStatus:text=>{roverWorld.setStatus(text);dirty=true;},
     glassesPhoto:()=>{const photo=glassesState.photo();dirty=true;scheduleSave();return photo;},
     glassesRecordStart:()=>glassesState.start(),
-    glassesRecordStop:()=>{const result=glassesState.stop();dirty=true;scheduleSave();return result;},
+    glassesRecordStop:()=>{const result=glassesState.stop();addLog('模拟文件 '+result.name,'system');dirty=true;scheduleSave();return result;},
     glassesState:()=>glassesState.state(),
     log:message=>addLog(String(message),runner&&runner.lastError?'error':'normal'),
     onLine:line=>{if(runtimeMode==='program')activeLine=line;},
@@ -212,7 +210,7 @@ function validateDocument(doc) {
   const mechanism=validateMechanismConfig(p.mechanism);
   if(rover&&mechanism)throw new Error('一个项目只能绑定一种运动场景，请分别保存小车与机械机构。');
   const language=['python','c','cpp'].includes(doc.language)?doc.language:'python';
-  return {version:1,lessonId:examples.has(doc.lessonId)?doc.lessonId:'blank',title:String(doc.title||'我的实验').slice(0,80),code:doc.code,cCode:typeof doc.cCode==='string'?doc.cCode.slice(0,100000):'',cppCode:typeof doc.cppCode==='string'?doc.cppCode.slice(0,100000):'',language,project:{board,components,wires,...(rover?{rover}:{}),...(mechanism?{mechanism}:{})}};
+  return {version:1,lessonId:examples.has(doc.lessonId)?doc.lessonId:'blank',title:String(doc.title||'我的实验').slice(0,80),code:doc.code,cCode:typeof doc.cCode==='string'?doc.cCode.slice(0,100000):'',cppCode:typeof doc.cppCode==='string'?doc.cppCode.slice(0,100000):'',language,project:{board,components,wires,...(p.cameraLog?{cameraLog:cameraJournal(p.cameraLog)}:{}),...(rover?{rover}:{}),...(mechanism?{mechanism}:{})}};
 }
 function snapshot(){codeByLang[language]=$('codeEditor').value;return {version:1,lessonId:lesson.id,title:lesson.title,code:codeByLang.python,cCode:codeByLang.c,cppCode:codeByLang.cpp,language,project:clone(project)};}
 function saveNow(){clearTimeout(saveTimer);if(isPiBoard(project.board))stored.lastPiBoard=project.board;stored.preferredBoard=project.board;stored.current=lesson.id;stored.drafts[lesson.id]=snapshot();try{localStorage.setItem(STORAGE,JSON.stringify(stored));$('saveStatus').textContent='已保存到此浏览器';}catch{persistenceAvailable=false;$('saveStatus').textContent='本地存储不可用，请导出';}}
@@ -262,15 +260,14 @@ function setLanguage(lang){
 }
 function run(){
   if(runtimeMode==='program'&&runner.running&&$('codeEditor').value===startedSource){if(runner.paused&&result?.fault){toast('请先修正接线检查中的电气冲突。');return;}runner.paused=!runner.paused;addLog(runner.paused?'仿真已暂停。':'继续运行。','system');dirty=true;updateRunControls();return;}
-  resetRuntime();roverWorld.configure(project.rover);syncRoverSensor();roverEditMode='observe';source=$('codeEditor').value;saveNow();logs=[];renderLogs();
+  resetRuntime();cameraNotice='';roverWorld.configure(project.rover);syncRoverSensor();roverEditMode='observe';source=$('codeEditor').value;saveNow();logs=[];renderLogs();
   try{const bindingError=roverBindingError()||mechanismBindingError();if(bindingError)throw new Error(bindingError);runner.start(source);startedSource=source;programState='running';runner.paused=false;faultPaused=false;addLog(`运行 ${LANGUAGE_INFO[language].file} · ${LANGUAGE_INFO[language].info}`,'system');runner.tick(0);dirty=true;renderCircuit();updateRunControls();}
   catch(error){handleRuntimeError(error);}
 }
 function handleRuntimeError(error){runner.stop();if(mechanismWorld.enabled)circuit.reset();programState='error';faultPaused=true;activeLine=runtimeMode!=='program'?0:error.line||error.lineNumber||activeLine;addLog(`${runtimeMode==='manual'?'试车程序 · ':runtimeMode==='mechanism'?'机械试动 · ':''}${error.line||error.lineNumber?`第 ${error.line||error.lineNumber} 行：`:''}${error.message||error}`,'error');$('runStatus').textContent='程序错误';$('runStatus').className='run-status error';dirty=true;updateRunControls();renderCode();}
 function loadLesson(id,{reset=false}={}){
   saveNow();resetRuntime();generatedCodeBackup=null;roverPane='drive';lesson=examples.get(id)||blank;
-  glassesState.photos=0;
-  glassesState.flashUntil=0;
+  cameraNotice='';glassesState.flashUntil=0;
   const board=normalizeBoardId(lesson.board||(project.board==='xiao_s3'&&lesson.id!=='blank'?(stored.lastPiBoard==='pi5'?'pi5':'pi4b'):project.board));
   let d=stored.drafts[id];
   if(d&&!reset){try{d=validateDocument(d);project=clone(d.project);project.board=board;codeByLang.python=d.code;codeByLang.c=d.cCode||lesson.cCode||C_TEMPLATE;codeByLang.cpp=d.cppCode||lesson.cppCode||CPP_TEMPLATE;language=lessonLanguages().includes(d.language)?d.language:(lessonLanguages().includes(language)?language:languageFallback());}catch{project=clone(lesson.project);project.board=board;codeByLang.python=lesson.code;codeByLang.c=lesson.cCode||C_TEMPLATE;codeByLang.cpp=lesson.cppCode||CPP_TEMPLATE;language=lessonLanguages().includes(language)?language:languageFallback();}}
@@ -293,6 +290,7 @@ function switchBoard(value){
   pendingEndpoint=null;wirePointer=null;wiringCacheKey='';practiceWiringKey='';boardPanelKey='';
   $('wireHint').textContent='点击引脚开始接线 · Esc 取消';
   circuit.setProject(project);setEditor(languageCode(language));
+  setBenchView(cameraActive()?'camera':benchView);
   renderBoardSelect();renderHeader();renderCircuit();renderPinout();renderInspector();if(benchView==='board')renderBoardPanel();updateHistoryButtons();
   saveNow();
   toast(`已切换 ${getBoardProfile(id).shortName}，接线与代码保留，GPIO 已复位。`);
@@ -322,7 +320,7 @@ function renderBoardPanel(){
   const pi=isPiBoard(board.id);
   $('boardPanel').innerHTML=`
     <div class="board-panel-heading"><div><span class="rover-kicker">${pi?'SAME HEADER · DIFFERENT HARDWARE':'MORE BOARDS · MORE WAYS TO BUILD'}</span><h2>认识 ${escapeHTML(board.shortName)}</h2><p>先看当前接线，再准备实机操作。</p></div><button class="button small" data-download-hardware>下载实机操作说明</button></div>
-    ${board.id==='xiao_s3'?`<section class="board-learning-section"><h3>第 25 课 · USB Host 实机接线参考</h3><a href="./sense-wiring.svg" target="_blank" rel="noopener"><img src="./sense-wiring.svg" style="width:100%;height:auto" alt="打开大图，查看电池分路、摄像头、USB-A 脚序和电源隔离"></a><p>点击放大 · 图示为参考设计。下表是当前模拟接线。</p>${stored.legacyGlasses?.[lesson.id]?'<button class="button small" data-legacy-sense>导出旧版草稿 JSON</button>':''}</section>`:''}
+    ${board.id==='xiao_s3'?`<section class="board-learning-section"><h3>第 24 课 · ${cameraMode(project)==='usb'?'USB Host':'TF 卡'} 接线参考</h3><a href="${wiringImage(cameraMode(project))}" target="_blank" rel="noopener"><img src="${wiringImage(cameraMode(project))}" style="width:100%;height:auto" alt="打开完整接线图"></a><p>点击放大 · 图示为参考设计。下表是当前模拟接线。</p>${Object.keys(stored.legacyGlasses||{}).filter(id=>/^glasses-(photo|video)(-\d+)?$/.test(id)).map(id=>`<button class="button small" data-legacy-sense="${id}">导出旧版草稿 ${id}.json</button>`).join('')}</section>`:''}
     <div class="board-spec-grid">
       <div><span>处理器 / 参考内存</span><strong>${escapeHTML(board.soc)} · ${escapeHTML(board.ramLabel)}</strong><small>${escapeHTML(board.cpu)}</small></div>
       <div><span>排针 GPIO 控制器</span><strong>${escapeHTML(board.ioController)}</strong><small>${escapeHTML(pi?'BCM 编号与 40 针位置沿用':board.pinModel||pinNumberLabel(board.id)+' 编号，'+PINS.length+' 针排针')}</small></div>
@@ -346,13 +344,54 @@ function roverBindingError(){
   for(const [key,type,label] of [['leftMotorId','dc_motor','左电机'],['rightMotorId','dc_motor','右电机'],['sensorId','hc_sr04','距离传感器']]){const id=project.rover[key];if(!project.components.some(c=>c.id===id&&c.type===type))return `小车场景缺少${label} ${id}（${type}）。请撤销删除、恢复元件，或修正项目 JSON 中的 ${key}。`;}
   return '';
 }
-function configureRover(){roverWorld.configure(project.rover);mechanismWorld.configure(project.mechanism);roverEditMode='observe';practicePane='observe';wiringCacheKey='';practiceInputKey='';practiceWiringKey='';sceneInputBefore=null;syncRoverSensor();syncRoverForms();syncMechanismForms();setBenchView(roverWorld.enabled?'rover':hasPractice()?'practice':'circuit');}
+function configureRover(){roverWorld.configure(project.rover);mechanismWorld.configure(project.mechanism);roverEditMode='observe';practicePane='observe';wiringCacheKey='';practiceInputKey='';practiceWiringKey='';sceneInputBefore=null;syncRoverSensor();syncRoverForms();syncMechanismForms();setBenchView(cameraActive()?'camera':roverWorld.enabled?'rover':hasPractice()?'practice':'circuit');}
 function setBenchView(view){
-  benchView=view==='rover'&&!roverWorld.enabled||view==='practice'&&!hasPractice()?'circuit':view;
+  const camera=cameraActive();
+  $('cameraTab').hidden=!camera;
+  $('speedSelect').disabled=camera;
+  $('speedSelect').value=camera?'1':String(speed);
+  benchView=view==='camera'&&!camera||view==='rover'&&!roverWorld.enabled||view==='practice'&&!hasPractice()?'circuit':view;
   $('roverTab').hidden=!roverWorld.enabled;
   $('practiceTab').hidden=!hasPractice();
-  for(const [name,panel] of [['circuit','canvasWrap'],['pinout','pinoutPanel'],['board','boardPanel'],['rover','roverPanel'],['practice','practicePanel']]){$(panel).hidden=benchView!==name;$(`${name}Tab`).classList.toggle('active',benchView===name);}
+  for(const [name,panel] of [['camera','cameraPanel'],['circuit','canvasWrap'],['pinout','pinoutPanel'],['board','boardPanel'],['rover','roverPanel'],['practice','practicePanel']]){$(panel).hidden=benchView!==name;$(`${name}Tab`).classList.toggle('active',benchView===name);}
+  if(benchView==='camera')renderCamera();
   if(benchView==='pinout')renderPinout();if(benchView==='rover')renderRover();if(benchView==='practice')renderPractice();if(benchView==='board')renderBoardPanel();
+}
+function renderCamera(state){
+  if(benchView!=='camera'||!cameraActive())return;
+  const error=programState==='error'?(runner.lastError?.message||logs.at(-1)?.message||'程序错误'):cameraNotice;
+  drawCamera({project,result:state||circuit.evaluate(),capture:glassesState,runner,error,
+    heldSeconds:Math.max(0,runner.time-cameraDownAt)});
+}
+function changeCameraMedia(mode){
+  if(!cameraActive()||glassesState.recording||project.components.some(c=>c.type==='button'&&c.props.pressed))return;
+  if(mode===cameraMode(project)&&project.components.some(c=>c.id===(mode==='usb'?'usb1':'sd1')))return;
+  try {
+    const next=switchCameraMedia(project,mode);
+    history();resetRuntime();selection=null;pendingEndpoint=null;wirePointer=null;
+    cameraNotice='';setProject(next);renderAll();saveNow();
+    toast('已切换到'+(mode==='usb'?'外接 U 盘':'内置 TF 卡')+'，可撤销。点击快门重新运行。');
+  }catch(error){toast(error.message);}
+}
+function locateCamera(id,type='component'){
+  if(id==='pi'){setBenchView('board');return;}
+  if(type==='component'&&!project.components.some(c=>c.id===id)){
+    toast(['usb1','boost1'].includes(id)?'请先切换至 U 盘预设。':id==='sd1'?'请先切换至 TF 卡预设。':'当前电路中找不到该元件。');
+    return;
+  }
+  selection=id?{type,id}:null;pendingEndpoint=null;wirePointer=null;
+  setBenchView('circuit');renderCircuit();renderInspector();showConsole('connections');
+  scrollWorkspaceTo($('circuitSvg'),{block:'center'});
+}
+function startShutter(id){
+  if(id!=='button1'||!cameraActive())return true;
+  if(!runner.running||runner.paused){
+    if(glassesState.recording&&startedSource!==$('codeEditor').value){toast('程序已修改，请先恢复运行中的代码。');return false;}
+    run();
+    if(!runner.running||runner.paused)return false;
+  }
+  cameraNotice='';
+  return true;
 }
 function advanceSimulation(dt){
   const bindingError=roverBindingError()||mechanismBindingError();if(bindingError)throw new Error(bindingError);
@@ -960,7 +999,7 @@ function renderCircuit(){
   $('terminalLayer').innerHTML=themeApply(piTerminals+terminals);
   renderPendingWire();
   $('projectCounts').textContent=`${project.components.length} 个元件 · ${project.wires.length} 根导线`;
-  renderDiagnostics();renderConnections();updateRunControls();renderRover();renderPractice();
+  renderDiagnostics();renderConnections();updateRunControls();renderRover();renderPractice();renderCamera(result);
   const builtin=$('boardLayer').querySelector('[data-builtin-led]');
   if(builtin){const num=Number(builtin.dataset.builtinLed),activeLow=builtin.dataset.activeLow==='1',pinState=result.pins?.[pinByNumber(num)?.physical],on=activeLow?!pinState?.duty:!!pinState?.duty;builtin.querySelector('circle').setAttribute('fill',on?'#ffd97a':theme==='dark'?'#2b4d3f':'#12302a');builtin.querySelector('circle').setAttribute('stroke',on?'#e9b64d':theme==='dark'?'#1c382e':'#0e241f');}
 }
@@ -1119,7 +1158,25 @@ function finishCatalogDrag(event,commit=false){
   if(d.button.hasPointerCapture(d.pointerId))d.button.releasePointerCapture(d.pointerId);
   if(d.moved){suppressCatalogClickUntil=performance.now()+400;if(commit&&overCircuit(event)){const entry=catalogById.get(d.id);addComponent(entry.type,svgPoint(event),entry.id);}}
 }
-function press(id,value){const c=project.components.find(c=>c.id===id&&c.type==='button');if(c){if(value){clearTimeout(pressTimers.get(id));pressTimers.delete(id);}c.props.pressed=value;circuit.setProject(project);dirty=true;renderCircuit();updateInspectorLive();}}
+function press(id,value,sampledAt=performance.now()){
+  const c=project.components.find(c=>c.id===id&&c.type==='button');
+  if(!c)return;
+  if(value){clearTimeout(pressTimers.get(id));pressTimers.delete(id);}
+  const edge=cameraActive()&&id==='button1'&&!!c.props.pressed!==value;
+  c.props.pressed=value;circuit.setProject(project);
+  // Sample both edges at event time. Waiting for the next animation frame
+  // can turn a 2000 ms press into 1980 ms on a variable-rate display.
+  // Only wake the stock program's 10 ms poll. User programs keep their sleeps.
+  if(edge&&runner.running&&!runner.paused&&startedSource===lesson.code){
+    const now=Math.max(lastFrame,sampledAt);
+    const elapsed=Math.min((now-lastFrame)/1000,.25);
+    lastFrame=now;
+    if(runner.wait?.kind==='sleep')runner.wait=null;
+    try{advanceSimulation(elapsed);}catch(error){handleRuntimeError(error);}
+  }
+  if(edge&&value)cameraDownAt=runner.time;
+  dirty=true;renderCircuit();updateInspectorLive();
+}
 
 function openDialog(title,body,eyebrow='PI LAB'){$('dialogTitle').textContent=title;$('dialogEyebrow').textContent=eyebrow;$('dialogBody').innerHTML=body;$('infoDialog').showModal();}
 function showGuide(){openDialog(lesson.title,`<p>${escapeHTML(lesson.subtitle)}</p><h3>这一课学什么</h3><ul>${lesson.goals.map(g=>`<li>${escapeHTML(g)}</li>`).join('')}</ul><h3>动手做一遍</h3><ol class="guide-steps">${lesson.steps.map(s=>`<li>${escapeHTML(s)}</li>`).join('')}</ol><h3>它为什么这样工作</h3><p>${escapeHTML(lesson.explanation)}</p><h3>迁移到真实树莓派</h3><div class="note">${escapeHTML(lesson.realWorld)}</div>`,lesson.concept);}
@@ -1231,7 +1288,9 @@ $('simpleViewBtn').onclick=()=>{simpleView=!simpleView;stored.ui.simpleView=simp
 if(simpleView)$('simpleViewBtn').classList.add('active');
 $('selectTool').onclick=()=>setTool('select');$('wireTool').onclick=()=>setTool('wire');
 $('resetBtn').onclick=()=>{openDialog('重置本课','<p>恢复这门课程的初始接线与代码？当前草稿将被替换。</p><div class="dialog-actions"><button id="lessonResetCancel" class="button subtle">取消</button><button id="lessonResetConfirm" class="button delete-confirm">重置</button></div>','我的学习进度');$('lessonResetConfirm').onclick=()=>{$('infoDialog').close();loadLesson(lesson.id,{reset:true});toast('已恢复本课初始接线与代码。');};$('lessonResetCancel').onclick=()=>$('infoDialog').close();};
-$('circuitTab').onclick=()=>setBenchView('circuit');
+$('cameraShortcut').onclick=()=>cameraActive()?setBenchView('camera'):loadLesson(CAMERA_ID);
+$('cameraTab').onclick=()=>setBenchView('camera');
+$('circuitTab').onclick=()=>{setBenchView('circuit');renderCircuit();};
 $('pinoutTab').onclick=()=>setBenchView('pinout');
 $('boardTab').onclick=()=>setBenchView('board');
 $('boardCompareBtn').onclick=()=>{setBenchView('board');scrollWorkspaceTo($('boardPanel'));};
@@ -1249,7 +1308,8 @@ $('boardSelectWrap').addEventListener('keydown',e=>{
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#boardSelectWrap'))closeBoardMenu();});
 $('boardPanel').addEventListener('click',e=>{
   const endpoint=e.target.closest('[data-board-endpoint]');if(endpoint){openWiringEndpoint(endpoint.dataset.boardEndpoint);return;}
-  if(e.target.closest('[data-legacy-sense]')){download(lesson.id+'-devkit.json',JSON.stringify(stored.legacyGlasses[lesson.id],null,2),'application/json');return;}
+  const archive=e.target.closest('[data-legacy-sense]')?.dataset.legacySense;
+  if(archive){download(archive+'.json',JSON.stringify(stored.legacyGlasses[archive],null,2),'application/json');return;}
   const button=e.target.closest('[data-download-hardware]');if(button){download(`pi-lab-${lesson.id}-${project.board}-hardware.md`,boardGuideMarkdown({project,code:source,lessonTitle:lesson.title}),'text/markdown');toast('已下载当前主板、实际接线与实机操作说明。');}
 });
 $('roverTab').onclick=()=>setBenchView('rover');
@@ -1338,7 +1398,18 @@ $('circuitSvg').addEventListener('pointerdown',e=>{
 });
 document.addEventListener('pointerdown',e=>{
   const toggleTarget=e.target.closest('[data-toggle]');if(toggleTarget){e.preventDefault();toggleSwitch(toggleTarget.dataset.toggle);return;}
-  const pressTarget=e.target.closest('[data-press]');if(pressTarget){if(e.button!==0)return;e.preventDefault();const id=pressTarget.dataset.press,previous=pressedPointers.get(e.pointerId);pressedPointers.set(e.pointerId,{id,t:Date.now()});if(previous&&previous.id!==id)updateHeldButton(previous.id);selection={type:'component',id};press(id,true);renderInspector();return;}
+  const pressTarget=e.target.closest('[data-press]');
+  if(pressTarget){
+    if(e.button!==0)return;
+    e.preventDefault();
+    const id=pressTarget.dataset.press, sampledAt=performance.now();
+    if(!startShutter(id))return;
+    if(pressTarget===$('cameraShutter')&&e.isTrusted)pressTarget.setPointerCapture?.(e.pointerId);
+    const previous=pressedPointers.get(e.pointerId);
+    pressedPointers.set(e.pointerId,{id,t:Date.now()});
+    if(previous&&previous.id!==id)updateHeldButton(previous.id);
+    selection={type:'component',id};press(id,true,sampledAt);renderInspector();return;
+  }
   const component=e.target.closest('[data-component]');if(!component||e.target.closest('[data-endpoint]')||tool==='wire')return;
   const c=project.components.find(c=>c.id===component.dataset.component);if(!c)return;e.preventDefault();const p=svgPoint(e);drag={id:c.id,startX:p.x,startY:p.y,x:c.x,y:c.y,moved:false,snapshot:clone(project)};selection={type:'component',id:c.id};renderInspector();
 });
@@ -1348,9 +1419,26 @@ window.addEventListener('pointermove',e=>{
   const m=COMPONENTS[c.type];c.x=Math.max(15,Math.min(1050-m.width,Math.round(drag.x+p.x-drag.startX)));c.y=Math.max(60,Math.min(590-m.height,Math.round(drag.y+p.y-drag.startY)));dirty=true;renderCircuit();
 });
 function updateHeldButton(id){press(id,keyboardPressed===id||[...pressedPointers.values()].some(v=>v.id===id));}
-function releasePointer(e){if(!e||e.type==='blur'){const held=new Set([...pressedPointers.values()].map(v=>v.id).concat(keyboardPressed).filter(Boolean));pressedPointers.clear();keyboardPressed=null;for(const id of held)press(id,false);for(const t of pressTimers.values())clearTimeout(t);pressTimers.clear();}else if(pressedPointers.has(e.pointerId)){const entry=pressedPointers.get(e.pointerId);pressedPointers.delete(e.pointerId);const heldFor=Date.now()-entry.t;if(heldFor<220){const id=entry.id;pressTimers.set(id,setTimeout(()=>{pressTimers.delete(id);if(![...pressedPointers.values()].some(v=>v.id===id)&&keyboardPressed!==id)press(id,false);},220-heldFor));}else updateHeldButton(entry.id);}if(drag){if(drag.moved){undoStack.push(drag.snapshot);redoStack=[];scheduleSave();updateHistoryButtons();}setTimeout(()=>drag=null,0);}if(bendDrag){if(bendDrag.moved){undoStack.push(bendDrag.snapshot);redoStack=[];scheduleSave();updateHistoryButtons();}bendDrag=null;}}
+function releasePointer(e){
+  if(!e||e.type==='blur'){
+    const held=new Set([...pressedPointers.values()].map(v=>v.id).concat(keyboardPressed,...pressTimers.keys()).filter(Boolean));
+    pressedPointers.clear();keyboardPressed=null;
+    for(const t of pressTimers.values())clearTimeout(t);
+    pressTimers.clear();
+    for(const id of held)press(id,false);
+  }else if(pressedPointers.has(e.pointerId)){
+    const {id,t}=pressedPointers.get(e.pointerId);
+    pressedPointers.delete(e.pointerId);
+    const heldFor=Date.now()-t;
+    const minHold=cameraActive()&&id==='button1'?80:220;
+    if(heldFor<minHold){
+      clearTimeout(pressTimers.get(id));
+      pressTimers.set(id,setTimeout(()=>{pressTimers.delete(id);updateHeldButton(id);},minHold-heldFor));
+    }else updateHeldButton(id);
+  }
+  if(drag){if(drag.moved){undoStack.push(drag.snapshot);redoStack=[];scheduleSave();updateHistoryButtons();}setTimeout(()=>drag=null,0);}if(bendDrag){if(bendDrag.moved){undoStack.push(bendDrag.snapshot);redoStack=[];scheduleSave();updateHistoryButtons();}bendDrag=null;}}
 window.addEventListener('pointerup',releasePointer);window.addEventListener('pointercancel',releasePointer);window.addEventListener('blur',releasePointer);
-document.addEventListener('click',e=>{const p=e.target.closest('[data-press]');if(!p||e.detail!==0)return;const id=p.dataset.press;press(id,true);pressTimers.set(id,setTimeout(()=>{pressTimers.delete(id);if(![...pressedPointers.values()].some(v=>v.id===id)&&keyboardPressed!==id)press(id,false);},300));renderInspector();});
+document.addEventListener('click',e=>{const p=e.target.closest('[data-press]');if(!p||e.detail!==0)return;const id=p.dataset.press;if(!startShutter(id))return;press(id,true);pressTimers.set(id,setTimeout(()=>{pressTimers.delete(id);if(![...pressedPointers.values()].some(v=>v.id===id)&&keyboardPressed!==id)press(id,false);},300));renderInspector();});
 document.addEventListener('keydown',e=>{
   if($('infoDialog').open)return;
   const typing=e.target.matches('textarea,input,select');
@@ -1363,7 +1451,15 @@ document.addEventListener('keydown',e=>{
   if((e.key==='Backspace'||e.key==='Delete')&&selection){if(selection.type==='wire'){e.preventDefault();removeWire(selection.id);}if(selection.type==='component'){e.preventDefault();removeComponent(selection.id);}return;}
   const toggle=e.target.closest('[data-toggle]');if(toggle&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggleSwitch(toggle.dataset.toggle);return;}
   const terminal=e.target.closest('[data-endpoint]');if(terminal&&(e.key==='Enter'||e.key===' ')){e.preventDefault();chooseEndpoint(terminal.dataset.endpoint);}
-  const button=e.target.closest('[data-press]');if(button&&e.key===' '&&!e.repeat){e.preventDefault();const previous=keyboardPressed;keyboardPressed=button.dataset.press;if(previous&&previous!==keyboardPressed)updateHeldButton(previous);press(keyboardPressed,true);}
+  const button=e.target.closest('[data-press]');
+  if(button&&e.key===' '){
+    e.preventDefault();
+    const sampledAt=performance.now();
+    if(e.repeat||!startShutter(button.dataset.press))return;
+    const previous=keyboardPressed;keyboardPressed=button.dataset.press;
+    if(previous&&previous!==keyboardPressed)updateHeldButton(previous);
+    press(keyboardPressed,true,sampledAt);
+  }
 });
 document.addEventListener('keyup',e=>{if(e.key===' '&&keyboardPressed){const id=keyboardPressed;keyboardPressed=null;updateHeldButton(id);}});
 window.addEventListener('pagehide',saveNow);
@@ -1373,10 +1469,16 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){releasePoi
 
 let lastFrame=performance.now();
 function frame(now){
-  const dt=Math.min((now-lastFrame)/1000,.08);lastFrame=now;
-  if(runner.running&&!runner.paused){try{advanceSimulation(dt*speed);}catch(error){handleRuntimeError(error);}dirty=true;}
+  // A queued rAF timestamp can precede a just-handled pointer event.
+  now=Math.max(now,lastFrame);
+  const dt=Math.min((now-lastFrame)/1000,cameraActive() ? .25 : .08);lastFrame=now;
+  if(runner.running&&!runner.paused){try{advanceSimulation(cameraActive()?dt:dt*speed);}catch(error){handleRuntimeError(error);}dirty=true;}
   if((dirty||(runner.running&&!runner.paused))&&now-renderTime>90){
-    renderTime=now;renderCircuit();updateInspectorLive();renderCode();if(logsDirty)renderLogs();dirty=false;
+    renderTime=now;
+    if(benchView==='camera'){
+      result=circuit.evaluate();renderCamera(result);renderDiagnostics();updateRunControls();
+    }else renderCircuit();
+    updateInspectorLive();renderCode();if(logsDirty)renderLogs();dirty=false;
     if(result?.fault&&runner.running&&!runner.paused){runner.paused=true;addLog('接线检查发现电气冲突，仿真已暂停。请查看接线检查。','error');showConsole('diagnostics');updateRunControls();}
   }
   requestAnimationFrame(frame);

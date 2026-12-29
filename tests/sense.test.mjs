@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { activateBoardPins, Circuit, COMPONENTS } from '../dist/simulator.js';
-import { GLASSES_LESSONS } from '../dist/lessons.js';
+import { GLASSES_LESSONS, glassesProject } from '../dist/lessons.js';
 import { PythonRunner } from '../dist/python.js';
 import { Capture } from '../dist/capture.js';
 import { boardConnectionRows, boardGuideMarkdown } from '../dist/board-learning.js';
 import { boardDrawingSVG } from '../dist/board-drawing.js';
 
-function lab(body, index=1) {
-  const lesson=GLASSES_LESSONS[index];
+function lab(body, storage='usb') {
+  const [lesson]=GLASSES_LESSONS;
   activateBoardPins(lesson.board);
   try {
-    const p=structuredClone(lesson.project);
+    const p=storage==='sd' ? structuredClone(lesson.project) : glassesProject(storage);
     const c=new Circuit(p), capture=new Capture(c);
     const part=id=>p.components.find(x=>x.id===id);
     const state=id=>c.evaluate().components[id];
@@ -20,12 +20,30 @@ function lab(body, index=1) {
       assert.ok(w,terminal);
       if(w.to===terminal) w.from=to; else w.to=to;
     };
-    const lit=()=>{c.setPin(2,1);assert.ok(c.evaluate().captureLight);};
+    const lit=()=>{c.setPin(4,1);assert.ok(c.evaluate().captureLight);};
     body({p,c,capture,part,state,replace,lit,lesson});
   } finally { activateBoardPins('pi4b'); }
 }
 
-test('25: Sense board, dedicated USB nets, protected power and current hardware export',()=>lab(({p,c,state})=>{
+test('one camera lesson defaults to TF and offers independent TF and USB circuits',()=>{
+  assert.deepEqual(GLASSES_LESSONS.map(l=>l.id),['glasses-photo']);
+  const [lesson]=GLASSES_LESSONS;
+  assert.deepEqual(lesson.project,glassesProject());
+  assert.deepEqual(lesson.project,glassesProject('sd'));
+  for (const [storage,type] of [['sd','sd_card'],['usb','usb_drive']]) {
+    const p=glassesProject(storage);
+    assert.equal(p.board,lesson.board);
+    const media=p.components.filter(c=>['sd_card','usb_drive'].includes(c.type));
+    assert.deepEqual(media.map(c=>c.type),[type]);
+    assert.ok(p.wires.some(w=>w.from==='pi:2' && w.to==='button1:B'));
+    assert.ok(p.wires.some(w=>w.from==='pi:4' && w.to==='r1:B'));
+    assert.equal(p.components.find(c=>c.id==='r1').props.ohms,470);
+    media[0].props.freeMb=0;
+    assert.equal(glassesProject(storage).components.find(c=>c.type===type).props.freeMb,32768);
+  }
+});
+
+test('Sense board, dedicated USB nets, protected power and current hardware export',()=>lab(({p,c,state})=>{
   assert.match(boardDrawingSVG(p.board),/XIAO ESP32-S3 Sense/);
   assert.equal(c.evaluate().fault,false);
   assert.equal(state('cam1').ready,true);
@@ -39,16 +57,16 @@ test('25: Sense board, dedicated USB nets, protected power and current hardware 
   assert.equal(state('usb1').stage,'USB_HOST','wires alone do not mount');
 }));
 
-test('24: TF uses the four SPI signals including CS, no shared status LED',()=>lab(({p,c,state,replace})=>{
+test('TF uses the four SPI signals including CS, no shared status LED',()=>lab(({p,c,state,replace})=>{
   assert.equal(state('sd1').mounted,true);
   assert.equal(state('sd1').voltage,3.3);
   c.setPin(7,1);
   assert.equal(state('sd1').mounted,false);
   c.reset();
-  replace('sd1:CS','pi:4');
+  replace('sd1:CS','pi:1');
   assert.equal(state('sd1').stage,'SD_BUS');
   assert.ok(!p.components.some(x=>x.type==='usb_power'));
-},0));
+},'sd'));
 
 for (const [name,mutate] of [
   ['3V3',({replace})=>replace('usb1:VCC','pi:12')],
@@ -62,11 +80,11 @@ for (const [name,mutate] of [
   ['empty battery',({part})=>part('lipo1').props.level=0],
   ['missing battery protection',({part})=>part('lipo1').props.protected=false],
   ['swapped polarity',({replace})=>{replace('lipo1:P','pi:16');replace('lipo1:N','pi:15');}],
-  ['ordinary GPIO',({replace})=>replace('usb1:DP','pi:4')],
+  ['ordinary GPIO',({replace})=>replace('usb1:DP','pi:1')],
   ['swapped DP/DN',({replace})=>{replace('usb1:DP','pi:17');replace('usb1:DN','pi:18');}],
   ['shorted pair',({p})=>p.wires.push({from:'usb1:DP',to:'usb1:DN'})],
-  ['extra GPIO on D+',({p})=>p.wires.push({from:'usb1:DP',to:'pi:4'})],
-]) test('25: no mount with '+name,()=>lab(x=>{
+  ['extra GPIO on D+',({p})=>p.wires.push({from:'usb1:DP',to:'pi:1'})],
+]) test('USB: no mount with '+name,()=>lab(x=>{
   mutate(x);
   assert.equal(x.state('usb1').mounted,false);
   assert.throws(()=>x.capture.start());
@@ -74,7 +92,7 @@ for (const [name,mutate] of [
 
 for(const [flag,code] of Object.entries({
   host:'USB_HOST',present:'USB_REMOVED',enumerated:'USB_ENUM',msc:'USB_MSC',fat:'USB_FAT',writable:'USB_READONLY'
-}))test('25: '+code+' invalidates an active write',()=>lab(({lit,part,state,capture})=>{
+}))test('USB: '+code+' invalidates an active write',()=>lab(({lit,part,state,capture})=>{
   lit();
   capture.start();
   capture.tick(1);
@@ -126,7 +144,8 @@ test('power loss aborts the active recording even on the final tick',()=>lab(({l
   assert.equal(capture.recording,false);
 }));
 
-for(const index of [0,1])test('lesson '+(24+index)+': run the actual Python button and LED loop',()=>lab(({lesson,c,capture,part,state})=>{
+// Exercise the actual lesson code, circuit solver and capture callbacks together.
+function runKey({lesson,c,capture,part}) {
   const logs=[];
   const r=new PythonRunner({
     configurePin:(...args)=>c.configurePin(...args),setPin:(...args)=>c.setPin(...args),readPin:n=>c.readPin(n),
@@ -134,27 +153,86 @@ for(const index of [0,1])test('lesson '+(24+index)+': run the actual Python butt
     glassesRecordStop:()=>capture.stop(),glassesState:()=>capture.state(),log:s=>logs.push(s),
     onStop:()=>{capture.abort();c.reset();},
   });
-  function hold(pressed,ticks){
+  // Do not let CPU contention move simulated input edges between samples.
+  r.maxMillisPerTick=Infinity;
+  function hold(pressed,ms){
     part('button1').props.pressed=pressed;
-    for(let i=0;i<ticks;i++){capture.tick(0.02);r.tick(0.02);assert.ifError(r.lastError);}
+    for(let i=0;i<ms;i+=10){capture.tick(0.01);r.tick(0.01);assert.ifError(r.lastError);}
   }
   r.start(lesson.code);
-  hold(false,3);hold(true,5);hold(false,20);
-  assert.equal(capture.photos,1);
-  assert.equal(state('led1').on,false);
-  if(index===1){
-    hold(true,115);hold(false,10);
+  hold(false,60);
+  return {hold,logs,r};
+}
+
+for(const storage of ['sd','usb']) {
+  test(storage+': a 120 ms click shoots on release, a 2 s hold records, the next click saves once',()=>lab(x=>{
+    const {capture,state}=x;
+    const {hold,logs,r}=runKey(x);
+    const media=storage==='sd'?'sd1':'usb1';
+    const before=state(media).freeMb;
+    hold(true,120);
+    assert.equal(capture.photos,0);
+    hold(false,60);
+    assert.equal(capture.photos,1);
+    assert.ok(state('led1').on);
+    assert.ok(state(media).freeMb<before);
+    hold(false,200);
+    assert.equal(state('led1').on,false);
+
+    // The first 10 ms tick samples the press. Wait exactly 2 s from that edge.
+    hold(true,10);
+    hold(true,1990);
+    assert.equal(capture.recording,false);
+    hold(true,10);
+    assert.ok(capture.recording && state('led1').on);
+    const left=state(media).freeMb;
+    hold(true,800);
+    hold(false,300);
+    assert.ok(state(media).freeMb<left);
     assert.equal(capture.photos,1);
     assert.ok(capture.recording && state('led1').on);
-    hold(true,4);hold(false,10);
+    assert.equal(logs.filter(s=>s.includes('开始录像')).length,1);
+    hold(true,120);
+    hold(false,100);
     assert.equal(capture.recording,false);
     assert.equal(state('led1').on,false);
     assert.equal(capture.photos,1);
-    assert.equal(logs.filter(x=>x.includes('保存录像')).length,1);
-    hold(true,115);
+    assert.equal(logs.filter(s=>s.includes('保存录像')).length,1);
+    hold(true,2100);
+    assert.equal(capture.recording,true);
     r.stop();
     assert.equal(capture.recording,false);
     assert.equal(state('led1').on,false);
-    assert.equal(logs.filter(x=>x.includes('保存录像')).length,1);
-  }
-},index));
+    assert.equal(logs.filter(s=>s.includes('保存录像')).length,1);
+  },storage));
+}
+
+test('contact bounce on both edges is ignored, without blocking subsequent clicks',()=>lab(x=>{
+  const {hold}=runKey(x);
+  hold(true,20);hold(false,80);
+  assert.equal(x.capture.photos,0);
+  hold(true,20);hold(false,10);hold(true,120);
+  hold(false,20);hold(true,10);
+  assert.equal(x.capture.photos,0);
+  hold(false,60);
+  assert.equal(x.capture.photos,1);
+  hold(true,80);hold(false,60);
+  assert.equal(x.capture.photos,2,'a click during the photo LED pulse must be accepted');
+  hold(false,220);
+  assert.equal(x.state('led1').on,false);
+},'sd'));
+
+test('1990 ms plus release debounce stays a photo, exactly 2000 ms counts as a hold',()=>lab(x=>{
+  const {hold,logs}=runKey(x);
+  hold(true,1990);hold(false,100);
+  assert.equal(x.capture.photos,1);
+  assert.equal(x.capture.recording,false);
+  hold(true,2000);hold(false,100);
+  assert.equal(x.capture.recording,true);
+  hold(true,20);hold(false,60);
+  assert.equal(x.capture.recording,true,'contact noise must not stop recording');
+  hold(true,2200);hold(false,100);
+  assert.equal(x.capture.recording,false,'a held stop cannot restart recording');
+  assert.equal(x.capture.photos,1);
+  assert.equal(logs.filter(s=>s.includes('保存录像')).length,1);
+},'sd'));

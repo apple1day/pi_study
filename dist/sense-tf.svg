@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="892" viewBox="0 0 1280 892" role="img" aria-labelledby="title desc">
+  <title id="title">Pi Lab 24 · XIAO ESP32-S3 Sense 单键相机与 TF 卡接线图</title>
+  <desc id="desc">受保护的单节锂电池接 BAT 正负焊盘。D1 对应 GPIO2，经常开快门接地。D3 对应 GPIO4，经 470 欧电阻接前向红色 LED 阳极，阴极回地。右侧虚线表示原装 Sense 摄像头及 TF 卡槽的板内连接。</desc>
+  <style>
+    text{font-family:Inter,'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif;font-size:17px;fill:#163248}
+    .title{font-weight:700;font-size:31px}.h{font-size:20px;font-weight:700}.s{font-size:15px;fill:#4b6576}
+    .tag{font-size:15px;font-weight:700;fill:#126c65;letter-spacing:1px}
+    .unit{fill:#fff;stroke:#bbced7;stroke-width:1.5}.board{fill:#e7f5f0;stroke:#238778;stroke-width:2}
+    .net{stroke-width:3;fill:none;stroke-linejoin:round;stroke-linecap:round}
+    .bat{stroke:#d45a3c}.g{stroke:#51697d}.bus{stroke:#2c789e}.v{stroke:#ba3d54}.out{stroke:#13806b}
+    .warn{fill:#a23541;font-weight:700}.label{font-weight:700}.no{font-size:15px;fill:#126c65;font-weight:700}
+    .pad{fill:#fff;stroke-width:2.5}.rule{fill:none;stroke:#a5cec1;stroke-width:1.5}
+  </style>
+  <rect width="1280" height="892" fill="#f6f9fb"/>
+  <text x="42" y="40" class="tag">PI LAB   /   24     ·     TF CARD     /     默认接线参考</text>
+  <text x="42" y="86" class="title">XIAO ESP32-S3 Sense  ·  单键相机与 TF 卡</text>
+  <text x="1238" y="82" text-anchor="end" class="s">Sense V1.51  /  扩展板 V1.2  ·  按信号名接线</text>
+  <path d="M42 111H1238" stroke="#bdcdd5"/>
+
+  <rect class="unit" x="42" y="143" width="308" height="142" rx="12"/>
+  <text class="h" x="63" y="181">1S 锂电池 · 带保护板</text>
+  <text x="63" y="224">标称 3.7 V，满充 4.2 V</text>
+  <text x="63" y="262" class="s">过充、过放、过流和短路保护</text>
+  <text x="316" y="225" class="h">+</text>
+  <text x="316" y="263" class="h">−</text>
+
+  <rect class="unit" x="42" y="308" width="308" height="166" rx="12"/>
+  <text class="h" x="63" y="344">常开快门 · button1</text>
+  <text x="63" y="382">按下接地，读到 0</text>
+  <text x="63" y="414">松开上拉，读到 1</text>
+  <text x="63" y="450" class="s">按下与松开均消抖 30 ms</text>
+  <path class="net g" d="M278 372H388"/>
+  <path class="net bus" d="M278 424H378Q388 402 398 424H450"/>
+  <path class="net bus" d="M278 424L253 380"/>
+  <circle class="pad g" cx="278" cy="372" r="5"/>
+  <circle class="pad bus" cx="278" cy="424" r="5"/>
+  <text class="s" x="298" y="363">A</text>
+  <text class="s" x="298" y="415">B</text>
+
+  <rect class="unit" x="42" y="497" width="308" height="248" rx="12"/>
+  <text class="h" x="63" y="534">前向红灯 · led1</text>
+  <text class="s" x="306" y="558">GND</text>
+  <path class="net g" d="M388 567H75V632H120"/>
+  <path class="net v" d="M120 615V649 M152 632H214"/>
+  <path d="M152 615V649L120 632Z" fill="#ba3d54"/>
+  <path d="M125 602l-14 -16m0 0 1 8m-1 -8 8 2 M144 602l-14 -16m0 0 1 8m-1 -8 8 2" class="net v" style="stroke-width:2"/>
+  <text class="s" x="76" y="673">K 阴极</text>
+  <text class="s" x="143" y="673">A 阳极</text>
+  <rect x="214" y="622" width="78" height="20" rx="2" fill="#e7f5f0" stroke="#13806b" stroke-width="2.5"/>
+  <path class="net out" d="M292 632H450"/>
+  <text x="253" y="610" text-anchor="middle" class="label">470 Ω</text>
+  <text x="253" y="673" text-anchor="middle" class="s">r1 限流</text>
+  <text x="63" y="717" class="s">拍照短亮，录像期间持续亮灯</text>
+
+  <!-- Bridge the shutter signal over the common ground; only dots join. -->
+  <path class="net bat" d="M350 219H450"/>
+  <path class="net g" d="M350 257H450 M388 257V407 M388 419V567"/>
+  <circle cx="388" cy="257" r="5" fill="#51697d"/>
+  <circle cx="388" cy="372" r="5" fill="#51697d"/>
+  <text x="397" y="328" class="s">GND</text>
+
+  <rect class="board" x="450" y="143" width="378" height="602" rx="16"/>
+  <text class="h" x="639" y="181" text-anchor="middle">XIAO ESP32-S3 Sense</text>
+  <path class="rule" d="M639 199V722 M464 287H624 M464 462H624 M464 684H624 M655 443H814"/>
+  <g class="pad">
+    <circle class="bat" cx="450" cy="219" r="5"/>
+    <circle class="g" cx="450" cy="257" r="5"/>
+    <circle class="bus" cx="450" cy="424" r="5"/>
+    <circle class="out" cx="450" cy="632" r="5"/>
+  </g>
+  <text class="no" x="468" y="225">#15</text><text class="label" x="511" y="225">BAT+</text>
+  <text class="no" x="468" y="263">#16</text><text class="label" x="511" y="263">BAT−</text>
+  <text class="s" x="468" y="316">背面电池焊盘</text>
+  <text class="s" x="468" y="342">BAT− 与 GND 共地</text>
+  <text class="tag" x="468" y="392">快门输入 · 上拉</text>
+  <text class="no" x="468" y="430">#2</text><text class="label" x="504" y="430">D1 / GPIO2</text>
+  <text x="468" y="499">单击松手拍照</text>
+  <text x="468" y="529">长按 2 秒开始录像</text>
+  <text x="468" y="559">再单击停止并保存</text>
+  <text class="tag" x="468" y="603">指示灯输出</text>
+  <text class="no" x="468" y="638">#4</text><text class="label" x="504" y="638">D3 / GPIO4</text>
+  <text class="s" x="468" y="665">高电平点亮</text>
+  <text class="warn" x="468" y="720">5V 脚悬空</text>
+
+  <text class="no" x="658" y="225">#19</text><text x="703" y="225">B2B PWR</text>
+  <text class="no" x="658" y="263">#20</text><text x="703" y="263">SCCB</text>
+  <text class="no" x="658" y="337">#21</text><text x="703" y="337">DVP</text>
+  <text class="no" x="658" y="414">#13</text><text x="703" y="414">GND</text>
+  <text class="tag" x="658" y="483">板内 SPI</text>
+  <text class="no" x="658" y="525">#12</text><text x="703" y="525">3V3</text>
+  <text class="no" x="658" y="564">#9</text><text x="703" y="564">D8 / GPIO7</text>
+  <text class="no" x="658" y="603">#11</text><text x="703" y="603">D10 / GPIO9</text>
+  <text class="no" x="658" y="642">#10</text><text x="703" y="642">D9 / GPIO8</text>
+  <text class="no" x="658" y="681">#22</text><text x="703" y="681">GPIO21</text>
+  <text class="no" x="658" y="720">#13</text><text x="703" y="720">GND</text>
+
+  <rect class="unit" x="925" y="143" width="313" height="290" rx="12"/>
+  <text class="h" x="946" y="181">Sense 扩展板 · 摄像头</text>
+  <text x="946" y="225">板内稳压供电，勿直连锂电池</text>
+  <text x="946" y="263">SDA 40 / SCL 39 · 配置</text>
+  <path d="M952 286H943V377H952 M925 331H943" fill="none" stroke="#2c789e" stroke-width="2"/>
+  <text x="966" y="296">XCLK 10 / PCLK 13</text>
+  <text x="966" y="323">VSYNC 38 / HREF 47</text>
+  <text x="966" y="350">Y2–Y5　15 / 17 / 18 / 16</text>
+  <text x="966" y="377">Y6–Y9　14 / 12 / 11 / 48</text>
+  <text x="946" y="414">GND · 扩展座共地</text>
+
+  <rect class="unit" x="925" y="455" width="313" height="290" rx="12"/>
+  <text class="h" x="946" y="489">TF 卡槽 · microSD 触点</text>
+  <text x="946" y="525">4　VDD · 3.3 V</text>
+  <text x="946" y="564">5　CLK · SCK 时钟</text>
+  <text x="946" y="603">3　CMD · MOSI 写入</text>
+  <text x="946" y="642">7　DAT0 · MISO 读取</text>
+  <text x="946" y="681">2　DAT3 · CS 低电平选中</text>
+  <text x="946" y="720">6　VSS · 公共地</text>
+  <g class="net" stroke-dasharray="6 6">
+    <path class="v" d="M828 219H925 M828 519H925"/>
+    <path class="bus" d="M828 257H925 M828 331H925 M828 558H925 M828 597H925 M828 636H925 M828 675H925"/>
+    <path class="g" d="M828 408H925 M828 714H925"/>
+  </g>
+  <path fill="#2c789e" d="M890 551l13 7-13 7z M890 590l13 7-13 7z M862 629l-13 7 13 7z M890 668l13 7-13 7z"/>
+
+  <rect x="42" y="773" width="1196" height="92" rx="10" fill="#fff1dd"/>
+  <text class="warn" x="64" y="808">实线为外接导线，圆点表示相连。虚线是扩展板已有的连接，只需扣好扩展板、插好原装排线与 TF 卡。</text>
+  <text class="s" x="64" y="839"># 表示 Pi Lab 图号，程序使用 GPIO 编号。摄像头信号后的数字也是 GPIO 编号。GPIO21 与板载灯共用，启用 TF 时请使用独立的前向红灯。</text>
+</svg>

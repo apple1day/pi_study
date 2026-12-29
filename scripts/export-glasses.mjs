@@ -24,6 +24,7 @@ new Script(script); // detect unhandled imports, name collisions and invalid syn
 const html = read('index.html')
   .replace(/<link rel="stylesheet"[^>]+>/, () => '<style>' + read('lab.css') + '</style>')
   .replace(/<script type="module"[^>]+><\/script>/, () => '<script>\n' + script + '\n</script>')
+  .replace('href="../?lesson=glasses-photo"', 'href="./Pi-Lab-Camera.html"')
   .replace('href="./mirror.html"', 'href="./Pi-Lab-Mirror.html"')
   .replace('href="../" title="返回实验台"', 'href="https://github.com/apple1day/pi_study/tree/main/dist/glasses" target="_blank" rel="noopener" title="查看仓库"');
 if (!html.includes(script) || html.includes('rel="stylesheet"')) throw Error('Offline bundle is incomplete');
@@ -53,3 +54,11 @@ const mirrorPage = read('mirror.html')
 if (!mirrorPage.includes(mirrorScript) || mirrorPage.includes('rel="stylesheet"')) throw Error('Incomplete mirror bundle');
 writeFileSync(new URL('Pi-Lab-Mirror.html', out), mirrorPage);
 console.log('Built build/glasses/Pi-Lab-Mirror.html');
+
+// Keep the link from the dual-display lab usable in the offline package.
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+execFileSync(process.execPath, [
+  fileURLToPath(new URL('./export-camera.mjs', import.meta.url)),
+  fileURLToPath(new URL('Pi-Lab-Camera.html', out))
+], {stdio:'inherit'});

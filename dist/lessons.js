@@ -1,4 +1,4 @@
-import { PRACTICAL_LESSONS } from './practical-lessons.js?v=1.13.3';
+import { PRACTICAL_LESSONS } from './practical-lessons.js?v=1.14.0';
 // Pi Lab's original lessons. Pin endpoints always use physical header numbers.
 // gpiozero constructor arguments use BCM numbers, as on a real Raspberry Pi.
 
@@ -48,7 +48,7 @@ const trafficProject = { components: [], wires: [] };
   );
 });
 
-import { ROVER_LESSONS } from './rover-lessons.js?v=1.13.3';
+import { ROVER_LESSONS } from './rover-lessons.js?v=1.14.0';
 
 const CORE_LESSONS = [
   {
@@ -861,7 +861,8 @@ const BOARD_LESSONS = [
   },
 ];
 
-function glassesProject(storage = 'sd') {
+// Build a fresh circuit so changing media never mutates the lesson template.
+export function glassesProject(storage = 'sd') {
   const usb = storage==='usb';
   const media = usb ? [
     component('boost1','usb_power',590,298),
@@ -884,7 +885,7 @@ function glassesProject(storage = 'sd') {
       component('cam1','cam_module',836,108),
       component('lipo1','lipo_battery',48,474,{level:100}),
       component('button1','button',48,106),
-      component('r1','resistor',48,237,{ohms:330}),
+      component('r1','resistor',48,237,{ohms:470}),
       component('led1','led',48,317,{color:'#ff6478',vf:1.9}),
       ...media,
     ],
@@ -892,121 +893,96 @@ function glassesProject(storage = 'sd') {
       ['lipo1:P','pi:15',POWER], ['lipo1:N','pi:16',GROUND],
       ['pi:19','cam1:VCC',POWER], ['pi:20','cam1:SCCB',DATA],
       ['pi:21','cam1:DVP',SIGNAL], ['pi:13','cam1:GND',GROUND],
-      ['pi:1','button1:B',DATA], ['button1:A','pi:16',GROUND],
-      ['pi:2','r1:B',SIGNAL], ['r1:A','led1:A',SIGNAL], ['led1:K','pi:16',GROUND],
+      ['pi:2','button1:B',DATA], ['button1:A','pi:16',GROUND],
+      ['pi:4','r1:B',SIGNAL], ['r1:A','led1:A',SIGNAL], ['led1:K','pi:16',GROUND],
       ...links,
     ].map(([from,to,color],i)=>wire('g'+(i+1),from,to,color)),
   };
 }
 
-const GLASSES_PHOTO_PY = `from machine import Pin
+const GLASSES_CAPTURE_PY = `from machine import Pin
 import time
 import pi_lab
 
-# D0 / GPIO1 上拉，D1 / GPIO2 驱动前向红灯
-button = Pin(1, Pin.IN, Pin.PULL_UP)
-led = Pin(2, Pin.OUT)
-last = 1
-print('单击拍照 · Sense TF 卡')
+# D1 / GPIO2 按下接地，D3 / GPIO4 经 470 Ω 接前向红灯
+button = Pin(2, Pin.IN, Pin.PULL_UP)
+led = Pin(4, Pin.OUT)
+DEBOUNCE_MS = 30
+HOLD_MS = 2000
+raw = 1
+stable = 1
+changed_at = 0
+flash_until = 0
+mode = 'idle'
+print('单击拍照 · 长按 2 秒静音录像 · 再单击停止并保存')
 while True:
-    now = button.value()
-    if last == 1 and now == 0:
-        led.on()
-        name = pi_lab.glasses.take_photo()
-        time.sleep(0.2)
-        led.off()
-        print('模拟保存照片', name, '剩余', pi_lab.glasses.storage_free_mb(), 'MB')
-    last = now
-    time.sleep(0.02)`;
+    now = round(time.monotonic() * 1000)
+    sample = button.value()
+    if sample != raw:
+        raw = sample
+        changed_at = now
 
-const GLASSES_VIDEO_PY = `from machine import Pin
-import time
-import pi_lab
-
-button = Pin(1, Pin.IN, Pin.PULL_UP)
-led = Pin(2, Pin.OUT)
-down = False
-handled = False
-recording = False
-print('单击拍照 · 长按 2 秒录像 · 再按停止 · 无音频')
-while True:
-    if button.value() == 0:
-        if not down:
-            down = True
-            handled = False
-            pressed_at = time.monotonic()
-            if recording:
+    # 按下和松开都要稳定 30 毫秒才算一次变化
+    if raw != stable and now - changed_at >= DEBOUNCE_MS:
+        stable = raw
+        if stable == 0:
+            if mode == 'recording':
                 seconds = pi_lab.glasses.stop_recording()
-                recording = False
-                handled = True
+                mode = 'idle'
                 led.off()
                 print('模拟保存录像', seconds, '秒')
-        if not handled and time.monotonic() - pressed_at >= 2:
+            else:
+                pressed_at = changed_at
+                mode = 'pending'
+
+    if mode == 'pending':
+        # 松开时冻结按住时长，避免松手消抖把短按凑成 2 秒
+        held = now - pressed_at
+        if raw == 1:
+            held = changed_at - pressed_at
+        if held >= HOLD_MS:
             led.on()
             pi_lab.glasses.start_recording()
-            recording = True
-            handled = True
+            mode = 'recording'
             print('开始录像 · 静音')
-    else:
-        if down and not handled:
+        elif stable == 1:
             led.on()
             name = pi_lab.glasses.take_photo()
-            time.sleep(0.2)
-            led.off()
-            print('模拟保存照片', name)
-        down = False
-    time.sleep(0.02)`;
+            mode = 'idle'
+            flash_until = now + 200
+            print('模拟保存照片', name, '剩余', pi_lab.glasses.storage_free_mb(), 'MB')
+
+    # 闪灯期间继续读按键，避免漏掉下一次单击
+    if flash_until > 0 and now >= flash_until:
+        led.off()
+        flash_until = 0
+    time.sleep(0.01)`;
 
 export const GLASSES_LESSONS = [
   {
     id: 'glasses-photo',
     board: 'xiao_s3',
-    title: '眼镜相机 · 单击拍照',
-    subtitle: '按下拍摄键，第一张照片存进 TF 卡',
-    level: '入门',
-    minutes: 8,
-    concept: '可穿戴 · 按键检测 · 相机模组 · 存储',
-    goals: [
-      '按「第一视角拍照眼镜」方案搭出相机电路：电池、摄像头、TF 卡、按键、指示灯。',
-      '检测按键下降沿，完成一次单击拍照。',
-      '理解指示灯闪烁 = 正在拍照，照片保存到 TF 卡。',
-    ],
-    steps: [
-      '观察 XIAO ESP32-S3 Sense 的扩展座和板内 SPI。实物只需扣好扩展板、插入排线及 TF 卡。',
-      '点击运行，用鼠标按住画布上的 button1 再松开，观察取景窗闪光与照片计数。',
-      '按住不松超过 2 秒，看看长按会不会重复拍照。',
-      '试着断开 CS 或 DVP 组，比较两种诊断。用 U 盘请另载入第 25 课。',
-    ],
-    explanation: 'D0 / GPIO1 按下接地，D1 / GPIO2 先亮灯再拍摄。Sense 的 SCCB 只配置寄存器，像素走 DVP。卡槽内部连接 SCK 7、MISO 8、MOSI 9、CS 21。',
-    realWorld: '受保护的单节锂电池接 BAT±，摄像头经原装扩展板稳压。TF 片选和板载 LED 共用 GPIO21，另接前向红灯。',
-    code: GLASSES_PHOTO_PY,
-    languages: ['python'],
-    project: glassesProject('sd'),
-  },
-  {
-    id: 'glasses-video',
-    board: 'xiao_s3',
-    title: '眼镜相机 · 长按录像',
-    subtitle: '长按 2 秒开录，指示灯常亮，单击停止',
+    title: '眼镜相机 · 单键拍照与录像',
+    subtitle: '单击拍照，长按 2 秒录像，再单击停止并保存',
     level: '进阶',
-    minutes: 10,
-    concept: '状态机 · 长按识别 · 录像状态',
+    minutes: 15,
+    concept: '按键消抖 · 拍摄状态机 · TF 卡与 USB Host',
     goals: [
-      '实现「长按 2 秒开始录像、录像中单击停止」的拍摄状态机。',
-      '待机短按松手保存照片。长按触发录像，松手不重复拍照。',
-      '理解指示灯常亮 = 录像中，录像默认不录音。',
+      '用同一个快门区分拍照、开始录像和停止保存。',
+      '观察前向红灯、取景窗 REC 和剩余空间，确认每次按键只触发一次操作。',
+      '在同一课中比较默认 TF 卡与外接 U 盘的供电、接线和挂载条件。',
     ],
     steps: [
-      '点击运行，按住 button1 约 3 秒再松开，观察开始录像与指示灯常亮。',
-      '录像中再单击一次 button1，观察停止录像与保存时长。',
-      '点 usb1 模拟拔出、枚举失败或空间不足。点 boost1 模拟过流，观察中断及灭灯。',
-      '录像时看摄像头取景窗上的 REC 标记，并留意 U 盘剩余容量与电池电量。',
+      '点击运行，单击画布上的 button1。松手后红灯短亮，照片数增加 1。',
+      '按住同一按钮满 2 秒，看到 REC 和红灯常亮后松开。录像继续，照片数不变。',
+      '再单击一次快门，确认 REC 消失、红灯熄灭，控制台显示模拟保存的时长。直接停止程序会中断录像。',
+      '试着断开 TF 的 CS 或相机的 DVP，比较诊断。切到 U 盘预设后重复拍摄，尝试拔盘、枚举失败、空间不足或升压过流。',
     ],
-    explanation: 'D0 单击拍照，长按 2 秒静音录像，再按停止。D1 前向灯覆盖拍摄。受保护的 1S 电池分两路，BAT± 供主板，升压限流后只给 USB-A 的 VBUS。USB-C 只引出 D− 19、D+ 20 和地。点击 U 盘检查 Host → 枚举 → MSC → FAT。',
-    realWorld: '电池供电时 5V 焊盘无输出。需定制板端 VBUS 隔离转接板，Host 工作时不能接电脑。见「主板与实机」接线详图。模拟按 0.45 MB/s 估算，不生成文件，不验证实机吞吐。',
-    code: GLASSES_VIDEO_PY,
+    explanation: 'D1 / GPIO2 上拉，按下接地。电平稳定 30 毫秒后确认变化。待判定时，短按松开拍一张，按满 2 秒直接进入静音录像。录制时只响应下次按下，松开不会补拍。D3 / GPIO4 经 470 Ω 驱动前向红灯。每张照片按 0.45 MB、录像按 0.45 MB/s 模拟扣减容量，不生成真实文件。',
+    realWorld: 'XIAO ESP32-S3 Sense 由受保护的单节锂电池接 BAT± 供电，摄像头扩展板通过 SCCB 配置、DVP 传图。TF 使用 SCK 7、MISO 8、MOSI 9、CS 21，片选和板载灯共用。外接 U 盘须从电池另一路升压限流，只给 USB-A 供 5V。板端 VBUS 隔离，USB-C 只引出 D− 19、D+ 20 和地，Host 工作时不能接电脑。依次检查 Host、枚举、MSC 和 FAT，详见「主板与实机」。',
+    code: GLASSES_CAPTURE_PY,
     languages: ['python'],
-    project: glassesProject('usb'),
+    project: glassesProject(),
   },
 ];
 

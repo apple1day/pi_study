@@ -6,13 +6,27 @@
 
 仓库：[apple1day/pi_study](https://github.com/apple1day/pi_study)。界面、课程与模拟实现为本项目编写；本项目不是 Wokwi 或 Raspberry Pi 官方产品。
 
-## 第 24、25 课 · 眼镜相机
+## 第 24 课 · 眼镜相机
 
-第 24 课使用 Sense 扩展板上的 TF 卡，第 25 课使用 USB Host 与独立受保护的 5V 支路。打开「主板与实机」可放大电路图。点击 usb1 设置模拟插拔、驱动和剩余容量，点击 boost1 模拟过流。代码编辑器中的 Python 只驱动教学状态机。
+**离线体验**　已有 `Pi-Lab-Camera.html` 时，下载后用桌面浏览器直接打开。要从源码生成，在仓库根目录运行以下命令，需安装 Node.js 和 npm。
 
-[实机接线与验收](docs/XIAO_CAMERA.md) · [接口图](dist/sense-wiring.svg) · [ESP-IDF 台架示例](examples/xiao_usb_camera/)
+```bash
+npm run export:camera
+```
 
-## 快速运行
+默认生成在仓库的上一级目录 `../Pi-Lab-Camera.html`。双击即可进入第 24 课，无须启动服务。也可按下方「快速运行」启动本地服务，打开 **[第 24 课](http://localhost:8000/?lesson=glasses-photo)**。
+
+在「眼镜相机」面板用同一个快门完成拍照和录像。
+
+1. 单击「快门」，松手时拍一张照片。查看前向红灯和「拍摄记录」中的 JPG 条目。
+2. 按住快门满 2 秒，等红灯常亮后松手。录像会继续，再按一次快门停止并保存 AVI 记录。
+3. 打开「镜架布局」查看鼻梁镜头和左右镜腿，再用「接线详图」核对 D1 / GPIO2 快门、D3 / GPIO4 指示灯和存储线路。默认使用 TF 卡，可切换到 U 盘测试 USB Host 及独立的 5 V 供电支路。
+
+网页只模拟拍摄和写入，不调用电脑摄像头，也不生成媒体文件。实机参考固件仅面向 USB 单盘台架，按 JPG 和裸 MJPEG（.MJP）写入，仍待实测。UNO 双屏和投屏实验在[智能眼镜模拟器](http://localhost:8000/glasses/)中单独运行，未打包进相机离线版。
+
+[操作步骤](how_to_use.md#sense-camera) · [镜架布局](dist/camera-frame.svg) · [TF 接线图](dist/sense-tf.svg) · [USB 台架图](dist/sense-wiring.svg) · [实机接线与验收](docs/XIAO_CAMERA.md) · [ESP-IDF 参考固件](examples/xiao_usb_camera/)
+
+## 快速运行（源码版）
 
 需要 Git、Python 3 和支持 JavaScript / ES modules 的现代浏览器。不需要先安装 npm 依赖，也不需要树莓派实物。
 
@@ -54,9 +68,9 @@ Pi Lab 在浏览器中解释 Arduino 代码，通过接线网络和 SPI 字节�
 | 能力 | 当前实现 |
 | --- | --- |
 | 浏览课程 | 桌面左侧列表与右侧实验区独立滚动；选课保留左侧位置，仅将右侧回到顶部，课程 / 元件页签分别记住位置 |
-| 认识主板 | 4B / Pi 5 / UNO / ESP32 / Blue Pill / Pico 六板切换、对应芯片与接口示意、各板排针物理号 / 原生编号、随板型更新的复用说明 |
+| 认识主板 | 4B / Pi 5 / UNO / ESP32 DevKit / XIAO ESP32-S3 Sense / Blue Pill / Pico 七板切换、对应芯片与接口示意、各板排针物理号 / 原生编号、随板型更新的复用说明 |
 | 两代实机对照 | “主板与实机”中的硬件差异、当前实验接线、代码迁移提示；可下载实机操作说明 |
-| 元件库 | 40 张卡片、28 种类型、5 个分类，提供型号 / 名称搜索、缩略图、点击添加与拖入画布 |
+| 元件库 | 45 张卡片、33 种类型、5 个分类，提供型号 / 名称搜索、缩略图、点击添加与拖入画布 |
 | 接线实验 | 点击引脚开始拉线，再点另一引脚完成；移动 / 删除元件，参数修改、撤销与重做；「极简图」一键隐藏主板、只显示本课用到的针脚 |
 | 导线编辑 | 10 种导线颜色（数字键 0–9 切换），点选导线后改色；拖动导线中点圆点手柄左右调整走线，改动自动保存并支持撤销 |
 | 亮暗主题 | 顶栏一键切换亮色 / 暗色模式；默认跟随系统，手动切换后记住选择，电路画布与全部面板同步适配 |
@@ -80,7 +94,7 @@ LED 左右端子常驻显示“＋ 阳极 A”和“− 阴极 K”；NPN 三极
 
 在顶部“主板版本”选择 4B 或 Pi 5，再打开“主板对比”。切换会停止当前程序、清除 GPIO 输出并取消待接线，保留元件、参数、导线和 `main.py`，支持撤销 / 重做与刷新恢复。再次运行可在相同实验上学习两代差异；切换课程和重置本课沿用当前主板，导出 JSON 记录 `project.board`，旧 JSON 缺省为 4B。
 
-也可以切换到 Arduino UNO、ESP32 DevKit、STM32F103C8T6（Blue Pill）或 Raspberry Pi Pico：电路实验台与排针引脚图换成对应主板，代码使用各板原生编号（Uno 的 D0–D13 / A0–A5、ESP32 与 Pico 的 GPIO / GP、Blue Pill 的 Arduino 核心映射），语言支持随主板变化（UNO / Blue Pill 用 Arduino C++，ESP32 支持 MicroPython 与 C++，Pico 用 MicroPython，树莓派支持 Python / C / C++）。第 20–23 课是四块新板的“板载 LED”入门课，无需元件和导线即可运行；第 24–25 课是 ESP32“眼镜相机”实验（单击拍照 / 长按录像状态机，含摄像头、TF 卡与锂电池元件）。非树莓派主板暂无小车 / 机械场景。
+也可以切换到 Arduino UNO、ESP32 DevKit、XIAO ESP32-S3 Sense、STM32F103C8T6（Blue Pill）或 Raspberry Pi Pico：电路实验台与排针引脚图换成对应主板，代码使用各板原生编号（Uno 的 D0–D13 / A0–A5、ESP32 与 Pico 的 GPIO / GP、Blue Pill 的 Arduino 核心映射），语言支持随主板变化（UNO / Blue Pill 用 Arduino C++，ESP32 支持 MicroPython 与 C++，Pico 用 MicroPython，树莓派支持 Python / C / C++）。第 20–23 课是四块新板的“板载 LED”入门课，无需元件和导线即可运行。第 24 课使用 XIAO ESP32-S3 Sense，在同一课内切换 TF 卡与 USB 存储。非树莓派主板暂无小车 / 机械场景。
 
 两代的标准 40 针物理号、BCM 编号和 3.3V GPIO 关系保持相同，因此 LED、按钮、TB6612 小车、舵机和 I²C 课程不需要因换板而重接。实机差异包括 Pi 5 的 RP1、主板供电与接口、PWM 复用通道，以及默认 `serial0` 指向独立调试口。原版 RPi.GPIO 不能直接用于 Pi 5；本项目实机说明优先介绍 GPIO Zero + `lgpio`，旧代码可另行评估 `rpi-lgpio` 兼容层。[硬件规格](https://www.raspberrypi.com/products/raspberry-pi-5/) · [GPIO Zero 后端支持](https://gpiozero.readthedocs.io/en/stable/api_pins.html)
 
@@ -88,17 +102,17 @@ LED 左右端子常驻显示“＋ 阳极 A”和“− 阴极 K”；NPN 三极
 
 ### 元件卡片与能力标签
 
-40 张卡片包含不同 LED 颜色、电阻值等预设，底层共有 28 种类型；选择更多卡片不等于增加同样数量的独立驱动模型。目录用三个标签说明当前支持范围：
+45 张卡片包含不同 LED 颜色、电阻值等预设，底层共有 33 种类型。目录用三个标签说明当前支持范围。
 
 | 标签 | 卡片数 | 当前含义 |
 | --- | ---: | --- |
-| 功能模拟 `simulation` | 28 | 有明确的简化电路或逻辑响应，例如 LED/RGB、电阻、开关、电位器、LDR、二极管和 NPN |
+| 功能模拟 `simulation` | 33 | 有明确的简化电路或逻辑响应，例如 LED/RGB、电阻、开关、电位器、LDR、二极管、NPN 和 Sense 相机 |
 | 接线与识别 `identification` | 2 | BME280 的有限身份读取、SSD1306 的地址识别；不包含完整测量或显示驱动 |
 | 接线学习 `wiring` | 10 | 显示屏、点阵、NeoPixel 等的端点与供电示意；没有设备驱动、图像/颜色控制或总线地址响应 |
 
 仅接线模块显示“供电已连接”，只代表教学供电检查通过。它不代表数据线、驱动或设备功能已经工作。完整条目与边界见 [COMPONENT_LIBRARY.md](docs/COMPONENT_LIBRARY.md)。
 
-## 二十三门实验：入门、新板、寻路、机械与视觉
+## 24 门实验
 
 | 顺序 | 课程 | 主要知识 |
 | --- | --- | --- |
@@ -125,6 +139,7 @@ LED 左右端子常驻显示“＋ 阳极 A”和“− 阴极 K”；NPN 三极
 | 21 | ESP32 · 板载 LED | GPIO 编号、MicroPython `machine.Pin`、板载 LED GPIO2 |
 | 22 | STM32 Blue Pill · 板载 LED | Arduino 核心映射、PC13 低电平点亮 |
 | 23 | Raspberry Pi Pico · 板载 LED | GP 编号、MicroPython、板载 LED GP25 |
+| 24 | [眼镜相机](docs/XIAO_CAMERA.md) | XIAO ESP32-S3 Sense、单击拍照、长按录像、TF / USB 存储与故障排查 |
 
 每课接线、操作、观察与修改练习见 **[docs/LESSONS.md](docs/LESSONS.md)**。预计时长是体验建议，“学会”由学习者手动标记。
 
@@ -156,8 +171,9 @@ LED 左右端子常驻显示“＋ 阳极 A”和“− 阴极 K”；NPN 三极
 | --- | --- |
 | [how_to_use.md](how_to_use.md) | 第一次安装运行、界面操作、保存、常见问题 |
 | [docs/BOARD_COMPARISON.md](docs/BOARD_COMPARISON.md) | 切换 4B / Pi 5，对照共同接线、RP1、UART / PWM 与实机 GPIO 库 |
-| [docs/COMPONENT_LIBRARY.md](docs/COMPONENT_LIBRARY.md) | 查看 40 张卡片、28 种类型、分类、引脚与实际支持级别 |
-| [docs/LESSONS.md](docs/LESSONS.md) | 按顺序学习 19 个实验、核对接线 |
+| [docs/COMPONENT_LIBRARY.md](docs/COMPONENT_LIBRARY.md) | 查看 45 张卡片、33 种类型、分类、引脚与实际支持级别 |
+| [docs/LESSONS.md](docs/LESSONS.md) | 按顺序学习 24 个实验、核对接线 |
+| [docs/XIAO_CAMERA.md](docs/XIAO_CAMERA.md) | 对照镜架布局、Sense 接线、USB Host 台架与固件测试步骤 |
 | [docs/ROVER_GUIDE.md](docs/ROVER_GUIDE.md) | 小车完整接线、三层控制方案、真实树莓派迁移与后续定位 / SLAM |
 | [docs/MECHANISMS_AND_SCENARIOS.md](docs/MECHANISMS_AND_SCENARIOS.md) | 夹爪、道闸、云台及常见场景的接线、参数、程序和实物边界 |
 | [docs/HARDWARE.md](docs/HARDWARE.md) | 理解主板、针脚、电平、元件和实物接线 |
@@ -181,6 +197,12 @@ pi_study/
     index.html
     styles.css
     glasses/           # 智能眼镜电路、开源元件、Wokwi 工程及原外观演示
+    sense.js           # Sense 扩展座、供电、TF / USB 挂载和前向指示灯
+    capture.js         # 第 24 课拍摄状态与存储用量
+    camera-lesson.js   # 眼镜相机面板、存储切换和旧草稿迁移
+    camera-frame.svg   # 镜架布局
+    sense-tf.svg       # TF 卡接线
+    sense-wiring.svg   # USB Host 台架接线
     app.js
     board-profiles.js
     board-learning.js
@@ -206,6 +228,7 @@ pi_study/
   tests/
     glasses-hardware.test.mjs
     glasses.test.mjs
+    sense.test.mjs
     board-profiles.test.mjs
     board-learning.test.mjs
     board-drawing.test.mjs
@@ -221,6 +244,7 @@ pi_study/
     practical-lessons.test.mjs
     practice-view.test.mjs
   examples/
+    xiao_usb_camera/   # ESP-IDF USB Host 台架参考固件
     rover_avoidance.py
 ```
 

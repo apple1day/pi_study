@@ -21,7 +21,10 @@ Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python �
 | [`dist/python.js`](../dist/python.js) | `PythonRunner`、`PythonError`、`API_SUPPORTED`；解析 Python 教学子集并调度 callbacks |
 | [`dist/c-runner.js`](../dist/c-runner.js) | `CRunner`、`CError`、`C_SUBSET_HELP`；解析 C / C++ 教学子集（wiringPi 风格），与 Python 运行器共用同一 callback 接口 |
 | [`dist/lessons.js`](../dist/lessons.js) | `LESSONS`、`SOURCES`；课程目标、说明、可编辑代码、预接线项目和参考链接 |
-| [`dist/rover-lessons.js`](../dist/rover-lessons.js) | 三门小车课程的代码、硬件接线、地图与初始场景；与基础八课及实用七课组合为 18 课 |
+| [`dist/sense.js`](../dist/sense.js) | XIAO ESP32-S3 Sense 扩展座、BAT±、TF / USB 接线与挂载条件、前向灯检查 |
+| [`dist/capture.js`](../dist/capture.js) | 通过当前电路检查拍摄条件，记录模拟写入、用量、时长和中断 |
+| [`dist/camera-lesson.js`](../dist/camera-lesson.js) | 管理眼镜相机面板、参考连线匹配、存储支路切换和旧课草稿迁移 |
+| [`dist/rover-lessons.js`](../dist/rover-lessons.js) | 四门小车课程的代码、硬件接线、地图与初始场景 |
 | [`dist/rover-world.js`](../dist/rover-world.js) | `RoverWorld`、`validateRoverConfig`；理想差速积分、格网碰撞、几何测距、场景只读数据 |
 | [`dist/rover-view.js`](../dist/rover-view.js) | 小车世界的 SVG 展示；不直接设置电机速度或运行 A* |
 | [`dist/rover-controls.js`](../dist/rover-controls.js) | 试车参数默认值与校验、方向命令和可执行 Python 短程序生成；不直接推进世界 |
@@ -250,7 +253,7 @@ LED 的 A/K 端点 ID 与位置在极性标注更新中保持不变，旧项目 
 
 ### 4.4 小车场景配置
 
-普通项目仍只需要 `components/wires`；小车项目额外保存 `project.rover`。元件目录目前有 40 张卡片、28 个模型类型，场景配置引用的是实例 ID，不是卡片 ID。
+普通项目仍只需要 `components/wires`，小车项目额外保存 `project.rover`。元件目录目前有 45 张卡片、33 个模型类型，场景配置引用的是实例 ID。
 
 | 字段 | 含义与校验 |
 | --- | --- |
@@ -671,6 +674,10 @@ localStorage 键为 `pi-lab-learning-v1`，数据大致为：
 第 9～12 课由 `rover-lessons.js` 提供，稳定 ID 为 `rover_drive/rover_avoid/rover_path/rover_line`；课程沿用同一驱动/电机/超声波接线，区别在 Python 控制策略、地图或轨道。`rover_line` 额外使用 `project.rover.track` 轨道点与可选的 `project.rover.qr` 二维码标记，画面与读数由 `camera-bridge.js` 的纯函数渲染，不绕过电路。`project.rover` 的电机与传感器 ID 必须与实际实例匹配，不应把场景的速度直接绑定到课程名称或程序变量。
 
 第 13–19 课由 `practical-lessons.js` 提供，稳定 ID 为 `gripper/gripper_buttons/servo_gate/pan_tilt/night_light/door_alarm/rgb_mixer`。机械四课额外使用 `project.mechanism`；夜灯、门磁和 RGB 沿用现有 LDR、保持开关与 RGB 电路模型。新增课程应直接测试 Python 源码与实际接线，不按 lesson ID 返回预定结果。
+
+第 20–23 课使用 `BOARD_LESSONS`。第 24 课由 `GLASSES_LESSONS` 提供，ID 为 `glasses-photo`，板型为 `xiao_s3`。`glassesProject('sd')` 和 `glassesProject('usb')` 分别创建 TF 和 USB 预设，共用同一份 Python 按键程序。主板上的 15–22 是接口网络图号，与真实排针分开处理。快门输入由课程代码读取，`pi_lab.glasses` 通过回调调用 `Capture`，每次写入都复查电路。独立的 `dist/glasses/` 使用另一套 UNO / SPI 双屏模型。
+
+第 24 课的 `project.cameraLog` 保存照片数、录像数、最近 20 条模拟记录和另一种介质的可用空间。当前介质余量保存在元件的 `props.freeMb`。切换时 `switchCameraMedia` 替换存储支路，保留用户对公共部分的修改。`cameraWires` 根据预设两端的 ID 检查直连，电气有效性仍由 `Circuit` 求值。迁移时 `migrateCameraDrafts` 归档旧相机草稿，合并两课的学习状态。
 
 ## 11. 运行与测试
 

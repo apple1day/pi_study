@@ -1,4 +1,4 @@
-// Lesson 25 bench example. See docs/XIAO_CAMERA.md before powering the fixture.
+// Lesson 24 bench example. See docs/XIAO_CAMERA.md before powering the fixture.
 // One direct USB MSC drive. BOOT in idle ejects it. Reset to remount.
 #include <errno.h>
 #include <fcntl.h>
@@ -19,8 +19,8 @@
 #include "usb/msc_host_vfs.h"
 #include "usb/usb_host.h"
 
-#define KEY GPIO_NUM_1
-#define LED GPIO_NUM_2
+#define KEY GPIO_NUM_2
+#define LED GPIO_NUM_4
 #define EJECT_KEY GPIO_NUM_0
 #define TAG "sense"
 enum { CAM_OFF, CAM_IDLE, CAM_PHOTO, CAM_VIDEO, CAM_STOP };
@@ -63,12 +63,13 @@ static void keys(void *arg)
             if (down) {
                 int expected = CAM_VIDEO;
                 atomic_compare_exchange_strong(&mode, &expected, CAM_STOP);
-                pressed = expected == CAM_IDLE ? now : 0;
+                pressed = expected == CAM_IDLE ? changed : 0;
             }
         }
-        if (pressed && (!down || now - pressed >= 2000000)) {
+        const bool held = pressed && (raw ? now : changed) - pressed >= 2000000;
+        if (pressed && (!down || held)) {
             int expected = CAM_IDLE;
-            atomic_compare_exchange_strong(&mode, &expected, down ? CAM_VIDEO : CAM_PHOTO);
+            atomic_compare_exchange_strong(&mode, &expected, held ? CAM_VIDEO : CAM_PHOTO);
             pressed = 0;
         }
     }

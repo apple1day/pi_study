@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="892" viewBox="0 0 1280 892" role="img" aria-labelledby="title desc">
-  <title id="title">Pi Lab 25 · XIAO ESP32-S3 Sense 与 USB-A 存储</title>
+  <title id="title">Pi Lab 24 · XIAO ESP32-S3 Sense 与 USB-A 存储</title>
   <desc id="desc">电池分别供主板和受保护的升压支路。仅将板端 USB-C 数据线和地接至 USB-A 母座，板端 VBUS 断开。含板内相机网络、按键和拍摄指示灯。</desc>
   <style>
     text{font-family:Inter,'PingFang SC','Microsoft YaHei',sans-serif;font-size:17px;fill:#163248}
@@ -11,7 +11,7 @@
     .warn{fill:#a23541;font-weight:650}.wire{font-family:monospace;font-size:16px;font-weight:600}
   </style>
   <rect width="1280" height="892" fill="#f6f9fb"/>
-  <text x="42" y="40" class="tag">PI LAB   /   25     ·     USB HOST     /     台架接线参考</text>
+  <text x="42" y="40" class="tag">PI LAB   /   24     ·     USB HOST     /     台架接线参考</text>
   <text x="42" y="86" class="title">XIAO ESP32-S3 Sense  ·  静音相机与 U 盘</text>
   <text x="1236" y="82" text-anchor="end" class="s">Sense V1.51  /  扩展板 V1.2  ·  按信号名接线</text>
   <path d="M42 111H1238" stroke="#bdcdd5"/>
@@ -40,9 +40,9 @@
   <text x="570" y="244" class="warn">侧边 5V 脚悬空</text>
   <path stroke="#a5cec1" d="M462 274H800 M462 446H800"/>
   <text x="463" y="307" class="tag">快门与前向指示灯</text>
-  <text x="463" y="342">D0 / GPIO1 → 常开按键 → GND</text>
+  <text x="463" y="342">D1 / GPIO2 → 常开按键 → GND</text>
   <text x="463" y="370" class="s">内部上拉 · 松手拍照 / 长按 2 秒开录</text>
-  <text x="463" y="401">D1 / GPIO2 → 330 Ω → 红灯 A</text>
+  <text x="463" y="401">D3 / GPIO4 → 470 Ω → 红灯 A</text>
   <text x="463" y="427" class="s">红灯 K → GND · 拍摄期间常亮</text>
   <text x="463" y="484" class="tag">板载 USB-C  ·  定制公头引出数据与地</text>
   <text x="463" y="516" class="warn">VBUS 断开，CC / SBU 不接</text>

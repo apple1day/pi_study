@@ -562,7 +562,7 @@ heading = atan2(dy, dx)
 
 参数及结果必须是有限数值；负数平方根等定义域错误不会伪装成有效输出。完整 `math` 模块、复数、NumPy 和其他数值库没有被加载。A* 路径跟踪使用这些受限函数完成距离与方向计算。
 
-## 9. `pi_lab` 场地教学接口
+## 9. `pi_lab` 场地与眼镜相机接口
 
 ```python
 from pi_lab import arena, show_path, status
@@ -626,6 +626,22 @@ bright = camera.luminance()        # 画面整体亮度，0 全黑、1 全白
 | `qr_text()` | 完全进入画面的第一个二维码标记的文本，否则 `None` |
 
 `pi_lab.camera` 是第 12 课视觉巡线场景专用的教学接口：小车前方的地面、轨道黑线、障碍格与二维码标记按理想几何投影渲染成画面，再给出上述简化读数。它不启动摄像头、不做真实光学成像或解码，也不能在真实树莓派上导入。没有加载小车场景或场景不含相机模型时，任何读取都会报错；二维码只有在场景配置了标记（`rover.qr`）时才有意义。实机对应物是摄像头采集加图像处理（如 OpenCV 的 `cv2.inRange` 与质心计算），左右轮速的修正逻辑可以原样迁移。
+
+### 第 24 课的单键眼镜相机
+
+用 `import pi_lab` 后调用 `pi_lab.glasses`。本课通过 `machine.Pin` 读取 D1 / GPIO2 上拉输入，通过 D3 / GPIO4 控制前向红灯。使用 [Sense 预设](XIAO_CAMERA.md) 时，快门按下读到 0，松开读到 1。短按和长按的判断由课程程序完成。
+
+| 调用 | 返回值与行为 |
+| --- | --- |
+| `pi_lab.glasses.take_photo()` | 模拟写入一张照片，返回 JPG 文件名字符串。录像中不能另拍 |
+| `pi_lab.glasses.start_recording()` | 开始静音录像，返回初始时长 0。录制中不能重复启动 |
+| `pi_lab.glasses.stop_recording()` | 再次检查写入条件，正常结束时返回时长，单位秒，四舍五入到 0.1 秒 |
+| `pi_lab.glasses.photo_count()` | 当前模拟照片计数 |
+| `pi_lab.glasses.recording()` | 是否正在录像，返回布尔值 |
+| `pi_lab.glasses.storage_free_mb()` | 模拟存储剩余 MB 数，向下取整 |
+| `pi_lab.glasses.battery_level()` | 模拟电量百分比，四舍五入取整 |
+
+拍照或开录前须点亮前向红灯，保证相机就绪，且只有一个已挂载的拍摄目标。正常停录时先调用 `stop_recording()`，再关闭红灯。关闭指示灯后才尝试停录会触发检查错误。模拟文件名和时长供教学使用，不会生成媒体文件。USB 台架需使用[独立的 ESP-IDF 工程](../examples/xiao_usb_camera/)。
 
 ## 10. 错误与行号
 

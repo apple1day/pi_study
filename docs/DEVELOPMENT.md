@@ -12,6 +12,8 @@
 | --- | --- |
 | `dist/index.html` | 页面结构、可访问名称、控件入口 |
 | `dist/glasses/` | lab.js 管理交互和仪表，bench.js 连接导线网络、芯片与 CRunner，tft.js 解析 SPI 并维护屏幕 RAM，layout.js 画电路，kit/ 是 Wokwi 工程，parts/ 收录开源元件和许可。用 `npm run export:glasses` 打包离线版 |
+| `dist/sense.js`、`dist/capture.js` | 第 24 课的 Sense 电路条件、拍摄状态、模拟写入及记录。编写 USB 台架固件前读 [接线说明](XIAO_CAMERA.md) |
+| `dist/camera-lesson.js` | 眼镜相机交互、草稿迁移和参考接线核对。配套图为 `camera-frame.svg`、`sense-tf.svg` 和 `sense-wiring.svg` |
 | `dist/styles.css` | 布局、主题、响应式样式 |
 | `dist/app.js` | SVG 绘制、交互、代码编辑、项目保存、运行调度 |
 | `dist/board-profiles.js` | 主板档案、严格板型 ID、复用、实机提示和来源 |
@@ -22,7 +24,7 @@
 | `dist/catalog.js` | 搜索、分类与元件预设目录 |
 | `dist/extra-components.js` | 仅接线教学的显示 / 灯光元件定义 |
 | `dist/part-icons.js` | 原创 SVG 元件缩略图 |
-| `dist/lessons.js` | 组合基础八课、小车三课、实用七课与参考资料 |
+| `dist/lessons.js` | 组合基础八课、小车四课、实用七课、板载 LED 四课和一课眼镜相机。TF / USB 共用 `glasses-photo` |
 | `dist/rover-components.js` | 小车四类元件的端子、默认值与范围 |
 | `dist/rover-lessons.js` | 三个小车案例的代码、接线与地图 |
 | `dist/rover-world.js` | 地图校验、差速积分、碰撞和射线测距；不负责规划 |
@@ -101,6 +103,12 @@ npm test
 ### 修改项目格式
 
 导出文件当前使用 `version: 1`。调整格式前检查 `snapshot()`、`validateDocument()`、历史草稿恢复和导入流程。当前版本字段只是写出的标记，导入器并非完整的版本迁移框架；不兼容变更应设计显式迁移和清晰提示。
+
+## 第 24 课离线版
+
+从仓库根目录运行 `npm run export:camera`。脚本 [export-camera.mjs](../scripts/export-camera.mjs) 默认写入仓库的上一级目录 `../Pi-Lab-Camera.html`。也可以用 `npm run export:camera -- ./build/Pi-Lab-Camera.html` 指定输出位置。再次导出会覆盖对应目标文件。
+
+生成页内置主实验台的脚本、样式、镜架图、TF 与 USB 接线图，打开时选择 `glasses-photo`。更新源码后需重新生成离线 HTML，普通静态部署仍使用完整的 `dist/`。独立 UNO 双屏与投屏实验由 `npm run export:glasses` 另行打包。
 
 ## 静态部署
 

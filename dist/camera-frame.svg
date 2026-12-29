@@ -1,0 +1,232 @@
+<svg id="camera-frame" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="600" viewBox="0 0 960 600" role="group" aria-labelledby="cf-title cf-description">
+  <title id="cf-title">眼镜相机内部布局 · 从佩戴者上方看向前方</title>
+  <desc id="cf-description">鼻梁相机和前向红灯朝外。相机排线沿右上框接入右镜腿的 Sense 扩展板，快门位于右镜腿。左镜腿的电池与主板配重。下方为单独测试的外接 U 盘台架。此图表示相对位置，未按实物比例绘制。</desc>
+  <style>
+    #camera-frame { display:block; width:100%; height:auto; }
+    #camera-frame text { font: 17px "PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif; fill:#466175; }
+    #camera-frame .cf-name { font-size:21px; font-weight:700; fill:#132f42; }
+    #camera-frame .cf-trace { stroke:#547486; stroke-width:1.8; fill:none; stroke-linecap:round; stroke-linejoin:round; }
+    #camera-frame .cf-pad { fill:#fff; stroke:#4c7083; stroke-width:2; }
+    #camera-frame .cf-focus { fill:none; stroke:transparent; stroke-width:4; }
+    #camera-frame .cf-zone { fill:transparent; }
+    #camera-frame .cf-ink { font:bold 13px sans-serif; fill:#fff; }
+    #camera-frame .cf-small { font-size:16px; }
+    #camera-frame .cf-mark { font-weight:700; fill:#126b64; }
+    #camera-frame .cf-usb { display:none; }
+    #camera-frame .cf-on { opacity:0; }
+    #camera-frame[data-storage="usb"] .cf-tf { display:none; }
+    #camera-frame[data-storage="usb"] .cf-usb { display:inline; }
+    #camera-frame[data-storage="usb"] .cf-bench { fill:#e6f6f1; stroke:#21917e; stroke-width:2; }
+    #camera-frame.is-recording .cf-on { opacity:1; }
+    #camera-frame.is-recording .cf-diode { fill:#ff322a; }
+    #camera-frame [data-part] { cursor:pointer; }
+    #camera-frame [data-part]:is(:hover,:focus-visible,.is-active) .cf-name { fill:#007567; }
+    #camera-frame [data-part]:is(:hover,:focus-visible,.is-active) .cf-focus,
+    #camera-frame [data-part]:is(:hover,:focus-visible,.is-active) .cf-pad { stroke:#08aa92; }
+    #camera-frame [data-part]:is(:hover,:focus-visible,.is-active) .cf-trace { stroke:#019c84; stroke-width:3; }
+  </style>
+  <defs>
+    <linearGradient id="cf-glass" x2=".36" y2="1">
+      <stop stop-color="#c4dbe6"/><stop offset=".37" stop-color="#e9f3f8"/><stop offset=".93" stop-color="#f7fbfc"/><stop offset="1" stop-color="#dfeff5"/>
+    </linearGradient>
+    <linearGradient id="cf-rim" x2=".1" y2="1">
+      <stop stop-color="#475d6c"/><stop offset=".28" stop-color="#273e50"/><stop offset=".85" stop-color="#162d40"/><stop offset="1" stop-color="#46677c"/>
+    </linearGradient>
+    <linearGradient id="cf-metal">
+      <stop stop-color="#a1afbb"/><stop offset=".19" stop-color="#e7eef2"/><stop offset=".67" stop-color="#f5f8fa"/><stop offset="1" stop-color="#96aabb"/>
+    </linearGradient>
+    <radialGradient id="cf-optic" cx=".37" cy=".3" r=".7">
+      <stop stop-color="#56add1"/><stop offset=".33" stop-color="#325683"/><stop offset=".68" stop-color="#131a38"/><stop offset=".9" stop-color="#031529"/><stop offset="1" stop-color="#38889e"/>
+    </radialGradient>
+    <radialGradient id="cf-redlight">
+      <stop stop-color="#ff533a"/><stop offset="1" stop-color="#ff412d" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="cf-gold" width="9" height="12" patternUnits="userSpaceOnUse">
+      <rect width="8" height="8" y="2" fill="#efc77a" rx="1.4"/><circle cx="4" cy="6" r="2.1" fill="#0b493f"/>
+    </pattern>
+    <pattern id="cf-stripe" width="7" height="7" patternUnits="userSpaceOnUse">
+      <path d="M0 0H6" stroke="#6f8690" stroke-width="2"/>
+    </pattern>
+    <g id="cf-half">
+      <path d="M157 143C145 174 98 363 90 397Q86 416 110 431" stroke="#b9c9d5" stroke-width="50" stroke-linecap="round" opacity=".44" fill="none"/>
+      <path d="M127 126Q129 116 162 114L193 131 130 374C124 393 130 403 140 416Q148 428 133 437Q109 449 83 427C62 411 67 382 70 368Z" fill="url(#cf-rim)" stroke="#102733" stroke-width="3"/>
+      <path d="M135 149L79 374Q69 413 113 430" stroke="#7d97a8" stroke-width="3" fill="none"/>
+      <path d="M142 151L181 156 128 362Q108 379 81 359Z" stroke="#58717e" stroke-width="2" fill="#122a37"/>
+      <path d="M137 137L127 180M132 136L122 179M173 146L167 170" stroke="#91a8b3" stroke-width="2" fill="none"/>
+      <path d="M153 131Q167 88 299 97Q373 101 434 122Q456 132 435 199C415 270 384 291 292 288Q200 286 181 246C166 218 160 162 153 131Z" fill="#bdcfd9" opacity=".55" transform="translate(0 8)"/>
+      <path d="M155 126Q198 93 301 100Q367 103 435 124Q452 137 431 198C411 260 382 284 295 283Q200 282 182 239C167 209 166 165 155 126Z" fill="url(#cf-glass)" stroke="url(#cf-rim)" stroke-width="12"/>
+      <path d="M172 136Q233 97 417 136C385 109 236 85 172 126Z" fill="#8baabb" opacity=".62"/>
+      <path d="M222 131L181 183 186 204 254 128ZM271 126L190 220 194 226 282 126Z" fill="#fff" opacity=".52"/>
+      <path d="M425 207Q410 272 328 274" fill="none" stroke="#b0cdd9" stroke-width="2"/>
+      <path d="M420 226Q436 218 440 197T434 175Q420 183 413 209T420 226Z" fill="#bad5df" stroke="#8caebf" stroke-width="2"/>
+      <rect x="124" y="115" width="65" height="37" rx="10" fill="#193142"/>
+      <path d="M130 138L186 136" stroke="#658395" stroke-width="3"/>
+      <circle cx="141" cy="130" r="7" fill="url(#cf-metal)"/><path d="M137 134L145 126" stroke="#566b7f" stroke-width="2"/>
+    </g>
+  </defs>
+  <rect width="960" height="600" fill="#f7fafc" rx="14"/>
+  <use xlink:href="#cf-half"/><use xlink:href="#cf-half" transform="translate(960 0) scale(-1 1)"/>
+  <path d="M164 124Q241 72 437 120Q479 131 524 120Q710 75 794 124" stroke="#20384a" stroke-width="26" stroke-linecap="round" fill="none"/>
+  <path d="M166 118Q241 69 437 114Q479 125 524 114Q710 69 794 118" stroke="#628195" stroke-width="2" fill="none"/>
+  <path d="M440 140Q479 126 520 140" stroke="#183145" fill="none" stroke-width="20"/>
+  <path d="M136 206L151 150Q160 101 275 104C367 106 416 135 481 135S641 76 779 119Q807 129 813 182" stroke="#ed8262" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+  <path d="M140 206L155 150Q165 106 275 109C367 111 416 140 481 140S641 81 779 124Q803 134 809 182" stroke="#829aa8" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+  <path d="M458 85H502L480 69Z" fill="#668694"/>
+  <text class="cf-small" x="480" y="396" text-anchor="middle">佩戴者视角 · 箭头朝前</text>
+  <text class="cf-small" x="480" y="422" text-anchor="middle">内部布局示意，未按比例绘制</text>
+
+  <g id="frame-fpc" data-part="fpc">
+    <path class="cf-focus" d="M503 124C573 119 677 69 789 116Q814 128 818 180" style="stroke-width:23" fill="none"/>
+    <path id="cf-ribbon" d="M503 124C573 119 677 69 789 116Q814 128 818 180" fill="none" stroke="#e2a545" stroke-width="15"/>
+    <path d="M503 120C573 115 677 65 789 112Q818 124 822 180 M503 125C573 120 677 70 789 117Q814 129 817 180" fill="none" stroke="#ffe58e" stroke-width="1.8"/>
+    <path d="M503 128C573 123 677 73 789 120Q810 132 814 180" fill="none" stroke="#aa6b29" stroke-width="1.6"/>
+    <rect class="cf-zone" x="576" y="13" width="166" height="64"/>
+    <text class="cf-name" x="592" y="39">相机排线</text>
+    <text x="592" y="65">FPC 沿右上框</text>
+    <path class="cf-trace" d="M575 49H561L546 114"/>
+    <circle class="cf-pad" cx="546" cy="117" r="4.2"/>
+  </g>
+  <path d="M432 129Q480 162 567 131Q660 104 724 130Q789 139 804 176" fill="none" stroke="#ae445c" stroke-width="3"/>
+  <g id="frame-cam1" data-part="cam1">
+    <rect class="cf-zone" x="402" y="7" width="156" height="64"/>
+    <text class="cf-name" x="480" y="36" text-anchor="middle">鼻梁镜头</text>
+    <text x="480" y="59" text-anchor="middle">向前取景</text>
+    <rect class="cf-focus" x="448" y="92" width="64" height="66" rx="16"/>
+    <rect x="452" y="96" width="56" height="58" rx="12" fill="#111e31" stroke="#446476" stroke-width="2"/>
+    <circle cx="480" cy="124" r="23" fill="#0d1d31" stroke="#7892a0" stroke-width="2"/>
+    <circle cx="480" cy="124" r="18.6" fill="url(#cf-optic)" stroke="#2c4a66" stroke-width="2"/>
+    <circle cx="480" cy="124" r="10" fill="#0b1931" opacity=".74" stroke="#5b789f"/>
+    <circle cx="473" cy="116" r="4.4" fill="#c6e5f8"/><circle cx="486" cy="128" r="2.2" fill="#79bddf"/>
+  </g>
+  <g id="frame-led1" data-part="led1">
+    <rect class="cf-zone" x="207" y="12" width="167" height="60"/>
+    <text class="cf-name" x="224" y="39">前向红灯</text>
+    <text x="224" y="65">D3 · GPIO4</text>
+    <path class="cf-trace" d="M340 47H383L425 114"/>
+    <circle class="cf-focus" cx="429" cy="121" r="17"/>
+    <circle cx="429" cy="121" r="12" fill="#161f2b" stroke="#cae1e6" stroke-width="1.8"/>
+    <circle class="cf-on" cx="429" cy="121" r="38" fill="url(#cf-redlight)"/>
+    <circle class="cf-diode" cx="429" cy="121" r="8" fill="#b33345" stroke="#ffabb2"/>
+    <circle cx="426" cy="118" r="2.5" fill="#ffdbd9"/>
+  </g>
+  <g id="frame-r1" data-part="r1">
+    <rect class="cf-zone" x="764" y="11" width="163" height="63"/>
+    <text class="cf-name" x="784" y="39">限流电阻</text>
+    <text x="784" y="65">470 Ω · 串联</text>
+    <path class="cf-trace" d="M765 47H746L728 118"/>
+    <g transform="translate(725 130) rotate(12)">
+      <rect class="cf-focus" x="-19" y="-11" width="38" height="22" rx="5"/>
+      <rect x="-15" y="-8" width="30" height="16" rx="2" fill="#ebedf0" stroke="#526577"/>
+      <rect x="-11" y="-8" width="22" height="16" fill="#243746"/>
+      <text class="cf-ink" text-anchor="middle" y="4" style="font-size:10px">471</text>
+    </g>
+  </g>
+  <g id="frame-lipo1" data-part="lipo1">
+    <g transform="translate(138 192) rotate(14)">
+      <rect class="cf-focus" x="-29" y="-6" width="58" height="162" rx="10"/>
+      <rect x="-24" y="-1" width="48" height="153" rx="8" fill="#9f6a21" stroke="#ffc360" stroke-width="2"/>
+      <rect x="-22" width="44" height="18" rx="2" fill="#12584e"/>
+      <path d="M-17 6H-10M-13.5 2.5V9.5M10 6H17" stroke="#fff" stroke-width="2"/>
+      <rect x="-8" y="3" width="15" height="10" fill="#172630"/>
+      <rect x="-22" y="24" width="44" height="120" rx="5" fill="url(#cf-metal)"/>
+      <rect x="-22" y="17" width="44" height="11" fill="#e7af45"/>
+      <rect x="-17" y="32" width="34" height="106" rx="4" fill="none" stroke="#8a9da8"/>
+      <text x="84" y="5" text-anchor="middle" transform="rotate(90)" class="cf-mark" style="font-size:14px">LiPo   •   3.7 V</text>
+    </g>
+    <rect class="cf-zone" x="220" y="165" width="183" height="65"/>
+    <path class="cf-trace" d="M213 198H183L144 233"/>
+    <circle class="cf-pad" cx="144" cy="233" r="4.3"/>
+    <text class="cf-name" x="228" y="198">1S 保护电池</text>
+    <text x="228" y="224">3.7 V · 接 BAT±</text>
+  </g>
+  <g id="frame-pi" data-part="pi">
+    <g transform="translate(814 164) rotate(-14)">
+      <rect class="cf-focus" x="-32" y="-5" width="64" height="91" rx="8"/>
+      <rect x="-28" width="56" height="82" rx="5" fill="#165a52" stroke="#72b89f" stroke-width="2"/>
+      <rect x="-27" y="4" width="9" height="76" fill="url(#cf-gold)"/>
+      <rect x="18" y="4" width="9" height="76" fill="url(#cf-gold)"/>
+      <rect x="-15" y="-1" width="30" height="10" fill="#212c36" stroke="#dbc17d"/>
+      <rect x="-14" y="15" width="28" height="28" rx="2" fill="#132a36" stroke="#779297"/>
+      <text class="cf-ink" text-anchor="middle" y="34">S3</text>
+      <rect x="-13" y="47" width="9" height="6" fill="#d8b472"/>
+      <rect x="1" y="47" width="12" height="6" fill="#e6dcc5"/>
+      <path d="M-20 56H20L22 75H-22Z" fill="url(#cf-metal)" stroke="#c4d5dd"/>
+      <path d="M-15 60H15M-14 65H14" stroke="#607885" stroke-width="1.5"/>
+    </g>
+    <rect class="cf-zone" x="538" y="164" width="194" height="65"/>
+    <path class="cf-trace" d="M747 196H778L799 189"/>
+    <circle class="cf-pad" cx="799" cy="189" r="4.3"/>
+    <text class="cf-name" x="731" y="198" text-anchor="end">XIAO ESP32-S3</text>
+    <text x="731" y="224" text-anchor="end">Sense 主板与扩展板</text>
+  </g>
+  <g id="frame-sd1" data-part="sd1">
+    <g transform="translate(831 234) rotate(-14)">
+      <rect class="cf-focus" x="-24" y="-1" width="48" height="48" rx="5"/>
+      <rect x="-16" y="1" width="32" height="6" rx="2" fill="#1c303f"/>
+      <g class="cf-tf">
+        <path d="M-15 4H14V17L18 21V38H-17V23L-15 21Z" fill="#172938" stroke="#b5cedc" stroke-width="1.4"/>
+        <path d="M-15 8H14V14H-15Z" fill="#e17056"/>
+        <text class="cf-ink" text-anchor="middle" y="32">TF</text>
+      </g>
+      <rect class="cf-zone" x="-24" width="48" height="46"/>
+    </g>
+    <rect class="cf-zone" x="567" y="289" width="190" height="60"/>
+    <path class="cf-trace" d="M753 315H782L823 263"/>
+    <circle class="cf-pad" cx="823" cy="263" r="4.3"/>
+    <g text-anchor="end" class="cf-tf">
+      <text class="cf-name" x="741" y="319">TF 卡槽</text>
+      <text x="741" y="344">预留插拔空间</text>
+    </g>
+    <g text-anchor="end" class="cf-usb">
+      <text class="cf-name" x="741" y="319">TF 卡槽空置</text>
+      <text x="741" y="344">改用下方 U 盘台架</text>
+    </g>
+  </g>
+  <g id="frame-button1" data-part="button1">
+    <g transform="translate(857 333) rotate(-14)">
+      <rect class="cf-focus" x="-26" y="-26" width="52" height="52" rx="10"/>
+      <rect x="-22" y="-22" width="44" height="44" rx="8" fill="url(#cf-metal)" stroke="#b7ced3" stroke-width="1.5"/>
+      <circle r="16" fill="#0a2737"/>
+      <circle cy="-1.5" r="12" fill="#279b90" stroke="#82d4c7" stroke-width="2"/>
+      <path d="M-7 -3H7M-7 1H7" stroke="#93dcd1" stroke-width="1.7"/>
+    </g>
+    <rect class="cf-zone" x="598" y="347" width="164" height="70"/>
+    <path class="cf-trace" d="M754 380H794L841 344"/>
+    <circle class="cf-pad" cx="841" cy="344" r="4.3"/>
+    <text x="741" y="383" class="cf-name" text-anchor="end">拍摄键</text>
+    <text x="741" y="409" text-anchor="end">D1 · GPIO2</text>
+  </g>
+  <text x="159" y="436" class="cf-mark">左镜腿</text>
+  <text x="801" y="436" class="cf-mark" text-anchor="end">右镜腿</text>
+
+  <!-- The USB comparison is a separate bench, never part of the wearable assembly. -->
+  <rect x="19" y="460" width="922" height="123" class="cf-bench" rx="13" fill="#eff4f8" stroke="#b5cad6" stroke-width="1.6"/>
+  <text class="cf-name" x="41" y="514">USB 外接台架</text>
+  <text x="42" y="544">不装入镜腿</text>
+  <path stroke="#adbfcb" d="M195 482V562"/>
+  <text class="cf-small" x="312" y="505" text-anchor="end">保护电池</text>
+  <text class="cf-small" x="312" y="553" text-anchor="end">板端 USB-C</text>
+  <path d="M323 500H381M580 500H727V516H773" fill="none" stroke="#c1513d" stroke-width="3"/>
+  <path d="M323 549H773" stroke="#20739f" stroke-width="3"/>
+  <rect x="372" y="533" width="322" height="29" rx="8" fill="#f7fafc"/>
+  <text class="cf-small" x="533" y="554" text-anchor="middle">仅 D−、D+、GND · 板端 VBUS 断开</text>
+  <text class="cf-small" x="651" y="491" text-anchor="middle" style="fill:#943729">受控 5 V</text>
+  <g id="frame-boost1" data-part="boost1">
+    <rect class="cf-focus" x="353" y="474" width="244" height="52" rx="10"/>
+    <rect x="358" y="479" width="234" height="42" rx="7" fill="#fff" stroke="#819cac" stroke-width="1.5"/>
+    <rect x="365" y="485" width="58" height="30" rx="4" fill="#25645e"/>
+    <circle cx="382" cy="500" r="11" fill="#8c5124" stroke="#db9147" stroke-width="3"/>
+    <circle cx="382" cy="500" r="6" fill="#283f42" stroke="#ffcc70" stroke-width="2"/>
+    <rect x="400" y="491" width="15" height="18" rx="2" fill="#18353e" stroke="#cbd7d5"/>
+    <text x="435" y="506" class="cf-name" style="font-size:17px">升压与限流保护</text>
+  </g>
+  <g id="frame-usb1" data-part="usb1">
+    <rect class="cf-focus" x="751" y="496" width="170" height="66" rx="12"/>
+    <rect x="756" y="504" width="52" height="48" rx="4" fill="url(#cf-metal)" stroke="#4a687a" stroke-width="2"/>
+    <path d="M770 514H784V524H770ZM770 533H784V543H770Z" fill="#2a4756"/>
+    <rect x="797" y="501" width="118" height="56" rx="10" fill="#213f52"/>
+    <rect x="798" y="502" width="10" height="54" rx="4" fill="#5ebfae"/>
+    <text class="cf-ink" x="824" y="536" style="font-size:19px">U 盘</text>
+    <circle cx="893" cy="529" r="9" fill="#eff4f8" stroke="#597383" stroke-width="3"/>
+  </g>
+</svg>

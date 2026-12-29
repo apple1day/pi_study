@@ -1,4 +1,4 @@
-import { getBoardProfile } from './board-profiles.js?v=1.13.3';
+import { getBoardProfile } from './board-profiles.js?v=1.14.0';
 
 /**
  * Board recognition artwork, not an engineering drawing or an extra circuit.

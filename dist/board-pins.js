@@ -124,7 +124,7 @@ const sensePort = (n, label, net, description, kind='special') =>
 const SENSE_PINS = [
   ...[1,2,3,4,5,6,43,44,7,8,9].map((num,i) =>
     pin(i+1,num,'D'+i+' / IO'+num,'gpio',
-      [['快门 · 上拉'],['前向指示灯'],['启动配置脚'],[],['SDA'],['SCL'],['TX'],['RX'],['TF SCK'],['TF MISO'],['TF MOSI']][i])),
+      [[],['快门 · 上拉'],['启动配置脚'],['前向指示灯'],['SDA'],['SCL'],['TX'],['RX'],['TF SCK'],['TF MISO'],['TF MOSI']][i])),
   pin(12,null,'3V3','power3'), pin(13,null,'GND','gnd'),
   pin(14,null,'5V · NC','special',['电池供电时无 5V 输出，保持悬空'],{senseNet:'VBUS_IN'}),
   sensePort(15,'BAT+','BAT','背面 BAT0 · 受保护单节锂电池正极'),

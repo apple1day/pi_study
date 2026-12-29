@@ -211,12 +211,12 @@ export const BOARD_PROFILES = freeze([
     runtime:{
       apiFile:'main/main.c', toolchain:'ESP-IDF 5.5.2', recommendedApi:'ESP-IDF C', pinFactory:'gpio',
       guidance:[
-        'D0 / GPIO1 上拉接常开按键到地。D1 / GPIO2 经 330 Ω 串联前向红灯到地。禁止用 GPIO21 兼作拍摄灯。',
+        'D1 / GPIO2 上拉接常开按键到地。D3 / GPIO4 经 470 Ω 串联前向红灯到地。禁止用 GPIO21 兼作拍摄灯。',
         '相机通过扩展座和 FPC 接入。TF 用 SPI 7/8/9/21。不要把电池直接接摄像头。',
-        '第 25 课使用定制 USB-C 公头，仅引出 D− / IO19、D+ / IO20 和 GND。板侧 VBUS 断开，USB-A 母座 1 脚单独接受保护的 5V 电源。不要同时接电脑。',
+        '第 24 课 USB 模式使用定制 USB-C 公头，仅引出 D− / IO19、D+ / IO20 和 GND。板侧 VBUS 断开，USB-A 母座 1 脚单独接受保护的 5V 电源。不要同时接电脑。',
         '先核对原理图与板号。完整电路及验收流程见仓库 docs/XIAO_CAMERA.md。',
       ],
-      commands:[{label:'第 25 课 · 构建示例',command:'cd examples/xiao_usb_camera\nidf.py set-target esp32s3\nidf.py build',note:'先移除 Host 转接板再烧录。USB Host 独占内置 PHY，日志走 UART。'}],
+      commands:[{label:'第 24 课 USB 模式 · 构建示例',command:'cd examples/xiao_usb_camera\nidf.py set-target esp32s3\nidf.py build',note:'先移除 Host 转接板再烧录。USB Host 独占内置 PHY，日志走 UART。'}],
     },
   },
 ]);

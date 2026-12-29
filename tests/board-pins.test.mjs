@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOARD_PIN_SETS, pinByNumber, pinLayout, pinNumberLabel, isPiBoard } from '../dist/board-pins.js?v=1.13.3';
+import { BOARD_PIN_SETS, pinByNumber, pinLayout, pinNumberLabel, isPiBoard } from '../dist/board-pins.js?v=1.14.0';
 import { Circuit, PINS, activateBoardPins } from '../dist/simulator.js';
 import { CRunner, ARDUINO_HELP } from '../dist/c-runner.js';
 import { PythonRunner } from '../dist/python.js';
@@ -132,17 +132,15 @@ test('Python machine module drives pins, PWM duty and ADC reads', () => {
 
 test('the board lessons are self-contained, board-bound and runnable', () => {
   const boardLessons = LESSONS.filter(l => l.board);
-  assert.deepEqual(boardLessons.map(l => l.id), ['uno-blink', 'esp32-blink', 'stm32-blink', 'pico-blink', 'glasses-photo', 'glasses-video']);
+  assert.deepEqual(boardLessons.map(l => l.id), ['uno-blink', 'esp32-blink', 'stm32-blink', 'pico-blink', 'glasses-photo']);
   for (const lesson of boardLessons) {
     const profile = getBoardProfile(lesson.board);
     assert.ok(profile, lesson.id + ' board profile exists');
     if (lesson.id.startsWith('glasses-')) {
       assert.equal(lesson.board, 'xiao_s3');
       const types = lesson.project.components.map(c => c.type).sort();
-      const storeType = lesson.id === 'glasses-video' ? 'usb_drive' : 'sd_card';
-      assert.deepEqual(types, ['button', 'cam_module', 'led', 'lipo_battery', 'resistor', storeType, ...(storeType==='usb_drive'?['usb_power']:[])], lesson.id + ' storage medium');
-      const store = lesson.project.components.find(c => c.type === storeType);
-      assert.equal(store.id, storeType === 'usb_drive' ? 'usb1' : 'sd1');
+      assert.deepEqual(types, ['button', 'cam_module', 'led', 'lipo_battery', 'resistor', 'sd_card']);
+      assert.equal(lesson.project.components.find(c => c.type === 'sd_card').id, 'sd1');
       const runner = new PythonRunner({
         log: () => {}, configurePin: () => {}, setPin: () => {}, readPin: () => 0, readPinVoltage: () => 0.5, onStop: () => {},
         glassesPhoto: () => ({ name: 'IMG_0001.JPG', photos: 1 }),

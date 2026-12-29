@@ -1,10 +1,10 @@
-# 二十三门 GPIO、新板、小车、机械与视觉场景实验的学习指南
+# 24 门实验学习指南
 
-这些实验面向树莓派 4B / Pi 5 共同的标准 40 针接口与 Arduino UNO、ESP32 DevKit、STM32F103C8T6（Blue Pill）、Raspberry Pi Pico 的入门课。树莓派课程接线图使用**物理针脚号**，`gpiozero` 的整数参数使用 **BCM GPIO 号**。例如 `LED(17)` 控制 GPIO17，它位于两代的物理第 11 针；物理第 17 针实际是 3.3V 电源。
+前 19 课使用树莓派 4B / Pi 5，第 20–23 课学习四款开发板的板载 LED，第 24 课使用 XIAO ESP32-S3 Sense 搭建眼镜相机。树莓派课程接线图使用**物理针脚号**，`gpiozero` 的整数参数使用 **BCM GPIO 号**。例如 `LED(17)` 控制 GPIO17，它位于两代的物理第 11 针。物理第 17 针实际是 3.3V 电源。
 
 顶部“主板版本”可切换两代，课程接线与源码保持相同；切换停止 GPIO 输出，点击运行重新开始。课程切换和重置本课沿用当前板型。准备实物时，在“主板与实机”查看当前排针直连表与软件提示，尤其区分 Pi 5 的 RP1 / lgpio 后端和 UART 默认设备；详见 [BOARD_COMPARISON.md](BOARD_COMPARISON.md)。
 
-前八课的默认接线与完整代码以 [dist/lessons.js](../dist/lessons.js) 为准，第九至十二课见 [dist/rover-lessons.js](../dist/rover-lessons.js)，第十三至十九课见 [dist/practical-lessons.js](../dist/practical-lessons.js)，第二十至二十三课（四块新板“板载 LED”入门）也在 [dist/lessons.js](../dist/lessons.js) 的 `BOARD_LESSONS` 中。元件端子、引脚映射与电路规则见 [dist/simulator.js](../dist/simulator.js)；编号和实物注意事项见 [HARDWARE.md](HARDWARE.md)，小车完整原理见 [ROVER_GUIDE.md](ROVER_GUIDE.md)，虚拟相机边界见 [PYTHON_API.md](PYTHON_API.md) 与 [SIMULATION_LIMITS.md](SIMULATION_LIMITS.md)。
+前八课的默认接线与完整代码以 [dist/lessons.js](../dist/lessons.js) 为准，第九至十二课见 [dist/rover-lessons.js](../dist/rover-lessons.js)，第十三至十九课见 [dist/practical-lessons.js](../dist/practical-lessons.js)，第二十至二十三课和第二十四课分别见 [dist/lessons.js](../dist/lessons.js) 的 `BOARD_LESSONS` 和 `GLASSES_LESSONS`。元件端子、引脚映射与电路规则见 [dist/simulator.js](../dist/simulator.js)；编号和实物注意事项见 [HARDWARE.md](HARDWARE.md)，小车完整原理见 [ROVER_GUIDE.md](ROVER_GUIDE.md)，虚拟相机边界见 [PYTHON_API.md](PYTHON_API.md) 与 [SIMULATION_LIMITS.md](SIMULATION_LIMITS.md)。
 
 ## 开始前的操作约定
 
@@ -49,8 +49,11 @@
 | 智能夜灯：光暗自动开关 | `night_light` | 光敏分压、数字判断 | GPIO27 输入，GPIO17 输出 |
 | 门磁报警：开门亮灯提示 | `door_alarm` | 保持输入、状态语义、两路输出 | GPIO27 输入，LED 17、蜂鸣器 22 |
 | RGB 情景灯：三路亮度混色 | `rgb_mixer` | 三路 PWM、独立限流 | R/G/B 为 GPIO17/27/22 |
-| 眼镜相机：单击拍照 | `glasses-photo` | 下降沿、Sense 扩展座、TF SPI | D0 / IO1 快门，D1 / IO2 前向 LED |
-| 眼镜相机：长按录像 | `glasses-video` | 单击拍照、长按录像、USB Host 及写入中断 | [Sense 接线](XIAO_CAMERA.md)，IO19 D− / IO20 D+，独立受保护 5V |
+| Arduino UNO · 板载 LED | `uno-blink` | Arduino C++ | D13 |
+| ESP32 · 板载 LED | `esp32-blink` | MicroPython / Arduino C++ | GPIO2 |
+| STM32 Blue Pill · 板载 LED | `stm32-blink` | Arduino C++，低电平点亮 | PC13 |
+| Raspberry Pi Pico · 板载 LED | `pico-blink` | MicroPython | GP25 |
+| 眼镜相机 · 单键拍照与录像 | `glasses-photo` | 消抖、长按判断、TF / USB 存储和写入中断 | [Sense 接线](XIAO_CAMERA.md)，D1 / GPIO2 快门，D3 / GPIO4 前向 LED |
 
 ## 1. 第一颗闪烁的 LED
 
@@ -635,9 +638,20 @@ GPIO Zero 的 `Motor` 在两个方向输入上产生调速值，可选 `enable` 
 
 四块新板目前仅提供入门课；小车、机械与应用场景课程仍为树莓派 4B / Pi 5 专属。新板上的元件接线与树莓派课程共用同一套元件库与电路模型，逻辑电平按主板 profile 区分（Uno 为 5V，其余为 3.3V）。
 
+## 24. 眼镜相机 · 单键拍照与录像
+
+本课用 [`GLASSES_LESSONS`](../dist/lessons.js) 中的一份 Python 教学程序控制两种预设。打开[眼镜相机](http://localhost:8000/?lesson=glasses-photo)，先用默认 TF 卡完成以下操作，再切换到 U 盘复测。
+
+1. 单击「快门」。按下时先等待判断，松手才拍一张。观察前向红灯短亮、照片计数加一。
+2. 按住同一个快门满 2 秒，看到 REC 再松手。红灯持续点亮，录像时长增加，照片计数保持不变。
+3. 再按一次快门，确认红灯熄灭、时长写入「拍摄记录」。即使这次按住超过 2 秒，也只应结束当前录像。工具栏「停止」用于中断整个程序。
+4. 在模拟电路中分别断开 `sd1:CS` 和 `cam1:DVP`，每次只改一处，比较卡槽与摄像头的诊断。恢复接线后切到 U 盘，录制时模拟拔盘，检查中断后没有新增成功记录。
+
+默认程序每 10 ms 采样一次，按下和松开都需稳定 30 ms。尝试把 `HOLD_MS` 从 2000 改成 3000 并重新运行，比较按住约 2.5 秒后松手的结果。操练完恢复原值。接线位置和实机边界见[眼镜相机说明](XIAO_CAMERA.md)。
+
 ## 建议的复盘方式
 
-每课结束前，尝试独立回答四个问题：代码控制的是哪个 BCM GPIO？它位于哪个物理针脚？电流或输入信号经过哪些端点？删除哪一根线会使该功能失效？
+每课结束前，尝试独立回答四个问题。代码控制的是哪个 GPIO？它位于哪个物理针脚？电流或输入信号经过哪些端点？删除哪一根线会使该功能失效？
 
 “标记学会”由使用者手动操作，表示自己的学习记录；它不是系统自动认证。较完整的学习过程应包括运行原例、修改一处参数、制造并修复一个连接错误，最后导出自己的项目备份。
 
