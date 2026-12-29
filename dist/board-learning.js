@@ -1,6 +1,6 @@
-import { COMPONENTS } from './simulator.js?v=1.13.2-sense1';
-import { getBoardProfile, boardPinInfo, BOARD_COMPARISON_ROWS, BOARD_SOURCES, hardwareGuidanceForBoard, normalizeBoardId } from './board-profiles.js?v=1.13.2-sense1';
-import { BOARD_PIN_SETS, pinNumberLabel, isPiBoard } from './board-pins.js?v=1.13.2-sense1';
+import { COMPONENTS } from './simulator.js?v=1.13.3';
+import { getBoardProfile, boardPinInfo, BOARD_COMPARISON_ROWS, BOARD_SOURCES, hardwareGuidanceForBoard, normalizeBoardId } from './board-profiles.js?v=1.13.3';
+import { BOARD_PIN_SETS, pinNumberLabel, isPiBoard } from './board-pins.js?v=1.13.3';
 
 
 const md = value => String(value ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');

@@ -1,7 +1,7 @@
-import { Bench, types, validate, pattern } from './bench.js?v=1.13.2';
-import { renderBoard, boardBox, titles, colors } from './layout.js?v=1.13.2';
-import { geometry } from './parts/geometry.js?v=1.13.2';
-import { projectZip } from './archive.js?v=1.13.2';
+import { Bench, types, validate, pattern } from './bench.js?v=1.13.3';
+import { renderBoard, boardBox, titles, colors } from './layout.js?v=1.13.3';
+import { geometry } from './parts/geometry.js?v=1.13.3';
+import { projectZip } from './archive.js?v=1.13.3';
 
 const $ = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);

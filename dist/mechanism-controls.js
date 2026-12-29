@@ -1,4 +1,4 @@
-import { validateMechanismConfig } from './mechanism-world.js?v=1.13.2';
+import { validateMechanismConfig } from './mechanism-world.js?v=1.13.3';
 
 const format = value => Number(value.toFixed(8)).toString();
 const startAngle = (value, fallback, name) => {

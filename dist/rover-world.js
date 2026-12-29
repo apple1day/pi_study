@@ -1,4 +1,4 @@
-import { validateRoverControls } from './rover-controls.js?v=1.13.2';
+import { validateRoverControls } from './rover-controls.js?v=1.13.3';
 
 /** A small, deterministic differential-drive teaching world. Distances are centimetres. */
 const TAU = Math.PI * 2;

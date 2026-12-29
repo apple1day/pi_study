@@ -7,14 +7,14 @@
  * by duty cycle, so the displayed voltage/current is a teaching average.
  */
 
-import { senseModel } from './sense.js?v=1.13.2-sense1';
-import { WIRING_COMPONENTS } from './extra-components.js?v=1.13.2';
-import { ROVER_COMPONENTS } from './rover-components.js?v=1.13.2';
-import { MECHANISM_COMPONENTS } from './mechanism-components.js?v=1.13.2';
-import { PINS as ACTIVE_PINS, activateBoardPins, pinByNumber } from './board-pins.js?v=1.13.2-sense1';
+import { senseModel } from './sense.js?v=1.13.3';
+import { WIRING_COMPONENTS } from './extra-components.js?v=1.13.3';
+import { ROVER_COMPONENTS } from './rover-components.js?v=1.13.3';
+import { MECHANISM_COMPONENTS } from './mechanism-components.js?v=1.13.3';
+import { PINS as ACTIVE_PINS, activateBoardPins, pinByNumber } from './board-pins.js?v=1.13.3';
 
 // Live binding: activateBoardPins() replaces the pin table when the board changes.
-export { PINS } from './board-pins.js?v=1.13.2-sense1';
+export { PINS } from './board-pins.js?v=1.13.3';
 export { activateBoardPins };
 export const pinMap = () => ACTIVE_PINS;
 
