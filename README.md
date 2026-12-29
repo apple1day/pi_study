@@ -6,7 +6,11 @@
 
 仓库：[apple1day/pi_study](https://github.com/apple1day/pi_study)。界面、课程与模拟实现为本项目编写；本项目不是 Wokwi 或 Raspberry Pi 官方产品。
 
-## 第 24 课 · 眼镜相机
+## 眼镜相机 · 原第 24、25 课已合并
+
+**[电脑实拍](http://localhost:8000/?lesson=glasses-video&mode=local)**　启动本地服务后用桌面 Chrome 或 Edge 打开。先选择 U 盘中的文件夹并允许读写，再开启摄像头。单击拍 JPG，长按 2 秒开始静音录像，再按停止。网页会在本机写入文件，支持预览和手动下载。详见[实拍操作](how_to_use.md#local-camera)。
+
+### 模拟拍摄
 
 **离线体验**　已有 `Pi-Lab-Camera.html` 时，下载后用桌面浏览器直接打开。要从源码生成，在仓库根目录运行以下命令，需安装 Node.js 和 npm。
 
@@ -22,7 +26,7 @@ npm run export:camera
 2. 按住快门满 2 秒，等红灯常亮后松手。录像会继续，再按一次快门停止并保存 AVI 记录。
 3. 打开「镜架布局」查看鼻梁镜头和左右镜腿，再用「接线详图」核对 D1 / GPIO2 快门、D3 / GPIO4 指示灯和存储线路。默认使用 TF 卡，可切换到 U 盘测试 USB Host 及独立的 5 V 供电支路。
 
-网页只模拟拍摄和写入，不调用电脑摄像头，也不生成媒体文件。实机参考固件仅面向 USB 单盘台架，按 JPG 和裸 MJPEG（.MJP）写入，仍待实测。UNO 双屏和投屏实验在[智能眼镜模拟器](http://localhost:8000/glasses/)中单独运行，未打包进相机离线版。
+「模拟拍摄」只模拟拍摄和写入，不调用电脑摄像头，也不生成媒体文件。实机参考固件仅面向 USB 单盘台架，按 JPG 和裸 MJPEG（.MJP）写入，仍待实测。UNO 双屏和投屏实验在[智能眼镜模拟器](http://localhost:8000/glasses/)中单独运行，未打包进相机离线版。
 
 [操作步骤](how_to_use.md#sense-camera) · [镜架布局](dist/camera-frame.svg) · [TF 接线图](dist/sense-tf.svg) · [USB 台架图](dist/sense-wiring.svg) · [实机接线与验收](docs/XIAO_CAMERA.md) · [ESP-IDF 参考固件](examples/xiao_usb_camera/)
 

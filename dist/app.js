@@ -1,24 +1,25 @@
-import { CAMERA_ID, cameraMode, cameraPanel, migrateCameraDrafts, switchCameraMedia, wiringImage } from './camera-lesson.js?v=1.14.0';
-import { Capture, cameraJournal } from './capture.js?v=1.14.0';
-import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.14.0';
-import { PythonRunner, API_SUPPORTED } from './python.js?v=1.14.0';
-import { CRunner, C_SUBSET_HELP, ARDUINO_HELP } from './c-runner.js?v=1.14.0';
-import { LESSONS, SOURCES } from './lessons.js?v=1.14.0';
-import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.14.0';
-import { partIcon } from './part-icons.js?v=1.14.0';
-import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.14.0';
-import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.14.0';
-import { renderCameraFrame, qrTextInView } from './camera-bridge.js?v=1.14.0';
-import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.14.0';
-import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.14.0';
-import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.14.0';
-import { mechanismCommand } from './mechanism-controls.js?v=1.14.0';
-import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.14.0';
+import { localCameraPanel } from './local-camera-panel.js?v=1.15.0';
+import { CAMERA_ID, cameraMode, cameraPanel, migrateCameraDrafts, switchCameraMedia, wiringImage } from './camera-lesson.js?v=1.15.0';
+import { Capture, cameraJournal } from './capture.js?v=1.15.0';
+import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.15.0';
+import { PythonRunner, API_SUPPORTED } from './python.js?v=1.15.0';
+import { CRunner, C_SUBSET_HELP, ARDUINO_HELP } from './c-runner.js?v=1.15.0';
+import { LESSONS, SOURCES } from './lessons.js?v=1.15.0';
+import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.15.0';
+import { partIcon } from './part-icons.js?v=1.15.0';
+import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.15.0';
+import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.15.0';
+import { renderCameraFrame, qrTextInView } from './camera-bridge.js?v=1.15.0';
+import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.15.0';
+import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.15.0';
+import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.15.0';
+import { mechanismCommand } from './mechanism-controls.js?v=1.15.0';
+import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.15.0';
 
-import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.14.0';
-import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.14.0';
-import { boardConnectionRows, boardGuideMarkdown } from './board-learning.js?v=1.14.0';
-import { activateBoardPins, pinLayout, pinNumberLabel, isPiBoard, pinByNumber, BOARD_PIN_SETS } from './board-pins.js?v=1.14.0';
+import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.15.0';
+import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.15.0';
+import { boardConnectionRows, boardGuideMarkdown } from './board-learning.js?v=1.15.0';
+import { activateBoardPins, pinLayout, pinNumberLabel, isPiBoard, pinByNumber, BOARD_PIN_SETS } from './board-pins.js?v=1.15.0';
 
 const $ = id => document.getElementById(id);
 const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -133,7 +134,13 @@ let theme=stored.ui.theme||(window.matchMedia&&window.matchMedia('(prefers-color
 const DARK_PALETTE={'#102118':'#24483a','#0e241f':'#1c382e','#12302a':'#2b4d3f','#172b20':'#26433a','#273932':'#37574b','#14291c':'#234437','#1b3022':'#2a4a38','#1b3024':'#2a4a38','#1c3023':'#2b4b39','#1d2c22':'#2c4737','#263c2d':'#35594a','#263d31':'#35594a','#263f2d':'#35594a','#283f30':'#37574b','#293e32':'#38584c','#2c4935':'#3b634a','#0b5f38':'#128a52','#0f7a48':'#129a5c','#2a633d':'#3d7f52','#347b4d':'#479967','#367746':'#479967','#57915d':'#6aa972','#3e5145':'#52705f','#3f5744':'#52705f','#425c4b':'#5f8069','#425e4d':'#5f8069','#465e4d':'#5f8069','#496451':'#64846f','#4d6255':'#6a8775','#536c5c':'#6f8f7a','#5b7761':'#74957c','#607866':'#7c9484','#647867':'#7c9484','#698273':'#7fa08e','#6a7e6d':'#7c9484','#6c806b':'#7c9484','#71877a':'#8aa396','#748979':'#8aa396','#6a6250':'#7f7661','#907b62':'#a58e74','#0e141b':'#1e2730','#141f26':'#22323c','#15171f':'#23262f','#16232b':'#24343e','#18222c':'#273540','#1e3038':'#2e4751','#21242e':'#323540','#24313a':'#354552','#272c31':'#3a4148','#3d4348':'#556069','#4a5d66':'#5f7a86','#5a626a':'#72808a','#5c636b':'#72808a','#0b5c86':'#1272a6','#084a6c':'#0f6391','#1f4482':'#2a5aa8','#246f9d':'#2f87ba','#2a5aa8':'#3574c4','#829883':'#93ad94','#8ca192':'#9db8a4','#8cc781':'#9ed491','#8ea58e':'#9db8a4','#9bc783':'#9ed491','#a7a78d':'#b8b89e','#b8a36b':'#c3ad72','#baa76c':'#c3ad72','#c9cd87':'#d2d691','#df8581':'#e59895','#e0cb68':'#e6d57a','#eef4f0':'#2a3a33','#2c5240':'#b9d4c4','#345043':'#cfe0d5','#4a6856':'#a9c4b2','#567966':'#8fb6a0','#789380':'#9fc0ab','#c1d9c5':'#b9d4c4','#bdcba9':'#9fb893','#dbffe9':'#c9f2d8','#d8e9dd':'#cfe6d7','#9fb4a6':'#8fb6a0','#dce4d9':'#c9dccd','#e3d7ed':'#cdb9dd','#fff0b8':'#f0dfa0','#f5f6e9':'#dce4cf','#f3f0dc':'#dcd6c0','#edca71':'#e8c76f','#d9bd7c':'#d4b977','#c8d7ba':'#a9c39a','#c7d3b2':'#a5b893','#c5cabb':'#a9b0a0','#879b8f':'#7f988a','#8d9e90':'#7f9589','#645b36':'#6e643c','#4c683c':'#577a45','#5f8f6d':'#6fa37d','#8eb7c5':'#7fabbc','#2d6a9f':'#4a86b8','#267a53':'#2f9163','#879389':'#7f9589','#ddcba4':'#cbb58a','#b7a078':'#a08a62','#d38439':'#d18a44','#866142':'#8a6849','#b3a054':'#b09d50','#2d8c5f':'#35a872','#1b8b61':'#2aa573'};
 function themeApply(s){return theme==='dark'?String(s).replace(/#[0-9a-f]{6}/gi,m=>DARK_PALETTE[m.toLowerCase()]||m):s;}
 const cameraActive=()=>lesson.id===CAMERA_ID&&project.board==='xiao_s3';
-let benchView=cameraActive()?'camera':project.rover?'rover':project.mechanism||lesson.scene?'practice':'circuit',roverEditMode='observe';
+// Old lesson 25 links still enter the merged camera lesson. Respect existing edits.
+if (requestedLesson==='glasses-video' && cameraActive() && !stored.drafts[CAMERA_ID]) {
+  project=switchCameraMedia(project,'usb');
+}
+const startLocal=new URLSearchParams(location.search).get('mode')==='local';
+const localCamera=localCameraPanel();
+let benchView=cameraActive()?(startLocal?'local':'camera'):project.rover?'rover':project.mechanism||lesson.scene?'practice':'circuit',roverEditMode='observe';
 let roverPane='drive',wiringGroup='left',wiringSelectedRow=null,wiringCacheKey='',wiringModel=null;
 let runtimeMode='program',manualAction='forward',generatedCodeBackup=null,boardPanelKey='';
 let practicePane='observe',practiceInputKey='',practiceWiringKey='',practiceWiringRows=[],sceneInputBefore=null,mechanismAction='open';
@@ -347,13 +354,14 @@ function roverBindingError(){
 function configureRover(){roverWorld.configure(project.rover);mechanismWorld.configure(project.mechanism);roverEditMode='observe';practicePane='observe';wiringCacheKey='';practiceInputKey='';practiceWiringKey='';sceneInputBefore=null;syncRoverSensor();syncRoverForms();syncMechanismForms();setBenchView(cameraActive()?'camera':roverWorld.enabled?'rover':hasPractice()?'practice':'circuit');}
 function setBenchView(view){
   const camera=cameraActive();
-  $('cameraTab').hidden=!camera;
+  $('cameraTab').hidden=$('localTab').hidden=!camera;
+  if(benchView==='local' && (view!=='local'||!camera))localCamera.leave();
   $('speedSelect').disabled=camera;
   $('speedSelect').value=camera?'1':String(speed);
-  benchView=view==='camera'&&!camera||view==='rover'&&!roverWorld.enabled||view==='practice'&&!hasPractice()?'circuit':view;
+  benchView=(view==='camera'||view==='local')&&!camera||view==='rover'&&!roverWorld.enabled||view==='practice'&&!hasPractice()?'circuit':view;
   $('roverTab').hidden=!roverWorld.enabled;
   $('practiceTab').hidden=!hasPractice();
-  for(const [name,panel] of [['camera','cameraPanel'],['circuit','canvasWrap'],['pinout','pinoutPanel'],['board','boardPanel'],['rover','roverPanel'],['practice','practicePanel']]){$(panel).hidden=benchView!==name;$(`${name}Tab`).classList.toggle('active',benchView===name);}
+  for(const [name,panel] of [['local','localPanel'],['camera','cameraPanel'],['circuit','canvasWrap'],['pinout','pinoutPanel'],['board','boardPanel'],['rover','roverPanel'],['practice','practicePanel']]){$(panel).hidden=benchView!==name;$(`${name}Tab`).classList.toggle('active',benchView===name);}
   if(benchView==='camera')renderCamera();
   if(benchView==='pinout')renderPinout();if(benchView==='rover')renderRover();if(benchView==='practice')renderPractice();if(benchView==='board')renderBoardPanel();
 }
@@ -1290,6 +1298,11 @@ $('selectTool').onclick=()=>setTool('select');$('wireTool').onclick=()=>setTool(
 $('resetBtn').onclick=()=>{openDialog('重置本课','<p>恢复这门课程的初始接线与代码？当前草稿将被替换。</p><div class="dialog-actions"><button id="lessonResetCancel" class="button subtle">取消</button><button id="lessonResetConfirm" class="button delete-confirm">重置</button></div>','我的学习进度');$('lessonResetConfirm').onclick=()=>{$('infoDialog').close();loadLesson(lesson.id,{reset:true});toast('已恢复本课初始接线与代码。');};$('lessonResetCancel').onclick=()=>$('infoDialog').close();};
 $('cameraShortcut').onclick=()=>cameraActive()?setBenchView('camera'):loadLesson(CAMERA_ID);
 $('cameraTab').onclick=()=>setBenchView('camera');
+$('localTab').onclick=()=>{
+  if(glassesState.recording){toast('请先按快门保存模拟录像。');return;}
+  if(runner.running)resetRuntime(true);
+  setBenchView('local');
+};
 $('circuitTab').onclick=()=>{setBenchView('circuit');renderCircuit();};
 $('pinoutTab').onclick=()=>setBenchView('pinout');
 $('boardTab').onclick=()=>setBenchView('board');
@@ -1440,7 +1453,7 @@ function releasePointer(e){
 window.addEventListener('pointerup',releasePointer);window.addEventListener('pointercancel',releasePointer);window.addEventListener('blur',releasePointer);
 document.addEventListener('click',e=>{const p=e.target.closest('[data-press]');if(!p||e.detail!==0)return;const id=p.dataset.press;if(!startShutter(id))return;press(id,true);pressTimers.set(id,setTimeout(()=>{pressTimers.delete(id);if(![...pressedPointers.values()].some(v=>v.id===id)&&keyboardPressed!==id)press(id,false);},300));renderInspector();});
 document.addEventListener('keydown',e=>{
-  if($('infoDialog').open)return;
+  if($('infoDialog').open || benchView==='local')return;
   const typing=e.target.matches('textarea,input,select');
   if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();run();return;}
   if(e.key==='Escape'){if(runtimeMode!=='program'&&(runner.running||programState==='completed'))resetRuntime(true);finishCatalogDrag();pendingEndpoint=null;setTool('select');return;}
