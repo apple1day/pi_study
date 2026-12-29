@@ -117,12 +117,31 @@ const PICO_PINS = [
   pin(39, 17, 'GP17', 'gpio'), pin(40, 16, 'GP16', 'gpio'),
 ];
 
+// Seeed Sense V1.51 U9, USB-C up. Beyond 14, numbers are drawing IDs only.
+// The B2B connector is shown as grouped harnesses, never as extra header pins.
+const sensePort = (n, label, net, description, kind='special') =>
+  pin(n, null, label, kind, [description], {senseNet: net, internal: true});
+const SENSE_PINS = [
+  ...[1,2,3,4,5,6,43,44,7,8,9].map((num,i) =>
+    pin(i+1,num,'D'+i+' / IO'+num,'gpio',
+      [['快门 · 上拉'],['前向指示灯'],['启动配置脚'],[],['SDA'],['SCL'],['TX'],['RX'],['TF SCK'],['TF MISO'],['TF MOSI']][i])),
+  pin(12,null,'3V3','power3'), pin(13,null,'GND','gnd'),
+  pin(14,null,'5V · NC','special',['电池供电时无 5V 输出，保持悬空'],{senseNet:'VBUS_IN'}),
+  sensePort(15,'BAT+','BAT','背面 BAT0 · 受保护单节锂电池正极'),
+  sensePort(16,'BAT−','NEG','背面 GND0 · 电池负极','gnd'),
+  sensePort(17,'D− / IO19','DN','USB-C D− · 内置 PHY'),
+  sensePort(18,'D+ / IO20','DP','USB-C D+ · 内置 PHY'),
+  sensePort(19,'B2B PWR','CAM','扩展座 VIN 和 3V3 → 扩展板稳压'),
+  sensePort(20,'SCCB','SCCB','SDA 40 / SCL 39 · 仅配置'),
+  sensePort(21,'DVP','DVP','XCLK 10 / PCLK 13 / VSYNC 38 / HREF 47 · Y2–9 = 15/17/18/16/14/12/11/48'),
+  sensePort(22,'CS / IO21','CS','TF 片选，与板载 LED 共用'),
+];
 export const BOARD_PIN_SETS = Object.freeze({
   pi4b: PI_PINS, pi5: PI_PINS,
   uno: UNO_PINS,
   esp32: ESP32_PINS,
   stm32f103c8: STM32_PINS,
-  pico: PICO_PINS,
+  pico: PICO_PINS, xiao_s3: SENSE_PINS,
 });
 
 export let PINS = PI_PINS;
@@ -155,6 +174,12 @@ const piLayout = Array.from({ length: 40 }, (_, i) => {
 });
 export const PIN_LAYOUTS = Object.freeze({
   pi4b: piLayout, pi5: piLayout,
+  xiao_s3: [
+    ...columnLayout(7,228,248,25,'right'),
+    ...columnLayout(7,484,380,-22,'left').map((v,i)=>({...v,physical:8+i})),
+    ...[[228,456],[228,488],[484,496],[484,519],[484,404],[484,427],[484,450],[484,473]]
+      .map(([x,y],i)=>({physical:15+i,x,y,side:x===228?'right':'left'})),
+  ],
   uno: [
     ...columnLayout(13, 132, 252, 20, 'right').map((entry, i) => ({ ...entry, physical: i + 1 })),
     ...columnLayout(16, 466, 244, 17, 'left').map((entry, i) => ({ ...entry, physical: i + 14 })),
@@ -179,7 +204,7 @@ export function pinLayout(boardId) {
 
 /** Board-native numbering label used in UI copy (BCM 编号 / GPIO 编号 …). */
 export function pinNumberLabel(boardId) {
-  return boardId === 'uno' ? 'D0–D13 / A0–A5' : boardId === 'pico' ? 'GP 编号' : boardId === 'stm32f103c8' ? 'Arduino 核心引脚号（PA0=0 … PC15=34）' : boardId === 'esp32' ? 'GPIO 编号' : 'BCM 编号';
+  return boardId === 'uno' ? 'D0–D13 / A0–A5' : boardId === 'pico' ? 'GP 编号' : boardId === 'stm32f103c8' ? 'Arduino 核心引脚号（PA0=0 … PC15=34）' : ['esp32','xiao_s3'].includes(boardId) ? 'GPIO 编号' : 'BCM 编号';
 }
 
 export function isPiBoard(boardId) { return boardId === 'pi4b' || boardId === 'pi5'; }

@@ -49,8 +49,8 @@
 | 智能夜灯：光暗自动开关 | `night_light` | 光敏分压、数字判断 | GPIO27 输入，GPIO17 输出 |
 | 门磁报警：开门亮灯提示 | `door_alarm` | 保持输入、状态语义、两路输出 | GPIO27 输入，LED 17、蜂鸣器 22 |
 | RGB 情景灯：三路亮度混色 | `rgb_mixer` | 三路 PWM、独立限流 | R/G/B 为 GPIO17/27/22 |
-| 眼镜相机：单击拍照 | `glasses-photo` | 按键下降沿、摄像头模组、TF 卡存储 | ESP32 拍摄键 GPIO0，指示灯 GPIO5 |
-| 眼镜相机：长按录像 | `glasses-video` | 按键状态机、长按识别、U 盘存储（与 TF 卡可替换） | ESP32 拍摄键 GPIO0，指示灯 GPIO5 |
+| 眼镜相机：单击拍照 | `glasses-photo` | 下降沿、Sense 扩展座、TF SPI | D0 / IO1 快门，D1 / IO2 前向 LED |
+| 眼镜相机：长按录像 | `glasses-video` | 单击拍照、长按录像、USB Host 及写入中断 | [Sense 接线](XIAO_CAMERA.md)，IO19 D− / IO20 D+，独立受保护 5V |
 
 ## 1. 第一颗闪烁的 LED
 

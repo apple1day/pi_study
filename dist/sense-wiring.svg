@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="892" viewBox="0 0 1280 892" role="img" aria-labelledby="title desc">
+  <title id="title">Pi Lab 25 · XIAO ESP32-S3 Sense 与 USB-A 存储</title>
+  <desc id="desc">电池分别供主板和受保护的升压支路。仅将板端 USB-C 数据线和地接至 USB-A 母座，板端 VBUS 断开。含板内相机网络、按键和拍摄指示灯。</desc>
+  <style>
+    text{font-family:Inter,'PingFang SC','Microsoft YaHei',sans-serif;font-size:17px;fill:#163248}
+    .title{font-weight:700;font-size:31px}.h{font-size:20px;font-weight:700}.s{font-size:15px;fill:#4b6576}
+    .tag{font-size:15px;font-weight:650;fill:#126c65;letter-spacing:1px}
+    .unit{fill:#fff;stroke:#bbced7;stroke-width:1.5}.board{fill:#e7f5f0;stroke:#238778;stroke-width:2}
+    .net{stroke-width:3;fill:none;stroke-linejoin:round;stroke-linecap:round}
+    .bat{stroke:#d45a3c}.g{stroke:#51697d}.bus{stroke:#2c789e}.v{stroke:#ba3d54}
+    .warn{fill:#a23541;font-weight:650}.wire{font-family:monospace;font-size:16px;font-weight:600}
+  </style>
+  <rect width="1280" height="892" fill="#f6f9fb"/>
+  <text x="42" y="40" class="tag">PI LAB   /   25     ·     USB HOST     /     台架接线参考</text>
+  <text x="42" y="86" class="title">XIAO ESP32-S3 Sense  ·  静音相机与 U 盘</text>
+  <text x="1236" y="82" text-anchor="end" class="s">Sense V1.51  /  扩展板 V1.2  ·  按信号名接线</text>
+  <path d="M42 111H1238" stroke="#bdcdd5"/>
+
+  <rect class="unit" x="42" y="150" width="302" height="128" rx="12"/>
+  <text class="h" x="65" y="186">1S 保护电池</text>
+  <text x="65" y="219">标称 3.7 V，满充 4.2 V</text>
+  <text class="s" x="65" y="251">过充、过放、过流与短路保护</text>
+  <text class="wire" x="312" y="191">−</text><text class="wire" x="312" y="239">+</text>
+  <rect class="unit" x="42" y="319" width="302" height="114" rx="12"/>
+  <text x="65" y="356" class="h">1S 升压模块</text>
+  <text x="65" y="387">低压关断 · 输出稳压 5 V</text>
+  <text x="65" y="414" class="s">按最低电压和峰值负载选型</text>
+  <rect class="unit" x="42" y="495" width="302" height="185" rx="12"/>
+  <text x="65" y="532" class="h">TPS2553DBV</text>
+  <text x="65" y="565">1 IN · 2 GND · 3 EN 受控</text>
+  <text x="65" y="596">4 /FAULT · 5 ILIM · 6 OUT</text>
+  <text x="65" y="627" class="s">ILIM 经 43.2 kΩ / 1% 接地</text>
+  <text x="65" y="654" class="s">输出端口旁 ≥120 µF 至公共地</text>
+
+  <rect class="board" x="440" y="150" width="383" height="566" rx="16"/>
+  <text x="463" y="193" class="wire">BAT−</text>
+  <text x="463" y="240" class="wire">BAT+</text>
+  <text x="570" y="189" class="h">XIAO ESP32-S3</text>
+  <text x="570" y="216" class="s">背面电池焊盘 / 内部接口</text>
+  <text x="570" y="244" class="warn">侧边 5V 脚悬空</text>
+  <path stroke="#a5cec1" d="M462 274H800 M462 446H800"/>
+  <text x="463" y="307" class="tag">快门与前向指示灯</text>
+  <text x="463" y="342">D0 / GPIO1 → 常开按键 → GND</text>
+  <text x="463" y="370" class="s">内部上拉 · 松手拍照 / 长按 2 秒开录</text>
+  <text x="463" y="401">D1 / GPIO2 → 330 Ω → 红灯 A</text>
+  <text x="463" y="427" class="s">红灯 K → GND · 拍摄期间常亮</text>
+  <text x="463" y="484" class="tag">板载 USB-C  ·  定制公头引出数据与地</text>
+  <text x="463" y="516" class="warn">VBUS 断开，CC / SBU 不接</text>
+  <text x="463" y="558">GPIO19 → 板载 22 Ω → D−</text>
+  <text x="463" y="603">GPIO20 → 板载 22 Ω → D+</text>
+  <text x="463" y="648">GND  ·  公共回流</text>
+  <text x="463" y="690" class="s">Host 模式独占 PHY · 日志走 UART0</text>
+
+  <rect class="unit" x="928" y="150" width="310" height="224" rx="12"/>
+  <text class="h" x="948" y="185">Sense 扩展板与原装排线</text>
+  <text x="948" y="216">SCCB · SDA 40 / SCL 39</text>
+  <text x="948" y="246">XCLK 10 / PCLK 13</text>
+  <text x="948" y="276">VSYNC 38 / HREF 47</text>
+  <text x="948" y="306">Y2–Y9 · 15 / 17 / 18 / 16</text>
+  <text x="948" y="332">　　　　14 / 12 / 11 / 48</text>
+  <text x="948" y="357" class="s">经扩展板稳压 · 勿直供传感器</text>
+  <path class="net bus" stroke-dasharray="5 5" d="M823 216H928 M823 225H928"/>
+  <text x="875" y="199" text-anchor="middle" class="wire">B2B</text>
+  <rect x="928" y="389" width="310" height="77" class="unit" rx="10"/>
+  <text x="948" y="418" class="s">第 24 课 · 同一扩展板上的 TF 卡槽</text>
+  <text x="948" y="447" class="s">SCK 7 / MISO 8 / MOSI 9 / CS 21</text>
+
+  <rect x="928" y="488" width="310" height="252" class="unit" rx="12"/>
+  <text x="948" y="522" class="h">USB-A 母座 · 插入 U 盘</text>
+  <text x="948" y="558">2　D−</text><text x="948" y="603">3　D+</text>
+  <text x="948" y="648">4　GND</text>
+  <text x="948" y="704" class="warn">1　VBUS · 仅接受保护的 5 V</text>
+  <text x="1080" y="574" class="s">短差分对</text><text x="1080" y="600" class="s">目标 90 Ω</text>
+  <path d="M344 187H440 M823 642H928" class="net g"/>
+  <path d="M344 234H440 M391 234V351H344" class="net bat"/>
+  <circle cx="391" cy="234" r="5" fill="#d45a3c"/>
+  <path d="M193 433V495 M193 680V763H877V698H928" class="net v"/>
+  <text class="wire" x="210" y="471">5 V</text>
+  <text x="487" y="753" class="warn">受保护的下游 VBUS</text>
+  <path d="M823 552H928" class="net bus"/><path d="M823 597H928" class="net" stroke="#13806b"/>
+  <rect x="42" y="792" width="1196" height="73" rx="10" fill="#fff1dd"/>
+  <text x="64" y="821" class="warn">所有 GND 共地，含升压模块和限流开关。上电前测通断，确认板端 VBUS 与 USB-A 1 脚隔离。</text>
+  <text x="64" y="847" class="s">按端子名核对连接器数据手册，本图不表示焊盘朝向。先卸载、断开外设电源并拆下转接板，再接电脑烧录。详见 docs/XIAO_CAMERA.md。</text>
+</svg>

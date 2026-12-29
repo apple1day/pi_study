@@ -554,7 +554,7 @@ test('a divider cannot silently rely on the internal pull-down as its only groun
   assert.throws(() => c.readDistance(25, 24));
 });
 
-test('glasses camera, TF card and lithium battery report wiring readiness', async () => {
+test('legacy DevKit camera and TF wiring cannot claim Sense readiness', async () => {
   activateBoardPins('esp32');
   try {
     const project = {
@@ -570,16 +570,16 @@ test('glasses camera, TF card and lithium battery report wiring readiness', asyn
     };
     const c = new Circuit(project);
     const out = c.evaluate();
-    assert.equal(out.components.cam.powered, true, 'camera powered by the 3.7V battery');
-    assert.equal(out.components.cam.ready, true, 'camera SDA/SCL wired to GPIOs');
-    assert.equal(out.components.sd.mounted, true, 'TF card mounted with CLK/CMD/D0 wired');
+    assert.equal(out.components.cam.powered, false, 'no direct battery supply');
+    assert.equal(out.components.cam.ready, false, 'SCCB alone does not carry video');
+    assert.equal(out.components.sd.mounted, false, 'missing the Sense card slot and CS');
     assert.equal(out.components.lipo.connected, true, 'battery shares ground and supplies 3.7V');
     assert.equal(out.components.lipo.level, 100);
     assert.equal(out.fault, false);
   } finally { activateBoardPins('pi4b'); }
 });
 
-test('USB drive mounts as a drop-in replacement for the TF card', async () => {
+test('legacy DevKit 3V3 + GPIO cannot mount a USB drive', async () => {
   activateBoardPins('esp32');
   try {
     const unpowered = new Circuit({
@@ -598,8 +598,8 @@ test('USB drive mounts as a drop-in replacement for the TF card', async () => {
         wire('usb:VCC', 'pi:1'), wire('usb:GND', 'pi:16'), wire('usb:DP', 'pi:24'), wire('usb:DN', 'pi:25')],
     });
     const ok = ready.evaluate();
-    assert.equal(ok.components.usb.powered, true);
-    assert.equal(ok.components.usb.mounted, true, 'USB drive mounts with 3V3 and D+/D- on GPIOs');
+    assert.equal(ok.components.usb.powered, false);
+    assert.equal(ok.components.usb.mounted, false, 'DevKit has no native S3 USB host');
     assert.equal(ok.components.usb.freeMb, 32768);
     assert.equal(ok.fault, false);
   } finally { activateBoardPins('pi4b'); }
@@ -613,7 +613,7 @@ test('glasses camera refuses to shoot without its data bus and rejects battery o
       wires: [wire('lipo:P', 'cam:VCC'), wire('lipo:N', 'pi:16'), wire('cam:GND', 'pi:16'), wire('cam:SDA', 'pi:26'), wire('sd:VCC', 'pi:1'), wire('sd:GND', 'pi:16'), wire('sd:CLK', 'pi:24'), wire('sd:CMD', 'pi:30'), wire('sd:D0', 'pi:25')],
     });
     const out = noBus.evaluate();
-    assert.equal(out.components.cam.powered, true);
+    assert.equal(out.components.cam.powered, false);
     assert.equal(out.components.cam.ready, false, 'SCL missing keeps the camera idle');
 
     const rail = new Circuit({

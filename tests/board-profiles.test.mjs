@@ -24,7 +24,7 @@ test('old projects default to Pi 4B while explicit malformed or unsupported boar
 });
 
 test('profiles are isolated immutable metadata and distinguish real I/O backends from shared teaching GPIO',()=>{
-  assert.deepEqual(BOARD_PROFILES.map(board=>board.id),['pi4b','pi5','uno','esp32','stm32f103c8','pico']);
+  assert.deepEqual(BOARD_PROFILES.map(board=>board.id),['pi4b','pi5','uno','esp32','stm32f103c8','pico','xiao_s3']);
   const pi4=getBoardProfile('pi4b'),pi5=getBoardProfile('pi5');
   assert.equal(pi4.soc,'BCM2711');assert.equal(pi5.soc,'BCM2712');
   assert.match(pi5.ioController,/RP1/);

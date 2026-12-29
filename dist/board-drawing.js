@@ -1,4 +1,4 @@
-import { getBoardProfile } from './board-profiles.js?v=1.13.2';
+import { getBoardProfile } from './board-profiles.js?v=1.13.2-sense1';
 
 /**
  * Board recognition artwork, not an engineering drawing or an extra circuit.
@@ -85,6 +85,21 @@ export function boardDrawingSVG(boardId) {
   const board=getBoardProfile(boardId);
   const traces=Array.from({length:14},(_,i)=>`<path d="M${130+i*19} 293v${16+i%3*10}l${i%2?23:-23} 22v${41+i%2*24}" fill="none" stroke="#57915d" stroke-width="1.25" opacity=".55"/>`).join('');
   const holes=[[79,240],[516,240],[79,498],[516,498]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="7" fill="#c9cd87"/><circle cx="${x}" cy="${y}" r="4" fill="#eaf0e7"/>`).join('');
+  if(boardId==='xiao_s3')return `<g data-board-id="xiao_s3" role="group" aria-label="XIAO ESP32-S3 Sense 接口展开图">
+    <rect x="214" y="190" width="284" height="350" rx="20" fill="#173e42" stroke="#46878a" stroke-width="2"/>
+    <rect x="319" y="178" width="74" height="35" rx="8" fill="#adc1c4"/>
+    <rect x="327" y="185" width="58" height="13" rx="6" fill="#223437"/>
+    <g text-anchor="middle" fill="#f0faf9" font-family="system-ui">
+      <text x="356" y="232" font-size="13">XIAO ESP32-S3 Sense</text>
+      <rect x="308" y="268" width="96" height="92" rx="7" fill="#315b60" stroke="#5b8389"/>
+      <text x="356" y="312" font-size="14">S3R8</text><text x="356" y="334" font-size="11">3.3 V I/O</text>
+      <path d="M240 416H393V527H240Z" fill="#102f34"/>
+      <text x="310" y="436" font-size="11">背面 / 内部网络</text>
+      <text x="347" y="474" font-size="12" fill="#a3dfce">Sense · B2B</text>
+      <text x="347" y="511" font-size="12" fill="#a3dfce">USB-C · PHY</text>
+    </g>
+    <text x="224" y="565" class="svg-sub">接口展开示意 · 按名称接线，非焊盘位置图</text>
+  </g>`;
   if(boardId==='uno')return unoDrawing(board);
   if(boardId==='esp32')return esp32Drawing(board);
   if(boardId==='stm32f103c8')return stm32Drawing(board);

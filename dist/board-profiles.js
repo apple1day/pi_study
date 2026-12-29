@@ -14,6 +14,8 @@ const freeze = value => {
 export const DEFAULT_BOARD_ID = 'pi4b';
 
 export const BOARD_SOURCES = freeze([
+  {id:'sense',title:'Seeed Studio XIAO ESP32-S3 Sense 引脚和供电',url:'https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/'},
+  {id:'s3-host',title:'Espressif USB Host · ESP32-S3',url:'https://docs.espressif.com/projects/esp-usb/en/latest/esp32s3/usb_host.html'},
   {id:'pi4-product',title:'Raspberry Pi 4 Model B 官方规格',url:'https://www.raspberrypi.com/products/raspberry-pi-4-model-b/'},
   {id:'pi5-product',title:'Raspberry Pi 5 官方规格',url:'https://www.raspberrypi.com/products/raspberry-pi-5/'},
   {id:'pi-hardware',title:'Raspberry Pi 官方硬件、GPIO 与供电',url:'https://www.raspberrypi.com/documentation/computers/raspberry-pi.html'},
@@ -196,6 +198,27 @@ export const BOARD_PROFILES = freeze([
       ],
     },
   },
+  {
+    id:'xiao_s3', name:'Seeed Studio XIAO ESP32-S3 Sense', shortName:'XIAO ESP32-S3 Sense',
+    ramLabel:'8 MB PSRAM', soc:'ESP32-S3R8', cpu:'双核 Xtensa LX7', ioController:'ESP32-S3 GPIO',
+    vref:3.3, pinModel:'14 个侧边焊盘 + 背面及接口网络',
+    powerInput:'受保护的 1S 电池 → BAT±，5V 脚悬空',
+    usbPower:'U 盘需独立升压、限流和防反灌。专用数据转接板隔离板端 VBUS。',
+    cameraDisplay:'Sense 扩展板 + 配套摄像头排线，需完整 DVP 与 SCCB。',
+    audio:'默认关闭 PDM 麦克风。', extras:'板载 LED 与 TF 片选共用 GPIO21。',
+    headerNote:'1–14 对应主板 U9。15–22 只是接线图中的网络编号，按名称识别背面焊盘、USB-C 数据对和扩展座。请勿按数字焊线。',
+    simulationNote:'仅检查接线和设置的驱动状态，不模拟枚举报文、真实影像、供电瞬态或磁盘速度。',
+    runtime:{
+      apiFile:'main/main.c', toolchain:'ESP-IDF 5.5.2', recommendedApi:'ESP-IDF C', pinFactory:'gpio',
+      guidance:[
+        'D0 / GPIO1 上拉接常开按键到地。D1 / GPIO2 经 330 Ω 串联前向红灯到地。禁止用 GPIO21 兼作拍摄灯。',
+        '相机通过扩展座和 FPC 接入。TF 用 SPI 7/8/9/21。不要把电池直接接摄像头。',
+        '第 25 课使用定制 USB-C 公头，仅引出 D− / IO19、D+ / IO20 和 GND。板侧 VBUS 断开，USB-A 母座 1 脚单独接受保护的 5V 电源。不要同时接电脑。',
+        '先核对原理图与板号。完整电路及验收流程见仓库 docs/XIAO_CAMERA.md。',
+      ],
+      commands:[{label:'第 25 课 · 构建示例',command:'cd examples/xiao_usb_camera\nidf.py set-target esp32s3\nidf.py build',note:'先移除 Host 转接板再烧录。USB Host 独占内置 PHY，日志走 UART。'}],
+    },
+  },
 ]);
 
 export const BOARD_COMPARISON_ROWS = freeze([
@@ -213,7 +236,7 @@ export const BOARD_COMPARISON_ROWS = freeze([
 
 export function normalizeBoardId(value) {
   if (value === undefined) return DEFAULT_BOARD_ID;
-  if (typeof value !== 'string' || !BOARD_PROFILES.some(board => board.id === value)) throw new Error('主板版本应为 pi4b、pi5、uno、esp32、stm32f103c8 或 pico。');
+  if (typeof value !== 'string' || !BOARD_PROFILES.some(board => board.id === value)) throw new Error('主板版本应为 pi4b、pi5、uno、esp32、stm32f103c8、pico 或 xiao_s3。');
   return value;
 }
 
@@ -250,6 +273,7 @@ export function boardPinInfo(boardId, pinMeta) {
   else if (pinMeta.kind==='special') note='专用 / 保留针脚，不作为普通 GPIO 接线端子。';
   else if (pinMeta.kind==='adc') note=pinMeta.inputOnly?'仅输入的 ADC 引脚，不能配置为输出。':'模拟输入（ADC）引脚，也可以按数字输入使用。';
   else note=isPi?'BCM 编号与物理针号在两代主板上对应相同。':'代码使用主板的原生引脚编号。';
+  if (pinMeta.senseNet) note=functions.join(' / ');
   if (pinMeta.kind==='gpio') {
     if (board.id==='pi5') note+=' 此针由 RP1 管理；这里仅标常用接口，不表示其它复用不可用。';
     if ([0,1].includes(pinMeta.num)&&isPi) note+=' 通常预留给 HAT EEPROM，普通实验优先使用其它 GPIO。';
@@ -259,7 +283,7 @@ export function boardPinInfo(boardId, pinMeta) {
     if (board.id==='esp32'&&pinMeta.num===2) note+=' GPIO2 与板载蓝色 LED 相连。';
     if (board.id==='stm32f103c8'&&pinMeta.num===32) note+=' PC13 与板载 LED 相连，低电平点亮。';
   }
-  return {...pinMeta,functions,controller:pinMeta.kind==='gpio'||pinMeta.kind==='adc'?board.ioController:'电源 / 公共地',note};
+  return {...pinMeta,functions,controller:pinMeta.senseNet?'Sense 接口':pinMeta.kind==='gpio'||pinMeta.kind==='adc'?board.ioController:'电源 / 公共地',note};
 }
 
 /** Remove strings/comments only to locate direct import statements; not a Python parser. */
@@ -292,6 +316,9 @@ export function hardwareGuidanceForBoard(code, boardId) {
   if (typeof code!=='string') throw new Error('实机提示需要 Python 源码文本。');
   const imports=importStatements(code),has=name=>[...imports].some(module=>module===name||module.startsWith(name+'.'));
   const notes=[];
+  if (board.id==='xiao_s3') return [
+    {level:'warning',title:'实机接线与驱动',text:board.usbPower+' pi_lab.glasses 仅用于教学。真机需初始化相机、USB Host、MSC 和 FAT 文件系统。',sourceIds:['sense','s3-host']},
+  ];
   if (has('gpiozero')) notes.push({level:'info',title:'检测到 gpiozero 导入',text:board.id==='pi5'?'实机 Pi 5 推荐新版 GPIO Zero + lgpio。BCM 编号和本课接线可保留；由后端识别 GPIO 芯片，勿固定 gpiochip 编号。':'实机可使用 GPIO Zero + lgpio，与 Pi 5 共用上层 API。仍需核对系统软件包、权限、接口配置和负载供电。',sourceIds:['gpiozero-pins','gpiozero-install']});
   if (has('RPi.GPIO')) notes.push({level:board.id==='pi5'?'warning':'info',title:'检测到 RPi.GPIO 导入',text:board.id==='pi5'?'原 RPi.GPIO 不直接支持 Pi 5。GPIOZERO_PIN_FACTORY=lgpio 只影响 gpiozero，不能转换这段代码。可改用 gpiozero，或在独立环境评估 rpi-lgpio；不能与原 RPi.GPIO 混装，且行为并非完全一致。':'原 RPi.GPIO 支持 Pi 4，但当前浏览器只实现教学子集。迁移仍需匹配实际软件包、权限与接口配置；若换 Pi 5，应重新选择后端。',sourceIds:['gpiozero-pins','rpi-lgpio-install','rpi-lgpio-differences']});
   if (has('smbus2')) notes.push({level:'info',title:'检测到 smbus2 导入',text:'本课常用 I²C1 的 SDA / SCL 仍是 GPIO2 / GPIO3（物理 3 / 5）。真实系统须启用 I²C、安装对应库并确认总线、地址、器件电平和实际驱动；浏览器的地址 / ID 识别不是完整传感器驱动。',sourceIds:['pi-configuration']});

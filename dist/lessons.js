@@ -862,38 +862,40 @@ const BOARD_LESSONS = [
 ];
 
 function glassesProject(storage = 'sd') {
-  // ESP32 眼镜相机接线：锂电池给摄像头独立供电 3.7V，存储用开发板 3V3；
-  // storage='sd' 用 TF 卡（CLK/CMD/D0），'usb' 用 U 盘（D+/D−），两者互为可替换方案。
-  // 拍摄键接 GPIO0（低电平按下），状态指示灯接 GPIO5。
-  const storeId = storage === 'usb' ? 'usb1' : 'sd1';
-  const storeType = storage === 'usb' ? 'usb_drive' : 'sd_card';
-  const storeWires = storage === 'usb'
-    ? [wire('g8', 'usb1:DP', 'pi:24', SIGNAL), wire('g9', 'usb1:DN', 'pi:25', SIGNAL)]
-    : [wire('g8', 'sd1:CLK', 'pi:24', SIGNAL), wire('g9', 'sd1:CMD', 'pi:30', SIGNAL), wire('g10', 'sd1:D0', 'pi:25', SIGNAL)];
+  const usb = storage==='usb';
+  const media = usb ? [
+    component('boost1','usb_power',590,298),
+    // Explicit assumptions, editable in the inspector. A loose drive from
+    // the catalogue has no implicit host stack or successful enumeration.
+    component('usb1','usb_drive',850,456,{freeMb:32768,host:true,enumerated:true,msc:true,fat:true}),
+  ] : [component('sd1','sd_card',804,345,{freeMb:32768})];
+  const links = usb ? [
+    ['lipo1:P','boost1:IN',POWER], ['pi:13','boost1:GND',GROUND],
+    ['boost1:OUT','usb1:VCC',POWER], ['pi:17','usb1:DN','#65c8b6'],
+    ['pi:18','usb1:DP',DATA], ['pi:13','usb1:GND',GROUND],
+  ] : [
+    ['pi:12','sd1:VCC',POWER], ['pi:13','sd1:GND',GROUND],
+    ['pi:9','sd1:CLK',SIGNAL], ['pi:11','sd1:CMD',DATA],
+    ['pi:10','sd1:D0','#65c8b6'], ['pi:22','sd1:CS','#efa849'],
+  ];
   return {
-    components: [
-      component('cam1', 'cam_module', 640, 120),
-      component(storeId, storeType, 640, 360),
-      component('lipo1', 'lipo_battery', 360, 120, { level: 100 }),
-      component('button1', 'button', 330, 380),
-      component('r1', 'resistor', 300, 560, { ohms: 330 }),
-      component('led1', 'led', 470, 560, { color: '#ff6478', vf: 1.9 }),
+    board:'xiao_s3',
+    components:[
+      component('cam1','cam_module',836,108),
+      component('lipo1','lipo_battery',48,474,{level:100}),
+      component('button1','button',48,106),
+      component('r1','resistor',48,237,{ohms:330}),
+      component('led1','led',48,317,{color:'#ff6478',vf:1.9}),
+      ...media,
     ],
-    wires: [
-      wire('g1', 'lipo1:P', 'cam1:VCC', POWER),
-      wire('g2', 'lipo1:N', 'pi:16', GROUND),
-      wire('g3', 'cam1:GND', 'pi:16', GROUND),
-      wire('g4', 'cam1:SDA', 'pi:26', DATA),
-      wire('g5', 'cam1:SCL', 'pi:29', DATA),
-      wire('g6', `${storeId}:VCC`, 'pi:1', POWER),
-      wire('g7', `${storeId}:GND`, 'pi:16', GROUND),
-      ...storeWires,
-      wire('g11', 'pi:18', 'button1:A', DATA),
-      wire('g12', 'button1:B', 'pi:16', GROUND),
-      wire('g13', 'pi:23', 'r1:A', SIGNAL),
-      wire('g14', 'r1:B', 'led1:A', SIGNAL),
-      wire('g15', 'led1:K', 'pi:16', GROUND),
-    ],
+    wires:[
+      ['lipo1:P','pi:15',POWER], ['lipo1:N','pi:16',GROUND],
+      ['pi:19','cam1:VCC',POWER], ['pi:20','cam1:SCCB',DATA],
+      ['pi:21','cam1:DVP',SIGNAL], ['pi:13','cam1:GND',GROUND],
+      ['pi:1','button1:B',DATA], ['button1:A','pi:16',GROUND],
+      ['pi:2','r1:B',SIGNAL], ['r1:A','led1:A',SIGNAL], ['led1:K','pi:16',GROUND],
+      ...links,
+    ].map(([from,to,color],i)=>wire('g'+(i+1),from,to,color)),
   };
 }
 
@@ -901,20 +903,19 @@ const GLASSES_PHOTO_PY = `from machine import Pin
 import time
 import pi_lab
 
-# ESP32 眼镜相机：GPIO0 接拍摄键（低电平按下），GPIO5 接状态指示灯
-button = Pin(0, Pin.IN, Pin.PULL_UP)
-led = Pin(5, Pin.OUT)
+# D0 / GPIO1 上拉，D1 / GPIO2 驱动前向红灯
+button = Pin(1, Pin.IN, Pin.PULL_UP)
+led = Pin(2, Pin.OUT)
 last = 1
-print('眼镜相机已就绪：单击按键拍照')
-
+print('单击拍照 · Sense TF 卡')
 while True:
     now = button.value()
-    if last == 1 and now == 0:      # 检测到按下瞬间（下降沿）
+    if last == 1 and now == 0:
+        led.on()
         name = pi_lab.glasses.take_photo()
-        print('已保存照片', name, '· TF 卡剩余', pi_lab.glasses.storage_free_mb(), 'MB')
-        led.on()                    # 指示灯闪一下 = 正在拍照
-        time.sleep(0.15)
+        time.sleep(0.2)
         led.off()
+        print('模拟保存照片', name, '剩余', pi_lab.glasses.storage_free_mb(), 'MB')
     last = now
     time.sleep(0.02)`;
 
@@ -922,41 +923,44 @@ const GLASSES_VIDEO_PY = `from machine import Pin
 import time
 import pi_lab
 
-# 眼镜相机状态机：长按 2 秒开始录像，录像中单击停止
-button = Pin(0, Pin.IN, Pin.PULL_UP)   # 拍摄键（低电平按下）
-led = Pin(5, Pin.OUT)                  # 指示灯：常亮 = 录像中
+button = Pin(1, Pin.IN, Pin.PULL_UP)
+led = Pin(2, Pin.OUT)
+down = False
+handled = False
 recording = False
-armed = True                           # 录像中松开后，允许下一次单击停止
-pressed_at = 0
-print('长按 2 秒开始录像；录像中单击停止')
-
+print('单击拍照 · 长按 2 秒录像 · 再按停止 · 无音频')
 while True:
-    if button.value() == 0:            # 按键被按住
-        if pressed_at == 0:
-            pressed_at = time.time()
-        if recording:
-            if armed and time.time() - pressed_at >= 0.3:   # 单击确认
+    if button.value() == 0:
+        if not down:
+            down = True
+            handled = False
+            pressed_at = time.monotonic()
+            if recording:
                 seconds = pi_lab.glasses.stop_recording()
                 recording = False
+                handled = True
                 led.off()
-                print('已保存录像', seconds, '秒 · 电池', pi_lab.glasses.battery_level(), '%')
-        else:
-            if time.time() - pressed_at >= 2:               # 长按 2 秒
-                pi_lab.glasses.start_recording()
-                recording = True
-                armed = False
-                led.on()
-                print('开始录像（指示灯常亮，默认不录音）')
-    else:                              # 按键松开
-        pressed_at = 0
-        if recording:
-            armed = True
-    time.sleep(0.05)`;
+                print('模拟保存录像', seconds, '秒')
+        if not handled and time.monotonic() - pressed_at >= 2:
+            led.on()
+            pi_lab.glasses.start_recording()
+            recording = True
+            handled = True
+            print('开始录像 · 静音')
+    else:
+        if down and not handled:
+            led.on()
+            name = pi_lab.glasses.take_photo()
+            time.sleep(0.2)
+            led.off()
+            print('模拟保存照片', name)
+        down = False
+    time.sleep(0.02)`;
 
 export const GLASSES_LESSONS = [
   {
     id: 'glasses-photo',
-    board: 'esp32',
+    board: 'xiao_s3',
     title: '眼镜相机 · 单击拍照',
     subtitle: '按下拍摄键，第一张照片存进 TF 卡',
     level: '入门',
@@ -968,20 +972,20 @@ export const GLASSES_LESSONS = [
       '理解指示灯闪烁 = 正在拍照，照片保存到 TF 卡。',
     ],
     steps: [
-      '本课自动载入 ESP32 与整套眼镜相机接线，先看右上角「元件库」认识三个新模组。',
+      '观察 XIAO ESP32-S3 Sense 的扩展座和板内 SPI。实物只需扣好扩展板、插入排线及 TF 卡。',
       '点击运行，用鼠标按住画布上的 button1 再松开，观察取景窗闪光与照片计数。',
       '按住不松超过 2 秒，看看长按会不会重复拍照。',
-      '把 time.sleep(0.02) 改大，观察轮询间隔对按键响应的影响；还可以删除 TF 卡，从元件库换成「USB U 盘存储」重新接线。',
+      '试着断开 CS 或 DVP 组，比较两种诊断。用 U 盘请另载入第 25 课。',
     ],
-    explanation: '代码用轮询检测按键下降沿：上一次读数是 1（松开），这一次是 0（按下），就是一次有效的单击。拍摄动作由 pi_lab.glasses.take_photo() 完成——教学接口要求摄像头模组（OV5640）与存储介质都接线就绪，成功后照片写进 TF 卡（本课）或 USB U 盘（第 25 课），指示灯闪一下表示「正在拍照」。',
-    realWorld: '真实方案使用 XIAO ESP32-S3 Sense（约 21×17.8mm，集成摄像头、TF 卡槽、Type-C 与充电管理），配合 300–500mAh 电池装在镜腿里。模拟器只演示按键、指示灯与拍摄状态机，不替代真实摄像头的成像、功耗与散热测试。',
+    explanation: 'D0 / GPIO1 按下接地，D1 / GPIO2 先亮灯再拍摄。Sense 的 SCCB 只配置寄存器，像素走 DVP。卡槽内部连接 SCK 7、MISO 8、MOSI 9、CS 21。',
+    realWorld: '受保护的单节锂电池接 BAT±，摄像头经原装扩展板稳压。TF 片选和板载 LED 共用 GPIO21，另接前向红灯。',
     code: GLASSES_PHOTO_PY,
     languages: ['python'],
     project: glassesProject('sd'),
   },
   {
     id: 'glasses-video',
-    board: 'esp32',
+    board: 'xiao_s3',
     title: '眼镜相机 · 长按录像',
     subtitle: '长按 2 秒开录，指示灯常亮，单击停止',
     level: '进阶',
@@ -989,17 +993,17 @@ export const GLASSES_LESSONS = [
     concept: '状态机 · 长按识别 · 录像状态',
     goals: [
       '实现「长按 2 秒开始录像、录像中单击停止」的拍摄状态机。',
-      '区分短按（忽略）与长按（开始录像）两种按键动作。',
+      '待机短按松手保存照片。长按触发录像，松手不重复拍照。',
       '理解指示灯常亮 = 录像中，录像默认不录音。',
     ],
     steps: [
       '点击运行，按住 button1 约 3 秒再松开，观察开始录像与指示灯常亮。',
       '录像中再单击一次 button1，观察停止录像与保存时长。',
-      '把阈值 2（长按秒数）改成 1，重新运行对比手感。',
+      '点 usb1 模拟拔出、枚举失败或空间不足。点 boost1 模拟过流，观察中断及灭灯。',
       '录像时看摄像头取景窗上的 REC 标记，并留意 U 盘剩余容量与电池电量。',
     ],
-    explanation: '这是典型的按键状态机：待机→按住计时→满 2 秒进入录像状态（指示灯常亮）→松开后武装「停止」分支→再次单击停止并保存。armed 标志防止「开始录像时按键还没松开」被误判成停止。本课把第 24 课的 TF 卡换成了 Type-C / USB 接口的 U 盘：供电相同，数据线换成 D+ / D−，程序完全不用改——存储介质可替换。录像时长由 pi_lab.glasses.stop_recording() 返回，教学模型按约 0.45MB/秒占用存储空间并消耗电池。',
-    realWorld: '真实固件中长按计时用毫秒级定时器而不是轮询延时；录像由摄像头连续输出 JPEG 帧再合成 MJPEG AVI 文件（Seeed 官方示例），默认关闭麦克风。第一版目标 640×480 约 10–20FPS，模拟器不生成真实视频文件。',
+    explanation: 'D0 单击拍照，长按 2 秒静音录像，再按停止。D1 前向灯覆盖拍摄。受保护的 1S 电池分两路，BAT± 供主板，升压限流后只给 USB-A 的 VBUS。USB-C 只引出 D− 19、D+ 20 和地。点击 U 盘检查 Host → 枚举 → MSC → FAT。',
+    realWorld: '电池供电时 5V 焊盘无输出。需定制板端 VBUS 隔离转接板，Host 工作时不能接电脑。见「主板与实机」接线详图。模拟按 0.45 MB/s 估算，不生成文件，不验证实机吞吐。',
     code: GLASSES_VIDEO_PY,
     languages: ['python'],
     project: glassesProject('usb'),

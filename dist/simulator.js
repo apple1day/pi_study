@@ -7,13 +7,14 @@
  * by duty cycle, so the displayed voltage/current is a teaching average.
  */
 
+import { senseModel } from './sense.js?v=1.13.2-sense1';
 import { WIRING_COMPONENTS } from './extra-components.js?v=1.13.2';
 import { ROVER_COMPONENTS } from './rover-components.js?v=1.13.2';
 import { MECHANISM_COMPONENTS } from './mechanism-components.js?v=1.13.2';
-import { PINS as ACTIVE_PINS, activateBoardPins, pinByNumber } from './board-pins.js?v=1.13.2';
+import { PINS as ACTIVE_PINS, activateBoardPins, pinByNumber } from './board-pins.js?v=1.13.2-sense1';
 
 // Live binding: activateBoardPins() replaces the pin table when the board changes.
-export { PINS } from './board-pins.js?v=1.13.2';
+export { PINS } from './board-pins.js?v=1.13.2-sense1';
 export { activateBoardPins };
 export const pinMap = () => ACTIVE_PINS;
 
@@ -47,17 +48,20 @@ export const COMPONENTS = Object.freeze({
   oled: { label: 'SSD1306 OLED', description: 'I²C 地址默认 0x3C。此版本支持接线识别与地址扫描。', color: '#77c9ef', width: 150, height: 100,
     terminals: [terminal('VCC', '3V3', 0, 20), terminal('GND', 'GND', 0, 70), terminal('SDA', 'SDA', 150, 20), terminal('SCL', 'SCL', 150, 70)],
     defaults: { address: 0x3c, text: 'I2C OLED\n等待扫描' } },
-  cam_module: { label: 'OV5640 摄像头模组', description: '眼镜相机的 500 万像素摄像头教学模型：VCC/GND 供电（3.3V 或锂电池 3.7V），SDA/SCL 接 GPIO。支持第一视角拍照与录像演示。', color: '#5a7d9a', width: 170, height: 110,
-    terminals: [terminal('VCC', '3V3', 0, 22), terminal('GND', 'GND', 0, 80), terminal('SDA', 'SDA', 170, 22), terminal('SCL', 'SCL', 170, 80)],
+  cam_module: { label: 'Sense 摄像头扩展板', description: '扣合 B2B 并接配套 FPC。PWR 表示扩展座电源组，经板上稳压给传感器供电。SCCB 负责寄存器，完整 DVP 含数据、时钟与同步。', color: '#5a7d9a', width: 170, height: 110,
+    terminals: [terminal('VCC','PWR',0,14),terminal('SCCB','SCCB',0,39),terminal('DVP','DVP',0,64),terminal('GND','GND',0,93)],
     defaults: {} },
-  sd_card: { label: 'TF 卡存储模组', description: 'MicroSD（TF）卡教学模型：VCC/GND 供电，CLK/CMD/D0 接 GPIO。照片与录像保存在这里，断开时无法拍摄。', color: '#8a9a6b', width: 170, height: 100,
-    terminals: [terminal('VCC', '3V3', 0, 20), terminal('GND', 'GND', 0, 70), terminal('CLK', 'CLK', 170, 12), terminal('CMD', 'CMD', 170, 38), terminal('D0', 'D0', 170, 78)],
-    defaults: { freeMb: 32768 } },
-  usb_drive: { label: 'USB U 盘存储', description: 'Type-C / USB 接口的 U 盘教学模型：VCC/GND 供电，D+ / D− 数据线接 GPIO。与 TF 卡互为可替换的存储方案，照片与录像保存在这里。', color: '#7a6a9b', width: 170, height: 100,
-    terminals: [terminal('VCC', '3V3', 0, 20), terminal('GND', 'GND', 0, 70), terminal('DP', 'D+', 170, 25), terminal('DN', 'D−', 170, 65)],
-    defaults: { freeMb: 32768 } },
-  lipo_battery: { label: '3.7V 锂电池', description: '300–500mAh 聚合物锂电池教学模型：P 正极、N 负极，为摄像头等负载独立供电 3.7V；需共地。电量随拍摄与录像消耗。', color: '#d9b13b', width: 110, height: 76,
-    terminals: [terminal('P', '＋', 110, 22), terminal('N', '−', 110, 54)], defaults: { level: 100 } },
+  sd_card: { label: 'Sense TF 卡槽', description: 'Sense 扩展板的 SPI 卡槽。接线图展开板内网络，实物直接插入 FAT32 卡。', color: '#8a9a6b', width: 170, height: 100,
+    terminals: [terminal('VCC','3V3',0,9),terminal('CMD','MOSI',0,35),terminal('D0','MISO',0,61),terminal('CLK','SCK',0,87),terminal('CS','CS',170,77),terminal('GND','GND',170,20)],
+    defaults: { freeMb: 32768, fat: true } },
+  usb_drive: { label: 'USB-A U 盘', description: '从母座引出 1 VBUS、2 D−、3 D+、4 GND。检查 Host、枚举、MSC 和可写 FAT 分区。', color: '#7a6a9b', width: 170, height: 100,
+    terminals: [terminal('VCC','1 VBUS',0,12),terminal('DN','2 D−',0,40),terminal('DP','3 D+',0,65),terminal('GND','4 GND',0,92)],
+    defaults: { freeMb: 32768, present: true, host: false, enumerated: false, msc: false, fat: false, writable: true } },
+  usb_power: { label: 'USB 升压与保护', description: '1S 升压至 5V，经限流、防反灌开关只送往下游 USB-A。板端 VBUS 必须隔离。', color: '#277e79', width: 156, height: 84,
+    terminals: [terminal('IN','BAT+',0,21),terminal('GND','GND',0,63),terminal('OUT','5V',156,21)],
+    defaults: { enabled: true, protected: true, isolated: true, overcurrent: false } },
+  lipo_battery: { label: '受保护 1S 锂电池', description: '成品保护电池接 BAT±，额定 3.7V。保护电路承担过充、过放、过流与短路保护，充电管理不能代替电芯保护。', color: '#d9b13b', width: 110, height: 76,
+    terminals: [terminal('P', '＋', 110, 22), terminal('N', '−', 110, 54)], defaults: { level: 100, protected: true } },
   ...WIRING_COMPONENTS,
   ...ROVER_COMPONENTS,
   ...MECHANISM_COMPONENTS,
@@ -364,13 +368,20 @@ export class Circuit {
       const issue = (code, message, fatal = false) => { s.error = message; diagnostic(fatal ? 'error' : 'info', code, `${c.id}：${message}`, c.id); if (fatal) boardFault = true; };
       if (same(`${c.id}:P`, `${c.id}:N`)) issue('LIPO_SHORT', '锂电池正负极短接，已暂停输出。', true);
       if (same(`${c.id}:P`, gndRef)) issue('LIPO_POLARITY', '锂电池正极接到了公共地，请核对 P/N。', true);
-      if (same(`${c.id}:P`, p3Ref) || same(`${c.id}:P`, p5Ref) || same(`${c.id}:N`, p3Ref)) issue('LIPO_PI_RAIL', '锂电池不可并接开发板的 3.3V/5V 电源针；只将负极与 GND 共地，正极给摄像头等独立负载供电。', true);
+      if (same(`${c.id}:P`, p3Ref) || same(`${c.id}:P`, p5Ref) || same(`${c.id}:N`, p3Ref)) issue('LIPO_PI_RAIL', '锂电池不可并接开发板的 3.3V/5V 电源针；受保护的 1S 电池只接 BAT±，可分支至升压模块输入。', true);
       const external = knownComponents.filter(p => ['supply_5v', 'battery'].includes(p.type) && p.id !== c.id);
       if (external.some(p => same(`${c.id}:P`, `${p.id}:P`) || same(`${c.id}:P`, `${p.id}:N`))) issue('LIPO_MULTIPLE', '独立电源之间不能直接并联正极；本模型只允许共享公共地。', true);
       if (!s.grounded && !s.error) issue('LIPO_GROUND', '锂电池负极必须与开发板及负载 GND 共地；未共地时不提供驱动。');
-      s.valid = !s.error && s.grounded;
+      if (propsOf(c).protected !== true) issue('LIPO_UNPROTECTED','需带保护板的单节锂电池。',true);
+      if (s.level <= 0) issue('LIPO_EMPTY','电池电量耗尽。');
+      if (ACTIVE_PINS.some(pin => !['BAT','NEG'].includes(pin.senseNet) && same(c.id+':P','pi:'+pin.physical)))
+        issue('LIPO_UNSAFE','电池正极不可接 GPIO、USB 或扩展座。',true);
+      s.valid = !s.error && s.grounded && s.connected;
       if (s.valid) addSource(`${c.id}:P`, 3.7, 1, 'lipo_battery', c.id);
     }
+    const sense = senseModel({pins: ACTIVE_PINS, board: this.project.board, parts: knownComponents,
+      endpoints, same, wired, propsOf, gndRef, p3Ref, batteries: lipoBatteries, addSource, diagnostic, configs: this.configs});
+    if (sense.unsafe) boardFault = true;
     for (const c of knownComponents.filter(c => c.type === 'hc_sr04')) {
       const s = { id: c.id, powered: same(`${c.id}:VCC`, p5Ref) && same(`${c.id}:GND`, gndRef), error: null };
       ultrasonic.set(c.id, s);
@@ -841,43 +852,8 @@ export class Circuit {
         } else out.text = out.on ? String(p.text || 'I2C OLED\n0x3C 已连接') : '';
         if (!out.connected) diagnostic('info', 'I2C_WIRING', `${c.id}：需 3.3V、GND、SDA 接物理3、SCL 接物理5；GPIO2/3 不应配置为数字输出。`, c.id);
       }
-      if (c.type === 'cam_module') {
-        const supply = voltage(`${c.id}:VCC`), ground = voltage(`${c.id}:GND`);
-        out.voltage = supply !== null && ground !== null ? supply - ground : null;
-        out.powered = out.voltage !== null && out.voltage >= 3 && out.voltage <= 4.2 && same(`${c.id}:GND`, gndRef);
-        const onGpio = endpoint => ACTIVE_PINS.some(p => (p.kind === 'gpio' || p.kind === 'adc') && same(`pi:${p.physical}`, endpoint));
-        const busOk = onGpio(`${c.id}:SDA`) && onGpio(`${c.id}:SCL`) && !same(`${c.id}:SDA`, `${c.id}:SCL`);
-        out.ready = !boardFault && out.powered && busOk;
-        out.error = null;
-        if (!out.powered) diagnostic(wired(`${c.id}:VCC`) || wired(`${c.id}:GND`) ? 'error' : 'info', 'CAM_SUPPLY', `${c.id}：摄像头需 3.3–4.2V 供电（开发板 3V3 或锂电池 3.7V）并与 GND 共地。`, c.id);
-        if (out.powered && !busOk) diagnostic('info', 'CAM_BUS', `${c.id}：SDA 与 SCL 需分别接两个 GPIO 引脚。`, c.id);
-      }
-      if (c.type === 'sd_card') {
-        const supply = voltage(`${c.id}:VCC`), ground = voltage(`${c.id}:GND`);
-        out.voltage = supply !== null && ground !== null ? supply - ground : null;
-        out.powered = out.voltage !== null && out.voltage >= 3 && out.voltage <= 3.6 && same(`${c.id}:GND`, gndRef);
-        const onGpio = endpoint => ACTIVE_PINS.some(p => (p.kind === 'gpio' || p.kind === 'adc') && same(`pi:${p.physical}`, endpoint));
-        const [clk, cmd, d0] = [`${c.id}:CLK`, `${c.id}:CMD`, `${c.id}:D0`];
-        const busOk = onGpio(clk) && onGpio(cmd) && onGpio(d0) && !same(clk, cmd) && !same(clk, d0) && !same(cmd, d0);
-        out.mounted = !boardFault && out.powered && busOk;
-        out.freeMb = clamp(validNumber(p.freeMb, 32768), 0, 32768);
-        out.error = null;
-        if (!out.powered) diagnostic(wired(`${c.id}:VCC`) || wired(`${c.id}:GND`) ? 'error' : 'info', 'SD_SUPPLY', `${c.id}：TF 卡需 3.3V 供电并与 GND 共地。`, c.id);
-        if (out.powered && !busOk) diagnostic('info', 'SD_BUS', `${c.id}：CLK、CMD、D0 需分别接三个 GPIO 引脚。`, c.id);
-      }
-      if (c.type === 'usb_drive') {
-        const supply = voltage(`${c.id}:VCC`), ground = voltage(`${c.id}:GND`);
-        out.voltage = supply !== null && ground !== null ? supply - ground : null;
-        out.powered = out.voltage !== null && out.voltage >= 3 && out.voltage <= 3.6 && same(`${c.id}:GND`, gndRef);
-        const onGpio = endpoint => ACTIVE_PINS.some(p => (p.kind === 'gpio' || p.kind === 'adc') && same(`pi:${p.physical}`, endpoint));
-        const [dp, dn] = [`${c.id}:DP`, `${c.id}:DN`];
-        const busOk = onGpio(dp) && onGpio(dn) && !same(dp, dn);
-        out.mounted = !boardFault && out.powered && busOk;
-        out.freeMb = clamp(validNumber(p.freeMb, 32768), 0, 32768);
-        out.error = null;
-        if (!out.powered) diagnostic(wired(`${c.id}:VCC`) || wired(`${c.id}:GND`) ? 'error' : 'info', 'USB_SUPPLY', `${c.id}：U 盘需 3.3V 供电并与 GND 共地。`, c.id);
-        if (out.powered && !busOk) diagnostic('info', 'USB_BUS', `${c.id}：D+ 与 D− 需分别接两个 GPIO 引脚。`, c.id);
-      }
+      if (['cam_module','usb_drive','sd_card','usb_power'].includes(c.type))
+        sense.evaluate(c,out,voltage,boardFault);
       if (c.type === 'lipo_battery') {
         const state = lipoBatteries.get(c.id);
         out.level = state ? state.level : clamp(validNumber(p.level, 100), 0, 100);
@@ -917,7 +893,7 @@ export class Circuit {
       const duty = dutyByNode.get(n) ?? 1;
       pins[p.physical] = { voltage: boardFault ? null : raw === null ? null : Math.max(0, raw * duty), mode: p.kind === 'gpio' ? config?.mode || 'unconfigured' : 'power', level: !boardFault && raw !== null && raw >= 1.65 ? 1 : 0, duty: p.kind === 'gpio' && config?.mode === 'out' ? this.outputs.get(p.num) ?? 0 : null, num: p.num };
     }
-    this.lastResult = { components: outputs, pins, diagnostics, i2c, fault: boardFault, model: 'GPIO behaviour + simplified DC; PWM averaged' };
+    this.lastResult = { components: outputs, pins, diagnostics, i2c, fault: boardFault, captureLight: sense.indicator(outputs), model: 'GPIO behaviour + simplified DC; PWM averaged' };
     return this.lastResult;
   }
 

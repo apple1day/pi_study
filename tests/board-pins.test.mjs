@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOARD_PIN_SETS, pinByNumber, pinLayout, pinNumberLabel, isPiBoard } from '../dist/board-pins.js?v=1.13.2';
+import { BOARD_PIN_SETS, pinByNumber, pinLayout, pinNumberLabel, isPiBoard } from '../dist/board-pins.js?v=1.13.2-sense1';
 import { Circuit, PINS, activateBoardPins } from '../dist/simulator.js';
 import { CRunner, ARDUINO_HELP } from '../dist/c-runner.js';
 import { PythonRunner } from '../dist/python.js';
 import { LESSONS } from '../dist/lessons.js';
 import { getBoardProfile } from '../dist/board-profiles.js';
 
-test('six board pin sets exist with distinct native numbers and in-canvas layouts', () => {
-  assert.deepEqual(Object.keys(BOARD_PIN_SETS).sort(), ['esp32', 'pico', 'pi4b', 'pi5', 'stm32f103c8', 'uno'].sort());
-  const sizes = { pi4b: 40, pi5: 40, uno: 29, esp32: 30, stm32f103c8: 40, pico: 40 };
+test('seven board pin sets exist with distinct native numbers and in-canvas layouts', () => {
+  assert.deepEqual(Object.keys(BOARD_PIN_SETS).sort(), ['esp32', 'pico', 'pi4b', 'pi5', 'stm32f103c8', 'uno', 'xiao_s3'].sort());
+  const sizes = { pi4b: 40, pi5: 40, uno: 29, esp32: 30, stm32f103c8: 40, pico: 40, xiao_s3: 22 };
   for (const [board, pins] of Object.entries(BOARD_PIN_SETS)) {
     assert.equal(pins.length, sizes[board], board);
     assert.deepEqual(pins.map(p => p.physical), Array.from({ length: sizes[board] }, (_, i) => i + 1), board);
@@ -137,10 +137,10 @@ test('the board lessons are self-contained, board-bound and runnable', () => {
     const profile = getBoardProfile(lesson.board);
     assert.ok(profile, lesson.id + ' board profile exists');
     if (lesson.id.startsWith('glasses-')) {
-      assert.equal(lesson.project.components.length, 6, lesson.id + ' has the six glasses components');
+      assert.equal(lesson.board, 'xiao_s3');
       const types = lesson.project.components.map(c => c.type).sort();
       const storeType = lesson.id === 'glasses-video' ? 'usb_drive' : 'sd_card';
-      assert.deepEqual(types, ['button', 'cam_module', 'led', 'lipo_battery', 'resistor', storeType], lesson.id + ' storage medium');
+      assert.deepEqual(types, ['button', 'cam_module', 'led', 'lipo_battery', 'resistor', storeType, ...(storeType==='usb_drive'?['usb_power']:[])], lesson.id + ' storage medium');
       const store = lesson.project.components.find(c => c.type === storeType);
       assert.equal(store.id, storeType === 'usb_drive' ? 'usb1' : 'sd1');
       const runner = new PythonRunner({

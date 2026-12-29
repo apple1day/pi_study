@@ -1,10 +1,16 @@
 # Pi Lab · 多主板元件实验台
 
-一个支持 **Raspberry Pi 4 Model B / Pi 5（均采用 4GB 教学配置）与 Arduino UNO、ESP32 DevKit、STM32F103C8T6（Blue Pill）、Raspberry Pi Pico** 的中文 GPIO 学习模拟器。在浏览器里连接元器件、用 Python / MicroPython / C / C++ 编写教学程序，观察引脚电平、元件响应，并用树莓派控制二维场景中的差速小车、自动避障、A* 寻路、视觉巡线、机械夹爪、道闸和双轴云台。
+一个支持 **Raspberry Pi 4 Model B / Pi 5（均采用 4GB 教学配置）与 Arduino UNO、ESP32 DevKit、XIAO ESP32-S3 Sense、STM32F103C8T6（Blue Pill）、Raspberry Pi Pico** 的中文 GPIO 学习模拟器。在浏览器里连接元器件、用 Python / MicroPython / C / C++ 编写教学程序，观察引脚电平、元件响应，并用树莓派控制二维场景中的差速小车、自动避障、A* 寻路、视觉巡线、机械夹爪、道闸和双轴云台。
 
 **定位：排针 GPIO 行为模型 + 简化电路模型 + Python / MicroPython / C / C++ 教学子集。** 本项目不启动 Raspberry Pi OS / Linux，不仿真 BCM2711 / BCM2712 / ATmega328P / Xtensa / Cortex-M3 / RP2040 指令集或寄存器，也不提供完整 CPython 或 C 编译环境。4GB 是目标树莓派主板的配置说明。
 
 仓库：[apple1day/pi_study](https://github.com/apple1day/pi_study)。界面、课程与模拟实现为本项目编写；本项目不是 Wokwi 或 Raspberry Pi 官方产品。
+
+## 第 24、25 课 · 眼镜相机
+
+第 24 课使用 Sense 扩展板上的 TF 卡，第 25 课使用 USB Host 与独立受保护的 5V 支路。打开「主板与实机」可放大电路图。点击 usb1 设置模拟插拔、驱动和剩余容量，点击 boost1 模拟过流。代码编辑器中的 Python 只驱动教学状态机。
+
+[实机接线与验收](docs/XIAO_CAMERA.md) · [接口图](dist/sense-wiring.svg) · [ESP-IDF 台架示例](examples/xiao_usb_camera/)
 
 ## 快速运行
 

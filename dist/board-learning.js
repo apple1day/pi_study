@@ -1,19 +1,20 @@
-import { PINS, COMPONENTS } from './simulator.js?v=1.13.2';
-import { getBoardProfile, boardPinInfo, BOARD_COMPARISON_ROWS, BOARD_SOURCES, hardwareGuidanceForBoard, normalizeBoardId } from './board-profiles.js?v=1.13.2';
-import { pinNumberLabel, isPiBoard } from './board-pins.js?v=1.13.2';
+import { COMPONENTS } from './simulator.js?v=1.13.2-sense1';
+import { getBoardProfile, boardPinInfo, BOARD_COMPARISON_ROWS, BOARD_SOURCES, hardwareGuidanceForBoard, normalizeBoardId } from './board-profiles.js?v=1.13.2-sense1';
+import { BOARD_PIN_SETS, pinNumberLabel, isPiBoard } from './board-pins.js?v=1.13.2-sense1';
 
-const byPhysical = new Map(PINS.map(pin => [pin.physical, pin]));
+
 const md = value => String(value ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 
 /** Actual wires touching the board header, not a generated recommended circuit. */
 export function boardConnectionRows(project = {}) {
   const board = getBoardProfile(project.board);
+  const byPhysical = new Map(BOARD_PIN_SETS[board.id].map(pin => [pin.physical, pin]));
   const components = new Map((project.components || []).map(part => [part.id, part]));
   const label = endpoint => {
     const [owner, terminal] = String(endpoint).split(':');
     if (owner === 'pi') {
       const pin = byPhysical.get(Number(terminal));
-      return pin ? `${pin.label} · 物理 ${pin.physical}` : endpoint;
+      return pin ? `${pin.label} · ${pin.internal?'图号':'物理'} ${pin.physical}` : endpoint;
     }
     const part = components.get(owner), definition = part && COMPONENTS[part.type];
     const pin = definition?.terminals.find(item => item.id === terminal);
@@ -50,8 +51,14 @@ export function boardGuideMarkdown({project = {}, code = '', lessonTitle = '我�
     pi
       ? '| 物理针号 | BCM / 功能 | 直接连接到 | 当前主板说明 |\n| --- | --- | --- | --- |'
       : '| 物理针号 | 引脚 / 功能 | 直接连接到 | 当前主板说明 |\n| --- | --- | --- | --- |',
-    ...rows.map(row => `| ${row.physical} | ${md(row.label)} | ${md(row.target)} | ${md(row.functions.join(' / ') || row.note)} |`),
+    ...rows.map(row => `| ${board.id==='xiao_s3'&&row.physical>14?'图号 ':''}${row.physical} | ${md(row.label)} | ${md(row.target)} | ${md(row.functions.join(' / ') || row.note)} |`),
     ...(rows.length ? [] : ['| — | — | 当前没有直接连接排针的导线 | 请先接线 |']),
+    ...(board.id==='xiao_s3'?[
+      '', '## 板外连接与扩展板', '',
+      '图号 15–22 代表内部接口。核对原理图，不可据图号找焊盘。',
+      'USB-C 公头仅取 D−、D+、GND。USB-A 母座 1 脚经受保护升压支路供 5V，2 脚 D−，3 脚 D+，4 脚接地。切勿并接电脑或板侧 VBUS。',
+      ...(project.wires||[]).filter(w=>![w.from,w.to].some(s=>s.startsWith('pi:'))).map(w=>'- '+md(w.from)+' ↔ '+md(w.to)),
+    ]:[]),
     '', '## 当前源码的实机迁移提示', '',
     ...guidance.flatMap(note => [`### ${note.title}`, '', note.text, '']),
     '## 实机操作', '',
