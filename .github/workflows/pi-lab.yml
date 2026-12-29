@@ -3,6 +3,7 @@ name: Pi Lab tests and Sense firmware
 on:
   push:
     branches:
+      - main
       - codex/sense-usb-host-lesson25
       - codex/local-camera-usb
   pull_request:
@@ -34,6 +35,19 @@ jobs:
           npx playwright install chromium --only-shell
           node tests/browser/local-camera.spec.cjs
 
+      - name: Assemble the Sites simulator and verify its integration hooks
+        env:
+          OUT_DIR: ${{ runner.temp }}/pi-lab-sites
+        run: node scripts/pack-sites.mjs "$OUT_DIR"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: pi-lab-sites
+          path: ${{ runner.temp }}/pi-lab-sites
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: error
+
   firmware:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -58,3 +72,58 @@ jobs:
             examples/xiao_usb_camera/build/flasher_args.json
             examples/xiao_usb_camera/dependencies.lock
             examples/xiao_usb_camera/sdkconfig
+
+  publish-sites:
+    name: Publish tested Pi Lab channel
+    needs: [simulator, firmware]
+    if: success() && github.repository == 'apple1day/pi_study' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: pi-lab-verified-channel
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Download only this run's tested bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -n pi-lab-sites -D "$RUNNER_TEMP/promote"
+          cd "$RUNNER_TEMP/promote"
+          for file in channel.json release.json; do
+            jq -e --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" '.sha == $sha and (.run | tostring) == $run and .schema == 1 and .branch == "main"' "$file" >/dev/null
+          done
+      - name: Advance the verified channel without touching main
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          ref=refs/heads/sites-verified
+          previous=$(git ls-remote --refs origin "$ref" | cut -f1)
+          parent=()
+          if [[ -n "$previous" ]]; then
+            git fetch --no-tags --depth=1 origin "$ref"
+            git cat-file -e "$previous:channel.json"
+            if [[ "$(git show "$previous:channel.json" | jq -r .sha)" == "$GITHUB_SHA" ]]; then
+              echo 'Already released.'; exit 0
+            fi
+            parent=(-p "$previous")
+          fi
+          export GIT_INDEX_FILE="$RUNNER_TEMP/pi-lab-channel-index"
+          git read-tree --empty
+          for file in channel.json release.json; do
+            blob=$(git hash-object -w "$RUNNER_TEMP/promote/$file")
+            git update-index --add --cacheinfo "100644,$blob,$file"
+          done
+          commit=$(git commit-tree "$(git write-tree)" "${parent[@]}" -m "Publish tested pi_study $GITHUB_SHA (run $GITHUB_RUN_ID)")
+          current=$(git ls-remote --exit-code --refs origin refs/heads/main | cut -f1)
+          if [[ "$current" != "$GITHUB_SHA" ]]; then
+            echo 'Superseded by a newer main commit.'; exit 0
+          fi
+          git push origin "$commit:$ref"
+          test "$(git ls-remote --exit-code --refs origin "$ref" | cut -f1)" = "$commit"
+          echo "Verified $GITHUB_SHA published to $ref" >> "$GITHUB_STEP_SUMMARY"
