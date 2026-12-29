@@ -10,32 +10,19 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
-#include "driver/gpio.h"
-#include "esp_camera.h"
+#include "../../sense_common/camera.h"
 #include "esp_intr_alloc.h"
 #include "esp_log.h"
 #include "esp_random.h"
 #include "esp_timer.h"
 #include "usb/msc_host_vfs.h"
 #include "usb/usb_host.h"
+#include "../../sense_common/shutter.h"
 
-#define KEY GPIO_NUM_2
-#define LED GPIO_NUM_4
-#define EJECT_KEY GPIO_NUM_0
 #define TAG "sense"
-enum { CAM_OFF, CAM_IDLE, CAM_PHOTO, CAM_VIDEO, CAM_STOP };
 static atomic_int mode;
 static atomic_bool removed;
 static QueueHandle_t addresses;
-static const camera_config_t cam = {
-    .pin_pwdn=-1, .pin_reset=-1, .pin_xclk=10, .pin_sccb_sda=40, .pin_sccb_scl=39,
-    .pin_d0=15, .pin_d1=17, .pin_d2=18, .pin_d3=16, .pin_d4=14,
-    .pin_d5=12, .pin_d6=11, .pin_d7=48, .pin_vsync=38, .pin_href=47, .pin_pclk=13,
-    .xclk_freq_hz=20000000, .ledc_timer=LEDC_TIMER_0, .ledc_channel=LEDC_CHANNEL_0,
-    .pixel_format=PIXFORMAT_JPEG, .frame_size=FRAMESIZE_VGA, .jpeg_quality=14,
-    .fb_count=1, .fb_location=CAMERA_FB_IN_PSRAM, .grab_mode=CAMERA_GRAB_WHEN_EMPTY,
-};
-
 static void usb_events(void *arg)
 {
     uint32_t flags;
@@ -51,27 +38,10 @@ static void msc_event(const msc_host_event_t *e, void *arg)
 // A blocking write must not cause a lost stop click. Wait for release on boot.
 static void keys(void *arg)
 {
-    bool down = true, last = true;
-    int64_t changed = 0, pressed = 0;
+    shutter_t shutter = SHUTTER_INIT;
     while (mode != CAM_OFF) {
         vTaskDelay(pdMS_TO_TICKS(10));
-        int64_t now = esp_timer_get_time();
-        bool raw = !gpio_get_level(KEY);
-        if (raw != last) { changed = now; last = raw; }
-        if (raw != down && now - changed >= 30000) {
-            down = raw;
-            if (down) {
-                int expected = CAM_VIDEO;
-                atomic_compare_exchange_strong(&mode, &expected, CAM_STOP);
-                pressed = expected == CAM_IDLE ? changed : 0;
-            }
-        }
-        const bool held = pressed && (raw ? now : changed) - pressed >= 2000000;
-        if (pressed && (!down || held)) {
-            int expected = CAM_IDLE;
-            atomic_compare_exchange_strong(&mode, &expected, held ? CAM_VIDEO : CAM_PHOTO);
-            pressed = 0;
-        }
+        shutter_poll(&shutter, &mode, !gpio_get_level(KEY), esp_timer_get_time());
     }
     vTaskDelete(NULL);
 }

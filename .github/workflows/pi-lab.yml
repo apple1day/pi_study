@@ -5,6 +5,7 @@ on:
     branches:
       - codex/sense-usb-host-lesson25
       - codex/local-camera-usb
+      - codex/sense-tf-camera
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -34,7 +35,37 @@ jobs:
           npx playwright install chromium --only-shell
           node tests/browser/local-camera.spec.cjs
 
+  media:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check native shutter, storage failure handling and MOV decoding
+        run: |
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          bash tests/test-sense.sh
+
+  macos-playback:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: bash tests/tf_mac/run.sh
+
   firmware:
+    strategy:
+      fail-fast: false
+      matrix:
+        storage: [usb, tf]
+    env:
+      PROJECT: xiao_${{ matrix.storage }}_camera
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -42,19 +73,18 @@ jobs:
         with:
           persist-credentials: false
       - name: Build XIAO ESP32-S3 Sense with ESP-IDF 5.5.2
-        working-directory: examples/xiao_usb_camera
         run: |
-          docker run --rm -v "$PWD:/project" -w /project espressif/idf:v5.5.2 \
-            bash -ec 'idf.py set-target esp32s3 && idf.py build && test -s build/xiao_usb_camera.bin'
+          docker run --rm -v "$PWD/examples:/examples" -w "/examples/$PROJECT" -e PROJECT espressif/idf:v5.5.2 \
+            bash -ec 'idf.py set-target esp32s3 && idf.py build && test -s "build/$PROJECT.bin"'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: xiao-usb-camera-esp32s3
+          name: xiao-${{ matrix.storage }}-camera-esp32s3
           if-no-files-found: error
           path: |
-            examples/xiao_usb_camera/build/xiao_usb_camera.bin
-            examples/xiao_usb_camera/build/bootloader/bootloader.bin
-            examples/xiao_usb_camera/build/partition_table/partition-table.bin
-            examples/xiao_usb_camera/build/flash_args
-            examples/xiao_usb_camera/build/flasher_args.json
-            examples/xiao_usb_camera/dependencies.lock
-            examples/xiao_usb_camera/sdkconfig
+            examples/${{ env.PROJECT }}/build/${{ env.PROJECT }}.bin
+            examples/${{ env.PROJECT }}/build/bootloader/bootloader.bin
+            examples/${{ env.PROJECT }}/build/partition_table/partition-table.bin
+            examples/${{ env.PROJECT }}/build/flash_args
+            examples/${{ env.PROJECT }}/build/flasher_args.json
+            examples/${{ env.PROJECT }}/dependencies.lock
+            examples/${{ env.PROJECT }}/sdkconfig
