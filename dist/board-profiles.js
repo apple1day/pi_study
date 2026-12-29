@@ -214,9 +214,12 @@ export const BOARD_PROFILES = freeze([
         'D1 / GPIO2 上拉接常开按键到地。D3 / GPIO4 经 470 Ω 串联前向红灯到地。禁止用 GPIO21 兼作拍摄灯。',
         '相机通过扩展座和 FPC 接入。TF 用 SPI 7/8/9/21。不要把电池直接接摄像头。',
         '第 24 课 USB 模式使用定制 USB-C 公头，仅引出 D− / IO19、D+ / IO20 和 GND。板侧 VBUS 断开，USB-A 母座 1 脚单独接受保护的 5V 电源。不要同时接电脑。',
-        '先核对原理图与板号。完整电路及验收流程见仓库 docs/XIAO_CAMERA.md。',
+        '只在征得同意后拍摄，保持红灯清晰可见，麦克风关闭。接线和验收见仓库 docs/XIAO_CAMERA.md。',
       ],
-      commands:[{label:'第 24 课 USB 模式 · 构建示例',command:'cd examples/xiao_usb_camera\nidf.py set-target esp32s3\nidf.py build',note:'先移除 Host 转接板再烧录。USB Host 独占内置 PHY，日志走 UART。'}],
+      commands:[
+        {media:'sd_card',label:'第 24 课 TF 卡 · 构建示例',command:'cd examples/xiao_tf_camera\nidf.py set-target esp32s3\nidf.py build',note:'从仓库根目录执行。使用扩展板 FAT32 卡槽，保存 JPG 和静音 MOV。USB-C 可烧录和查看日志。待机按 BOOT，看到 unmounted 再取卡。'},
+        {media:'usb_drive',label:'第 24 课 USB 模式 · 构建示例',command:'cd examples/xiao_usb_camera\nidf.py set-target esp32s3\nidf.py build',note:'从仓库根目录执行。先移除 Host 转接板再烧录。USB Host 独占内置 PHY，日志走 UART。'},
+      ],
     },
   },
 ]);
@@ -317,7 +320,7 @@ export function hardwareGuidanceForBoard(code, boardId) {
   const imports=importStatements(code),has=name=>[...imports].some(module=>module===name||module.startsWith(name+'.'));
   const notes=[];
   if (board.id==='xiao_s3') return [
-    {level:'warning',title:'实机接线与驱动',text:board.usbPower+' pi_lab.glasses 仅用于教学。真机需初始化相机、USB Host、MSC 和 FAT 文件系统。',sourceIds:['sense','s3-host']},
+    {level:'warning',title:'实机接线与驱动',text:'pi_lab.glasses 仅用于教学。根据接线选择一套固件。TF 卡用 SDSPI 和 FAT，U 盘用 USB Host、MSC 和 FAT。'+board.usbPower,sourceIds:['sense','s3-host']},
   ];
   if (has('gpiozero')) notes.push({level:'info',title:'检测到 gpiozero 导入',text:board.id==='pi5'?'实机 Pi 5 推荐新版 GPIO Zero + lgpio。BCM 编号和本课接线可保留；由后端识别 GPIO 芯片，勿固定 gpiochip 编号。':'实机可使用 GPIO Zero + lgpio，与 Pi 5 共用上层 API。仍需核对系统软件包、权限、接口配置和负载供电。',sourceIds:['gpiozero-pins','gpiozero-install']});
   if (has('RPi.GPIO')) notes.push({level:board.id==='pi5'?'warning':'info',title:'检测到 RPi.GPIO 导入',text:board.id==='pi5'?'原 RPi.GPIO 不直接支持 Pi 5。GPIOZERO_PIN_FACTORY=lgpio 只影响 gpiozero，不能转换这段代码。可改用 gpiozero，或在独立环境评估 rpi-lgpio；不能与原 RPi.GPIO 混装，且行为并非完全一致。':'原 RPi.GPIO 支持 Pi 4，但当前浏览器只实现教学子集。迁移仍需匹配实际软件包、权限与接口配置；若换 Pi 5，应重新选择后端。',sourceIds:['gpiozero-pins','rpi-lgpio-install','rpi-lgpio-differences']});

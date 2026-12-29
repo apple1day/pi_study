@@ -12,7 +12,7 @@
 | --- | --- |
 | `dist/index.html` | 页面结构、可访问名称、控件入口 |
 | `dist/glasses/` | lab.js 管理交互和仪表，bench.js 连接导线网络、芯片与 CRunner，tft.js 解析 SPI 并维护屏幕 RAM，layout.js 画电路，kit/ 是 Wokwi 工程，parts/ 收录开源元件和许可。用 `npm run export:glasses` 打包离线版 |
-| `dist/sense.js`、`dist/capture.js` | 第 24 课的 Sense 电路条件、拍摄状态、模拟写入及记录。编写 USB 台架固件前读 [接线说明](XIAO_CAMERA.md) |
+| `dist/sense.js`、`dist/capture.js` | 第 24 课的 Sense 电路条件、拍摄状态、模拟写入及记录。编写 TF 或 USB 台架固件前读 [接线说明](XIAO_CAMERA.md) |
 | `dist/camera-lesson.js` | 眼镜相机交互、草稿迁移和参考接线核对。配套图为 `camera-frame.svg`、`sense-tf.svg` 和 `sense-wiring.svg` |
 | `dist/styles.css` | 布局、主题、响应式样式 |
 | `dist/app.js` | SVG 绘制、交互、代码编辑、项目保存、运行调度 |
@@ -36,6 +36,7 @@
 | `dist/mechanism-controls.js` | 机械试动 Python 生成，从当前姿态插值到参数目标 |
 | `dist/practical-lessons.js` | 夹爪、按钮、道闸、云台、夜灯、门磁、RGB 七课与输入描述 |
 | `dist/practice-view.js` | 应用场景与机械接线 SVG，按当前导线生成连通与定位数据 |
+| `examples/xiao_tf_camera/`、`examples/xiao_usb_camera/` | 两个 ESP-IDF 工程共用 `examples/sense_common/`。修改快门或相机配置时，运行 [主机回归](../examples/xiao_tf_camera/README.md) 并分别编译 |
 | `examples/rover_avoidance.py` | 实机 CPython 参考，带退出清理，不由浏览器执行 |
 | `tests/` | 电路模型、运行器、实际课程代码的联调测试 |
 
