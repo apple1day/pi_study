@@ -56,7 +56,8 @@ export function boardGuideMarkdown({project = {}, code = '', lessonTitle = '我�
     ...(board.id==='xiao_s3'?[
       '', '## 板外连接与扩展板', '',
       '图号 15–22 代表内部接口。核对原理图，不可据图号找焊盘。',
-      'USB-C 公头仅取 D−、D+、GND。USB-A 母座 1 脚经受保护升压支路供 5V，2 脚 D−，3 脚 D+，4 脚接地。切勿并接电脑或板侧 VBUS。',
+      ...(project.components?.some(c=>c.type==='sd_card') ? ['TF 卡使用原装扩展板卡槽，SCK 7、MISO 8、MOSI 9、CS 21。无需 USB Host 转接板，挂载失败不会格式化。'] : []),
+      '仅 USB Host 台架使用专用转接板。USB-C 公头仅取 D−、D+、GND。USB-A 母座 1 脚经受保护升压支路供 5V，2 脚 D−，3 脚 D+，4 脚接地。切勿并接电脑或板侧 VBUS。',
       ...(project.wires||[]).filter(w=>![w.from,w.to].some(s=>s.startsWith('pi:'))).map(w=>'- '+md(w.from)+' ↔ '+md(w.to)),
     ]:[]),
     '', '## 当前源码的实机迁移提示', '',
@@ -67,7 +68,7 @@ export function boardGuideMarkdown({project = {}, code = '', lessonTitle = '我�
       ? '以下命令在真实 Raspberry Pi OS 终端执行。GPIO Zero 启动命令只用于使用 gpiozero 的程序，不会转换 RPi.GPIO 或模拟器专用代码。'
       : `${board.runtime.recommendedApi} 代码写在 ${board.runtime.apiFile} 里，经 ${board.runtime.toolchain} 编译 / 运行；浏览器中的「运行」使用教学解释器，不生成固件。`,
     '',
-    ...board.runtime.commands.flatMap(item => [`### ${item.label}`, '', '```sh', item.command, '```', '', item.note, '']),
+    ...board.runtime.commands.filter(item=>!item.media || project.components?.some(c=>c.type===item.media)).flatMap(item => [`### ${item.label}`, '', '```sh', item.command, '```', '', item.note, '']),
     ...(pi
       ? ['## Pi 4B / Pi 5 差异对照', '',
         '| 项目 | Pi 4B | Pi 5 | 操作建议 |',

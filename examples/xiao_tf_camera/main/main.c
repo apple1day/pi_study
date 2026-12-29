@@ -14,10 +14,23 @@
 #include "sdmmc_cmd.h"
 #include "../../sense_common/camera.h"
 #include "../../sense_common/shutter.h"
-#include "recorder.h"
+#include "frames.h"
 
 #define TAG "tf-camera"
 static atomic_int mode;
+static atomic_uint last_video_ms;
+
+bool stop_requested(uint32_t *stop_ms)
+{
+    if (mode != CAM_STOP) return false;
+    *stop_ms = last_video_ms;
+    return true;
+}
+
+void wait_tick(void)
+{
+    vTaskDelay(pdMS_TO_TICKS(10));
+}
 
 int64_t rec_time_us(void)
 {
@@ -28,9 +41,15 @@ static void keys(void *arg)
 {
     shutter_t shutter = SHUTTER_INIT;
     for (;;) {
-        vTaskDelay(pdMS_TO_TICKS(10));
-        if (mode == CAM_OFF) shutter = (shutter_t)SHUTTER_INIT;
-        else shutter_poll(&shutter, &mode, !gpio_get_level(KEY), rec_time_us());
+        wait_tick();
+        if (mode == CAM_OFF) {
+            shutter = (shutter_t)SHUTTER_INIT;
+            continue;
+        }
+        int64_t now = rec_time_us();
+        // Publish the timestamp before shutter_poll can transition to CAM_STOP.
+        if (mode == CAM_VIDEO) last_video_ms = (uint32_t)(now / 1000);
+        shutter_poll(&shutter, &mode, !gpio_get_level(KEY), now);
     }
 }
 
@@ -44,11 +63,20 @@ static memory_t free_memory(void)
     };
 }
 
-static void sample_minimum(memory_t *minimum)
+// Only the capture task updates these counters.
+static memory_t minimum;
+
+static void sample_minimum(void)
 {
     memory_t now = free_memory();
-    if (now.internal < minimum->internal) minimum->internal = now.internal;
-    if (now.psram < minimum->psram) minimum->psram = now.psram;
+    if (now.internal < minimum.internal) minimum.internal = now.internal;
+    if (now.psram < minimum.psram) minimum.psram = now.psram;
+}
+
+bool available_bytes(uint64_t *room)
+{
+    sample_minimum();
+    return esp_vfs_fat_info(TF_ROOT, NULL, room) == ESP_OK;
 }
 
 typedef enum { READY, REMOUNT, HALT } next_t;
@@ -60,7 +88,8 @@ static next_t capture(bool video)
         ESP_LOGE(TAG, "cannot read free space or card full");
         return REMOUNT;
     }
-    memory_t before = free_memory(), minimum = before;
+    memory_t before = free_memory();
+    minimum = before;
     mov_sample_t *index = NULL;
     if (video) {
         index = heap_caps_calloc(MAX_FRAMES, sizeof *index, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -75,46 +104,16 @@ static next_t capture(bool video)
         return HALT;
     }
     int64_t lit_us = rec_time_us();
-    bool started = esp_camera_init(&cam) == ESP_OK;
-    sample_minimum(&minimum);
+    camera_config_t config = cam;
+    config.jpeg_buffer_size = 128 * 1024; // headroom for high-detail VGA frames in PSRAM
+    bool started = esp_camera_init(&config) == ESP_OK;
+    sample_minimum();
     recorder_t r = {0};
-    rec_result_t result = started ? REC_OK : REC_ERROR;
-    const uint32_t seed = esp_random();
-    int64_t first_us = 0;
-    while (result == REC_OK && (!video || mode == CAM_VIDEO)) {
-        int64_t tick = rec_time_us();
-        if (r.frames >= MAX_FRAMES || (r.frames && tick - first_us >= MAX_MS * 1000LL)) {
-            result = REC_LIMIT;
-            break;
-        }
-        camera_fb_t *fb = esp_camera_fb_get();
-        if (!fb) {
-            result = REC_ERROR;
-            break;
-        }
-        // A stop click during a blocking grab must not enqueue another frame.
-        if (video && mode != CAM_VIDEO) {
-            esp_camera_fb_return(fb);
-            break;
-        }
-        int64_t stamp = (int64_t)fb->timestamp.tv_sec * 1000000 + fb->timestamp.tv_usec;
-        if (!r.frames) first_us = stamp;
-        if (fb->format != PIXFORMAT_JPEG || fb->width != 640 || fb->height != 480 ||
-            stamp < first_us || esp_vfs_fat_info(TF_ROOT, NULL, &room) != ESP_OK) {
-            result = REC_ERROR;
-        } else {
-            result = rec_append(&r, index, seed, fb->buf, fb->len,
-                                (uint32_t)((stamp - first_us) / 1000), room);
-        }
-        sample_minimum(&minimum);
-        esp_camera_fb_return(fb);
-        if (!video || result != REC_OK) break;
-        // Pace the single buffer. A slow card lowers the frame rate.
-        while (mode == CAM_VIDEO && rec_time_us() - tick < 100000)
-            vTaskDelay(pdMS_TO_TICKS(10));
-    }
-    uint32_t ms = r.frames ? (uint32_t)((rec_time_us() - first_us) / 1000) : 0;
-    if (r.frames && !ms) ms = 1;
+    clip_t clip = { .result = REC_ERROR };
+    if (started) clip = collect_frames(&r, index, esp_random());
+    sample_minimum();
+    rec_result_t result = clip.result;
+    uint32_t ms = clip.duration_ms;
     bool stopped = !started || esp_camera_deinit() == ESP_OK;
     bool saved = rec_close(&r, stopped && result != REC_ERROR, ms);
     free(index);

@@ -23,6 +23,12 @@
 | 录像中断 | 分别测试程序工具栏「停止」、模拟拔盘、过流、余量耗尽。每次恢复预设后再试下一项。检查红灯熄灭、无成功录像记录、已写入的模拟容量不会返还 |
 | 项目恢复 | 正常保存照片和录像，导出项目 JSON，重新导入后核对计数、文件名、介质和剩余容量。确认相机记录中没有真实媒体内容 |
 
+### Sense 参考固件
+
+- `bash tests/test-sense.sh` 直接编译生产 C 代码，检查按键边界、模拟取帧超时与停录竞争、容量余量、文件碰撞、短写、同步、封口、改名失败和临时文件恢复。用 FFmpeg 检查合成 MOV 的变帧时间戳、解码和索引上限。
+- `bash tests/tf_mac/run.sh` 在 macOS 上用 AVFoundation 解码同一封装器生成的合成视频。GitHub Actions 分开运行此项、主机测试、浏览器模拟及 ESP-IDF 5.5.2 双工程构建。
+- 下载对应的 `xiao-tf-camera-esp32s3` 或 `xiao-usb-camera-esp32s3` 构建产物。按 [TF 实机验收](../examples/xiao_tf_camera/README.md)或 [USB 台架流程](XIAO_CAMERA.md)核对实物，单独记录实际帧率、写入停顿和温升。
+
 ### 双屏实时镜像
 
 - 运行 `node --test tests/glasses-{stream,mirror}.test.mjs`（Bash）与 `(cd tools/wokwi-screen && python3 -B -m unittest -v test_bridge.py)`。覆盖像素编码、显存、断线、串口等待、通道回执、计时、复位和模拟串口。后者使用测试替身，不连接 Wokwi。

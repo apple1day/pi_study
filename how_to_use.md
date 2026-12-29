@@ -47,6 +47,10 @@ py -3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 这两种方式都使用 XIAO ESP32-S3 Sense，首次打开默认 TF 卡。离线版不含独立的 UNO 双屏和投屏实验。切换电脑、浏览器或打开方式前，先用「导出项目」备份 JSON，草稿不会随单个 HTML 一起转移。
 
+### 使用 Sense 板载 TF 卡实拍
+
+在「主板与实机」查看 TF 构建命令，按 [TF 固件说明](examples/xiao_tf_camera/README.md)单独烧录开发板。先核对 GPIO4 的外露红灯并征得拍摄同意。板上单击保存 JPG，长按 2 秒录像，再按一次保存静音 MOV。待机按 BOOT，确认串口显示 `unmounted` 后再取卡。浏览器里的「运行」不会烧录或控制这块板。
+
 <a id="local-camera"></a>
 ### 用电脑摄像头拍摄并写入 U 盘
 

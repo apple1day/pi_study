@@ -43,6 +43,17 @@ test('one camera lesson defaults to TF and offers independent TF and USB circuit
   }
 });
 
+test('hardware guide selects the matching standalone ESP-IDF project',()=>{
+  const tf=boardGuideMarkdown({project:glassesProject('sd')});
+  const usb=boardGuideMarkdown({project:glassesProject('usb')});
+  assert.match(tf,/cd examples\/xiao_tf_camera\nidf.py set-target esp32s3/);
+  assert.match(tf,/FAT32.*静音 MOV/);
+  assert.match(tf,/不会格式化/);
+  assert.doesNotMatch(tf,/xiao_usb_camera/);
+  assert.match(usb,/cd examples\/xiao_usb_camera/);
+  assert.doesNotMatch(usb,/xiao_tf_camera/);
+});
+
 test('Sense board, dedicated USB nets, protected power and current hardware export',()=>lab(({p,c,state})=>{
   assert.match(boardDrawingSVG(p.board),/XIAO ESP32-S3 Sense/);
   assert.equal(c.evaluate().fault,false);
