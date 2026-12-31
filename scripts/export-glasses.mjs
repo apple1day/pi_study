@@ -65,13 +65,14 @@ execFileSync(process.execPath, [
 ], {stdio:'inherit'});
 
 // Standalone DP display experiment. Keep the USB-C kit independent of the UNO.
-const bbModules = ['stream', 'birdbath-model', 'birdbath-demo', 'birdbath-diagram', 'birdbath'];
+const bbModules = ['stream', 'birdbath-model', 'birdbath-demo', 'birdbath-diagram', 'birdbath-probe', 'birdbath-bench', 'birdbath-assembly', 'birdbath-kit', 'birdbath-log', 'birdbath'];
 const bbBody = bbModules.map(name => read(name + '.js')
   .replace(/^import .*;\s*$/gm, '').replace(/^export /gm, '')).join('\n');
 const bbScript = '(()=>{\n"use strict";\n' + bbBody + '\n})();';
 new Script(bbScript);
 const bbPage = read('birdbath.html')
   .replace('<link rel="stylesheet" href="./birdbath.css">', () => '<style>' + read('birdbath.css') + '</style>')
+  .replace(/<link rel="stylesheet" href="\.\/(birdbath-[a-z]+\.css)">/g, (_, file) => '<style>' + read(file) + '</style>')
   .replace('<script type="module" src="./birdbath.js"></script>', () => '<script>\n' + bbScript + '\n</script>')
   .replace(/src="\.\/([\w-]+\.svg)"/g, (_, name) =>
     'src="data:image/svg+xml;base64,' + Buffer.from(read(name)).toString('base64') + '"')

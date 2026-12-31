@@ -7,6 +7,10 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./birdbath.css">
   <title>双目投屏眼镜 · Pi Lab</title>
+  <link rel="stylesheet" href="./birdbath-bench.css">
+  <link rel="stylesheet" href="./birdbath-assembly.css">
+  <link rel="stylesheet" href="./birdbath-kit.css">
+  <link rel="stylesheet" href="./birdbath-log.css">
 </head>
 <body>
 <header><nav class="wrap">
@@ -23,7 +27,18 @@
     </div>
     <button id="reset"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg>恢复默认</button>
   </div>
-  <div class="work">
+  <div class="bb-tabs" role="navigation" aria-label="显示实验">
+    <a href="#preview"><span>01</span>双目预览</a>
+    <a href="#hardware"><span>02</span>硬件调试</a>
+    <a href="#assembly"><span>03</span>装配眼位</a>
+    <a href="#procure"><span>04</span>采购清单</a>
+    <a href="#records"><span>05</span>实测记录</a>
+  </div>
+  <div id="hardware" hidden></div>
+  <div id="assembly" hidden></div>
+  <div id="procure" hidden></div>
+  <div id="records" hidden></div>
+  <div id="preview" class="work">
     <section class="preview" aria-label="画面预览">
       <div id="stage">
         <div class="viewbar">
@@ -130,18 +145,20 @@
       </details>
     </section>
   </div>
-  <footer>仅作教学仿真 · 视频只在当前页面处理，不录音、不上传、不保存。</footer>
+  <footer>功能仿真 · 视频只在当前页面处理。报价及手填实测记录仅存于本机浏览器。</footer>
 </main>
 <dialog id="guide">
   <form method="dialog"><h2>怎样做这个实验</h2><button aria-label="关闭">关闭</button></form>
+  <h3>从选型到台架测试</h3>
+  <p>先在「采购清单」核对套件，再到「硬件调试」点 01–08 查看检测方法。故障会联动双目预览。「装配眼位」用图纸尺寸比较光轴和眼位。每次只更换一个变量，到「实测记录」填写读数。恢复默认只重置预览和链路，不清除采购及实测记录。</p>
   <h3>先看同一画面如何到达双眼</h3>
   <p>在横屏影片、手机竖屏和校准图之间切换。模拟手机只决定接口能力，预览内容单独选择。也可播放本地视频，或在桌面浏览器授权共享另一个窗口。网页不会直接读取手机的 USB-C 信号。</p>
   <h3>再试三种故障</h3>
   <p>换成仅充电线，检查驱动板是否有电。恢复后断开右侧排线，再对比只移除右侧光学模组。把供电上限改为 500 mA，逐步调低亮度，观察预算何时足够。</p>
   <h3>怎么看这些数字</h3>
   <p>佩戴视野用街景叠加一张虚拟画面。等效对角线 = 2 × 对比距离 × tan(对角视场角 ÷ 2)。距离改变时等效尺寸随之变化，张角保持不变。该视图不预测真实佩戴感受。</p>
-  <p>2D 镜像只传一路 RGB888 数据，带宽不含消隐和链路编码。每秒绘制帧数统计可见页面提交的新画面，一对算一帧。预览按比例缩放，不代表面板的真实刷新率或延迟。</p>
-  <p>以 5 V 输入估算，驱动板待机 0.5 W，工作 1.15 W，每块已接面板为 0.2 W 加亮度比例乘 0.65 W。超预算时模型关断。各值仅用于比较，不是硬件实测。</p>
+  <p>2D 镜像只传一路 RGB888 数据，预览仅列有效像素数据率，硬件调试另计消隐余量和链路编码。每秒绘制帧数统计可见页面提交的新画面，一对算一帧。预览按比例缩放，不代表面板的真实刷新率或延迟。</p>
+  <p>默认用 5 V 估算，驱动板待机 0.5 W，工作 1.15 W，每块已接面板为 0.2 W 加亮度比例乘 0.65 W。超预算时模型关断。各值仅用于比较，不是硬件实测。</p>
 </dialog>
 <script type="module" src="./birdbath.js"></script>
 </body>

@@ -1,3 +1,7 @@
+import { mountBench } from './birdbath-bench.js';
+import { mountKit } from './birdbath-kit.js';
+import { mountAssembly } from './birdbath-assembly.js';
+import { mountLog } from './birdbath-log.js';
 import { defaults, evaluate, fitFrame } from './birdbath-model.js';
 import { renderWiring, renderOptics } from './birdbath-diagram.js';
 import { drawDemo } from './birdbath-demo.js';
@@ -14,7 +18,7 @@ const demo = document.createElement('canvas');
 const meter = new FrameMeter();
 const configs = ['source','cable','limit','hz','brightness','distance','fov','ambient'];
 const parts = {cable:'USB-C 线', board:'驱动板', left:'左排线', right:'右排线', opticsL:'左光学组', opticsR:'右光学组'};
-const modes = [...document.querySelectorAll('[data-mode]')];
+const modes = [...document.querySelectorAll('#preview [data-mode]')];
 let config = {...defaults}, state = evaluate(config);
 let lastCable = 'video';
 let wearing = false, section = false, paused = false, mode = 'film';
@@ -81,7 +85,7 @@ function draw(force = false) {
 
 function tick(t) {
   requestAnimationFrame(tick);
-  if (document.hidden || paused || !mode || (!state.litL && !state.litR) || mode === 'grid') return;
+  if (document.hidden || el('preview').hidden || paused || !mode || (!state.litL && !state.litR) || mode === 'grid') return;
   if (previous) elapsed += t - previous;
   previous = t;
   if (t < next - 0.6) return;
@@ -180,7 +184,7 @@ async function playMedia(file) {
 function inspect() {
   const s = state;
   const checks = [
-    ['供电', s.powered, s.powered ? '5 V' : s.plugged ? '超出预算' : '无输入'],
+    ['供电', s.powered, s.powered ? s.vin.toFixed(2)+' V' : s.ccOK ? (s.currentOK?'欠压':'超出预算') : '无输入'],
     ['DP Alt Mode', s.powered && s.dp, s.powered && s.dp ? '已进入' : '未进入'],
     ['驱动板时序', s.signal, s.signal ? '1080p · ' + s.hz + ' Hz' : !s.board ? '未安装' : '未锁定'],
     ...['L','R'].map(side => [(side === 'L' ? '左' : '右') + '眼 Micro-OLED', s['lit'+side],
@@ -260,6 +264,7 @@ function render() {
   text('opticalNote', '相当于在 ' + s.distance + ' 米外看宽 ' + s.width.toFixed(2) + ' 米的屏幕。' +
     (s.fov === 43 ? '43° 为参考模组参数。' : '已切换到假设视场角。'));
   inspect();
+  updateActive();
   previous = 0;
   resetMeter();
   draw(true);
@@ -327,6 +332,7 @@ el('share').onclick = () => playMedia(null);
 el('stop').onclick = () => stop();
 el('reset').onclick = () => {
   config = {...defaults};
+  bench.reset();
   lastCable = 'video';
   wearing = section = false;
   selectDemo('film');
@@ -334,5 +340,47 @@ el('reset').onclick = () => {
 el('help').onclick = () => el('guide').showModal();
 document.addEventListener('visibilitychange', () => { previous = 0; resetMeter(); });
 window.addEventListener('pagehide', () => { if (media) stop(); });
+const tabs=[...document.querySelectorAll('.bb-tabs a')];
+let current='preview';
+const assembly=mountAssembly(el('assembly'));
+const quote=mountKit(el('procure'));
+const logbook=mountLog(el('records'));
+const bench=mountBench(el('hardware'),defaults,changes=>{
+  Object.assign(config,changes);
+  if (config.cable!=='off') lastCable=config.cable;
+  render();
+}, switchView);
+function updateActive(){
+  if (current==='hardware') bench(state);
+  if (current==='assembly') assembly(state);
+  if (current==='procure') quote(state);
+  if (current==='records') logbook(state,bench.point());
+}
+function switchView(key) {
+  if(!tabs.some(t=>t.hash.slice(1)===key)) key='preview';
+  if(current==='preview' && key!=='preview' && media) {
+    endMedia();
+    mode='film'; demo.width=960; demo.height=540;
+    message='已关闭外部画面。返回预览后如需继续，请重新选择。';
+  }
+  current=key;
+  for(const tab of tabs){
+    const active=tab.hash.slice(1)===key;
+    el(tab.hash.slice(1)).hidden=!active;
+    if(active) {
+      tab.setAttribute('aria-current','page');
+      const nav=tab.parentElement;
+      if(nav.scrollWidth>nav.clientWidth) nav.scrollLeft=tab.offsetLeft-nav.offsetLeft-(nav.clientWidth-tab.offsetWidth)/2;
+    }
+    else tab.removeAttribute('aria-current');
+  }
+  if(location.hash.slice(1)!==key && (key!=='preview'||location.hash)) history.pushState(null,'','#'+key);
+  if(key==='preview') render();
+  else updateActive();
+  window.scrollTo(0,0);
+}
+for(const t of tabs)t.onclick=e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();switchView(t.hash.slice(1));}};
+window.addEventListener('hashchange',()=>switchView(location.hash.slice(1)));
 selectDemo('film');
+switchView(location.hash.slice(1)||'preview');
 requestAnimationFrame(tick);
