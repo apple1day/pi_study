@@ -2,6 +2,8 @@
 
 ## 未发布
 
+- 新增[双目投屏眼镜](how_to_use.md#birdbath)实验。可比较 USB-C 供电和 DP 视频、双路 Micro-OLED 与 Birdbath 光路，拆装排线与光学组，播放本地视频或授权共享窗口。支持离线打包。
+
 - 第 24 课增加 [XIAO ESP32-S3 Sense TF 实机固件](examples/xiao_tf_camera/README.md)，使用板载卡槽保存 JPG 和静音 MOV，支持容量检查、周期同步、卸载重试和性能日志。原 USB 工程保留，共用快门逻辑。
 - 主板实机说明按存储方案提供构建命令。回归测试覆盖写入故障、取帧超时、MOV 解码和两套固件的交叉编译。
 

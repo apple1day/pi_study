@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 354" width="1000" height="354">
+  <defs>
+    <linearGradient id="titanium" x2=".24" y2="1">
+      <stop stop-color="#5c717e"/><stop offset=".03" stop-color="#263845"/>
+      <stop offset=".15" stop-color="#0e1b26"/><stop offset=".47" stop-color="#283945"/>
+      <stop offset=".73" stop-color="#0c1924"/><stop offset=".96" stop-color="#060f1b"/>
+      <stop offset="1" stop-color="#60737a"/>
+    </linearGradient>
+    <linearGradient id="bezel" x2=".08" y2="1">
+      <stop stop-color="#060a11"/><stop offset=".45" stop-color="#182a3a"/><stop offset="1" stop-color="#364851"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".95" y2=".45">
+      <stop stop-color="#24526a"/><stop offset=".08" stop-color="#133044"/>
+      <stop offset=".37" stop-color="#071526"/><stop offset=".71" stop-color="#07101d"/>
+      <stop offset=".96" stop-color="#183344"/><stop offset="1" stop-color="#24495b"/>
+    </linearGradient>
+    <linearGradient id="edge" x2=".8" y2=".45">
+      <stop stop-color="#718d99"/><stop offset=".28" stop-color="#b8c7c7"/><stop offset=".6" stop-color="#465660"/><stop offset="1" stop-color="#263441"/>
+    </linearGradient>
+    <linearGradient id="hinge">
+      <stop stop-color="#141d23"/><stop offset=".2" stop-color="#556973"/><stop offset=".32" stop-color="#172632"/>
+      <stop offset=".78" stop-color="#070d16"/><stop offset="1" stop-color="#43545c"/>
+    </linearGradient>
+    <linearGradient id="shine" x2=".89" y2=".45">
+      <stop stop-color="#b2e4ef" stop-opacity=".08"/><stop offset=".33" stop-color="#c0edff" stop-opacity=".015"/>
+      <stop offset=".335" stop-color="#b2e4ef" stop-opacity=".07"/><stop offset=".46" stop-color="#e4f5fd" stop-opacity=".025"/>
+      <stop offset=".48" stop-color="#c3d8f2" stop-opacity="0"/><stop offset=".8" stop-color="#e3ffff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#91d7fb" stop-opacity=".1"/>
+    </linearGradient>
+    <path id="front" d="M30 72 Q30 47 60 42 Q234 19 408 39 Q468 46 482 70 Q492 91 486 141 L451 261 Q428 320 367 323 Q209 331 122 311 Q72 300 61 245 L42 159 L30 149Z"/>
+    <path id="rim" d="M61 83 Q63 60 90 57 Q242 42 405 56 Q463 60 464 101 L459 155 L433 254 Q418 303 366 305 Q245 314 132 295 Q94 287 84 240 L65 151Z"/>
+    <path id="lens" d="M71 86 Q74 68 98 65 Q250 51 401 64 Q453 68 454 106 L449 153 L424 250 Q412 293 366 296 Q240 304 134 286 Q101 279 94 236 L75 148Z"/>
+    <g id="half">
+      <!-- folded arms, soft nose pad and spring hinge behind the frame -->
+      <path d="M25 90 Q23 44 71 26 L216 10 Q246 9 245 32 L134 76Z" fill="url(#titanium)" stroke="#586973"/>
+      <path d="M46 50 Q61 34 86 32 L214 17" stroke="#a3b2b8" opacity=".55" fill="none"/>
+      <path d="M484 160 Q479 180 483 209 Q486 237 470 247 Q450 251 455 216 L466 166Z" fill="#8eabb5" fill-opacity=".37" stroke="#698495"/>
+      <path d="M468 213 Q465 229 470 237" stroke="#c5dee6" stroke-opacity=".65" stroke-width="2" fill="none"/>
+      <use href="#front" transform="translate(0 5)" fill="#030811" stroke="#485964"/>
+      <use href="#front" fill="url(#titanium)" stroke="url(#edge)" stroke-width="1.8"/>
+      <use href="#rim" fill="url(#bezel)" stroke="#070d13" stroke-width="3"/>
+      <use href="#lens" fill="url(#glass)" stroke="#708491" stroke-opacity=".54"/>
+      <path d="M78 95 Q77 72 109 70 Q255 58 394 69 Q431 73 439 85" stroke="#9bdbea" stroke-width="2" stroke-opacity=".27" fill="none"/>
+      <path d="M94 230 Q103 270 128 277 Q232 296 371 288" stroke="#63abbc" stroke-opacity=".21" fill="none"/>
+      <rect x="18" y="71" width="24" height="73" rx="9" fill="url(#hinge)" stroke="#53616b"/>
+      <rect x="37" y="73" width="25" height="66" rx="5" fill="url(#titanium)" stroke="#0b1219"/>
+      <path d="M41 81h16m-16 3h16m-16 3h16" stroke="#52626c"/>
+      <circle cx="50" cy="122" r="4.3" fill="#070d13" stroke="#5a737f"/>
+      <path d="M48 122h4" stroke="#56646f"/>
+      <path d="M80 47 Q226 27 388 42" fill="none" stroke="#b0bcc4" stroke-opacity=".3"/>
+      <path d="M122 305 Q245 328 370 316" fill="none" stroke="#647e8d" stroke-opacity=".38"/>
+      <rect x="183" y="42" width="158" height="7" rx="3.5" fill="#070d18" stroke="#394c59"/>
+      <rect x="186" y="43.4" width="152" height="2" rx="1" fill="#6b8090" fill-opacity=".4"/>
+      <use href="#lens" fill="url(#shine)"/>
+    </g>
+  </defs>
+  <use href="#half"/>
+  <use href="#half" transform="translate(1000 0) scale(-1 1)"/>
+  <path d="M432 43 Q500 54 568 43 Q536 53 531 95 L532 164 Q500 142 468 164 L469 95 Q464 53 432 43Z" fill="url(#titanium)"/>
+  <path d="M451 46 Q500 53 549 46" fill="none" stroke="#a5b5b9" stroke-width="1.8"/>
+  <path d="M464 181 Q500 147 536 181 L531 135 Q500 113 469 135Z" fill="url(#bezel)" stroke="#0c141b"/>
+  <path d="M467 161 Q500 133 533 161" fill="none" stroke="#73858c" stroke-opacity=".55" stroke-width="2"/>
+  <path d="M478 77h44M478 81h44M478 85h44" stroke="#0a1016" stroke-width="2"/>
+  <text x="500" y="114" text-anchor="middle" font-family="Georgia,serif" font-size="24" fill="#a5bbc4">π</text>
+</svg>

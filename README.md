@@ -6,6 +6,14 @@
 
 仓库：[apple1day/pi_study](https://github.com/apple1day/pi_study)。界面、课程与模拟实现为本项目编写；本项目不是 Wokwi 或 Raspberry Pi 官方产品。
 
+## 双目投屏眼镜 · USB-C 直连
+
+运行 `npm run serve`，从左侧进入 **[双目投屏眼镜](http://localhost:8000/glasses/birdbath.html)**。也可以运行 `npm run export:glasses` 后双击 `build/glasses/Pi-Lab-Birdbath.html`，无需联网。
+
+先看横屏影片和手机竖屏，再切换「佩戴视野」。在接线图里拔下右排线，右侧 Micro-OLED 熄灭。装回排线，再移除右侧 Birdbath，右屏仍然亮着，右眼却看不到图像。支持本地静音视频和授权窗口预览。
+
+这是独立的 DP 驱动板功能模型，保留原有 UNO 与眼镜相机实验。手机接口、供电、光学和时序均为模拟参数。详见[操作与故障对照](how_to_use.md#birdbath)和[估算依据](docs/SIMULATION_LIMITS.md#birdbath)。
+
 ## 眼镜相机 · 原第 24、25 课已合并
 
 **[电脑实拍](http://localhost:8000/?lesson=glasses-video&mode=local)**　启动本地服务后用桌面 Chrome 或 Edge 打开。先选择 U 盘中的文件夹并允许读写，再开启摄像头。单击拍 JPG，长按 2 秒开始静音录像，再按停止。网页会在本机写入文件，支持预览和手动下载。详见[实拍操作](how_to_use.md#local-camera)。

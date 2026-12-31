@@ -59,7 +59,7 @@ await import(urls.get('app.js'));
 
 const html = read('index.html')
   .replace(/<title>.*?<\/title>/, '<title>Pi Lab · 第 24 课 · 眼镜相机离线实验台</title>')
-  .replace(/<a class="glasses-link"[^>]*>[\s\S]*?<\/a>/, '')
+  .replace(/<a class="glasses-link"[^>]*>[\s\S]*?<\/a>/g, '')
   .replace('href="./"', 'href="#workspaceMain"')
   .replace(/href="\.\/([\w-]+\.svg)(?:\?[^"]*)?"/g, (_, name) => {
     if (!files.has(name)) throw Error('Unknown diagram: ' + name);

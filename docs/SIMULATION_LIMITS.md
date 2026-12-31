@@ -14,6 +14,17 @@ Pi Lab 面向 Raspberry Pi 4 Model B / Raspberry Pi 5 的 **40 针 GPIO 与常�
 
 拍摄记录中的 JPG / AVI 是模拟条目。按每张 0.45 MB、每秒录像 0.45 MB 扣减空间，电量按教学参数变化。模拟模式不访问电脑摄像头或物理 U 盘。单独的[电脑实拍](../how_to_use.md#local-camera)仅在用户开启后访问摄像头，按授权写入实际目录，不能用来推算 Sense 实机画质与速度。镜架布局用于比较位置和走线，不能据此确定装配公差、实测帧率、温升和续航。[TF 实机固件](../examples/xiao_tf_camera/README.md)保存 JPG 和静音 MOV，USB 台架固件保存 JPG 和裸 MJPEG（.MJP）。两者都需单独编译和烧录。
 
+<a id="birdbath"></a>
+
+### 双目投屏眼镜 · 单路 2D 镜像
+
+[模型](../dist/glasses/birdbath-model.js)以 [Jeke Display 双目套件](https://www.jekedisplay.com/Binocular-Birdbath-Optical-Module-AR-Glasses-Module-p.html)的公开规格为参考。两个 0.49 英寸 Micro-OLED，每眼标称 1920 × 1080，对角视场角 43°，2D 同屏最高 90 Hz。此处不认定其他商品型号、针脚、排线或电源参数相同。
+
+- **连接**　参考 [VESA USB-C 显示说明](https://www.displayport.org/faq/)与 [iPhone 14 技术规格](https://support.apple.com/zh-cn/111850)。接口、线缆、板卡、预算和时序共同决定是否出图。单根线直连模型不含 Lightning 转换器、核验 EDID、USB PD 报文、链路训练或 MIPI 波形。左右排线和光路可分别中断。图上拆装是故障注入，不能当成实机带电插拔步骤。
+- **画面**　每帧按原比例缩放到 960 × 540 预览缓冲，接线图面板预览为 160 × 90。2D 同屏在板内复制，输入有效数据为 1920 × 1080 × 24 × Hz，未加消隐与协议开销。浏览器 FPS 用最近两秒提交的画面计数，一对计一次。静态校准图不测速，页面隐藏后重置采样。视频只在本页处理。停止、切换演示、双侧失去可见画面或离开页面时释放媒体。
+- **供电**　5 V 假设下，板卡待机取 0.5 W，工作取 1.15 W，每个接通的面板再加 0.2 W + 0.65 W × 亮度比例。输入电流需求向上取整到 mA。超出上限则模型关断，保留需求读数。可选 300、500、900、1500 mA 为实验预算，不推断真实端口能力，未计温升、启动浪涌、画面内容变化或线损。
+- **光学**　[Ansys 的 Birdbath 剖面说明](https://optics.synopsys.com/hc/en-us/articles/42661797483155-Birdbath-architecture-for-augmented-reality-AR-system-part-1-System-setup-optimization-and-human-vision-simulation)用于核对分光片反射、曲面镜反射和回程透射。等效对角线为 `2 × 对比距离 × tan(对角 FOV / 2)`，再除以 0.0254 得英寸。预览相对固定 60° 对角参考窗口缩放。调节距离不改变张角，改变 FOV 表示更换假设光学设计。未标定真实瞳距、眼盒、焦距、透过率、畸变、清晰度、立体融合或光学安全。
+
 ### 智能眼镜电路 · UNO 双屏与投屏
 
 [独立投屏页](../dist/glasses/mirror.js) 仅在用户授权后接收本机屏幕视频轨。输入以浏览器的新帧回调为准，输出以两片模拟显存均收到像素且两次画布提交都已返回为准。最近两秒的速率与前十秒完成数除以十单独显示。没有测量系统合成、屏幕扫描、透镜显示或 USB-C 视频带宽。

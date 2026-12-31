@@ -9,7 +9,7 @@ button:hover:not(:disabled),button[aria-pressed=true]{background:#d9f8ea;color:#
 button:disabled{cursor:default;opacity:.42}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #34c792}
 header,header a,.toolbar,.filebar,.tabbar,#inputs,.pot-row,#wiring,.signal,.cells,.buses,.host-tools,.netbar,.paint{display:flex;align-items:center;gap:8px}
-header{background:var(--dark);color:white;min-height:64px;padding:10px 20px;gap:12px}
+header{background:var(--dark);color:white;min-height:64px;padding:10px 20px;gap:12px;flex-wrap:wrap}
 header a{font-size:22px;letter-spacing:-.5px;color:white;font-weight:700;text-decoration:none;margin-right:10px}
 header b{display:grid;place-items:center;background:#15835f;border-radius:9px;width:36px;height:36px;font:31px/1 Georgia}
 h1{font-size:17px;padding-left:20px;border-left:1px solid #426054;margin-right:auto}

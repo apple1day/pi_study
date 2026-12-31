@@ -25,6 +25,7 @@ const html = read('index.html')
   .replace(/<link rel="stylesheet"[^>]+>/, () => '<style>' + read('lab.css') + '</style>')
   .replace(/<script type="module"[^>]+><\/script>/, () => '<script>\n' + script + '\n</script>')
   .replace('href="../?lesson=glasses-photo"', 'href="./Pi-Lab-Camera.html"')
+  .replace('href="./birdbath.html"', 'href="./Pi-Lab-Birdbath.html"')
   .replace('href="./mirror.html"', 'href="./Pi-Lab-Mirror.html"')
   .replace('href="../" title="返回实验台"', 'href="https://github.com/apple1day/pi_study/tree/main/dist/glasses" target="_blank" rel="noopener" title="查看仓库"');
 if (!html.includes(script) || html.includes('rel="stylesheet"')) throw Error('Offline bundle is incomplete');
@@ -62,3 +63,22 @@ execFileSync(process.execPath, [
   fileURLToPath(new URL('./export-camera.mjs', import.meta.url)),
   fileURLToPath(new URL('Pi-Lab-Camera.html', out))
 ], {stdio:'inherit'});
+
+// Standalone DP display experiment. Keep the USB-C kit independent of the UNO.
+const bbModules = ['stream', 'birdbath-model', 'birdbath-demo', 'birdbath-diagram', 'birdbath'];
+const bbBody = bbModules.map(name => read(name + '.js')
+  .replace(/^import .*;\s*$/gm, '').replace(/^export /gm, '')).join('\n');
+const bbScript = '(()=>{\n"use strict";\n' + bbBody + '\n})();';
+new Script(bbScript);
+const bbPage = read('birdbath.html')
+  .replace('<link rel="stylesheet" href="./birdbath.css">', () => '<style>' + read('birdbath.css') + '</style>')
+  .replace('<script type="module" src="./birdbath.js"></script>', () => '<script>\n' + bbScript + '\n</script>')
+  .replace(/src="\.\/([\w-]+\.svg)"/g, (_, name) =>
+    'src="data:image/svg+xml;base64,' + Buffer.from(read(name)).toString('base64') + '"')
+  .replace('href="../"', 'href="https://github.com/apple1day/pi_study" target="_blank" rel="noopener"')
+  .replace(/<a href="\.\/mirror.html"[^>]*>.*?<\/a>/, '<span class="back">离线版</span>');
+if (/<\/script/i.test(bbScript) || !bbPage.includes(bbScript) || /(?:src|href)="\.\.?\//.test(bbPage)) {
+  throw Error('Review Birdbath offline assets');
+}
+writeFileSync(new URL('Pi-Lab-Birdbath.html', out), bbPage);
+console.log('Built build/glasses/Pi-Lab-Birdbath.html');
