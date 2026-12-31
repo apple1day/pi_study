@@ -27,6 +27,15 @@ const html = (a,b) => insert('index.html',a,b);
 html('href="./" aria-label="Pi Lab 首页"', 'href="/" aria-label="Pi Lab 首页"');
 html('href="./glasses/"','href="/"');
 html('智能眼镜模拟器<span','返回 Pi Lab 工作台<span');
+// The Sites host serves only flat public paths. Keep modules external for CSP.
+html('href="./glasses/birdbath.html"', 'href="./birdbath.html"');
+for (const asset of ['birdbath.html','birdbath.css','birdbath.js','birdbath-model.js',
+    'birdbath-demo.js','birdbath-diagram.js','birdbath-frame.svg','stream.js','scenery.svg']) {
+  assert(!(asset in files), 'Sites name collision: ' + asset);
+  files[asset] = readFileSync(new URL('glasses/' + asset, root), 'utf8');
+}
+insert('birdbath.html', 'href="../"', 'href="./"');
+insert('birdbath.html', 'href="./mirror.html" class="back">UNO 双屏实验', 'href="./" class="back">返回实验台');
 app('if ([CAMERA_ID', 'if (examples.has(requestedLesson)) stored.current=requestedLesson;\nif ([CAMERA_ID');
 app('onStop:reason=>{',"onStop:reason=>{if(reason!=='error')finishRun(reason==='completed'?'已完成':'已停止',reason==='completed'?'程序完成':'停止模拟');");
 app('function resetRuntime(announce=false){',"function resetRuntime(announce=false){finishRun('已停止','停止或重置模拟');");

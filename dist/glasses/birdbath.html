@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./birdbath.css">
+  <title>双目投屏眼镜 · Pi Lab</title>
+</head>
+<body>
+<header><nav class="wrap">
+  <a class="brand" href="../"><b>π</b> Pi Lab</a>
+  <span class="crumb">智能眼镜实验</span>
+  <a href="./mirror.html" class="back">UNO 双屏实验</a>
+  <button id="help">实验说明</button>
+</nav></header>
+<main class="wrap">
+  <div class="heading">
+    <div>
+      <h1>双目投屏眼镜</h1>
+      <p>USB-C 直连 · 双路 Micro-OLED · Birdbath 光学模组</p>
+    </div>
+    <button id="reset"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg>恢复默认</button>
+  </div>
+  <div class="work">
+    <section class="preview" aria-label="画面预览">
+      <div id="stage">
+        <div class="viewbar">
+          <div class="switch" aria-label="观察视角">
+            <button id="pair" aria-pressed="true">双目预览</button>
+            <button id="wear" aria-pressed="false">佩戴视野</button>
+          </div>
+          <div class="state" role="status"><i></i><span id="status"></span></div>
+        </div>
+        <div class="display">
+          <figure id="glasses">
+            <img src="./birdbath-frame.svg" alt="从佩戴者一侧观察左右光学窗口">
+            <canvas id="lensL" width="960" height="540" aria-label="左眼画面"></canvas>
+            <canvas id="lensR" width="960" height="540" aria-label="右眼画面"></canvas>
+          </figure>
+          <div id="pov" hidden>
+            <img id="city" src="./scenery.svg" alt="模拟透过镜片看街道">
+            <canvas id="image" width="960" height="540" aria-label="虚拟大屏叠加示意"></canvas>
+          </div>
+        </div>
+        <div class="eyes">
+          <span id="labelL"></span>
+          <span id="labelR"></span>
+        </div>
+        <div class="povTools" hidden>
+          <span id="povScale"></span>
+          <label>环境光 <input type="range" id="ambient" min="0" max="100" step="5"></label>
+        </div>
+        <div class="bar">
+          <div class="sources" aria-label="预览内容">
+            <button data-mode="film"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>横屏影片</button>
+            <button data-mode="phone"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 19h2"/></svg>手机竖屏</button>
+            <button data-mode="grid"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18M12 3v18"/></svg>校准图</button>
+          </div>
+          <button id="pause">暂停</button>
+          <button id="fileBtn">本地视频</button>
+          <input type="file" id="file" accept="video/*" hidden>
+          <button id="share"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="m9 11 3-3 3 3m-3-3v7m-5 6h10"/></svg>共享屏幕</button>
+          <button hidden id="stop">停止并清屏</button>
+        </div>
+      </div>
+      <div class="metrics">
+        <div><small>浏览器绘制</small><strong id="fps">—</strong> FPS</div>
+        <div><small>单路有效数据</small><strong id="rate">—</strong> Gbps</div>
+        <div><small>估算输入功耗</small><strong id="power">—</strong> W</div>
+        <div><small>等效屏幕对角线</small><strong id="inches">—</strong> 英寸</div>
+      </div>
+      <div id="note" role="status"></div>
+    </section>
+    <aside>
+      <h2>信号与供电</h2>
+      <label class="field">模拟信号源<select id="source">
+        <option value="phone">手机 · 支持 DP 输出</option>
+        <option value="mac">Mac · 支持 DP 输出</option>
+        <option value="usb">手机 · 仅 USB 数据</option>
+        <option value="lightning">iPhone 14 · Lightning</option>
+      </select></label>
+      <label class="field">连接线<select id="cable">
+        <option value="video">全功能 USB-C 视频线</option><option value="charge">仅充电线</option><option value="off">拔出线缆</option>
+      </select></label>
+      <div class="fields">
+        <label>5 V 供电上限<select id="limit">
+          <option value="300">300 mA</option><option value="500">500 mA</option><option value="900">900 mA</option><option value="1500">1500 mA</option>
+        </select></label>
+        <label>1080p 时序<select id="hz">
+          <option value="30">30 Hz</option><option value="60">60 Hz</option><option value="90">90 Hz</option><option value="120">120 Hz</option>
+        </select></label>
+      </div>
+      <div class="budget"><progress id="gauge" aria-label="供电预算使用比例" value="0" max="900"></progress><span id="demand"></span></div>
+      <h2 class="second">显示与光学</h2>
+      <label class="slider">面板亮度<output for="brightness" id="level"></output>
+        <input id="brightness" type="range" min="5" max="100" step="5">
+      </label>
+      <label class="slider">对角视场角<output for="fov" id="angle"></output>
+        <input id="fov" type="range" min="30" max="55" step="1">
+      </label>
+      <label class="slider">对比距离<output for="distance" id="dist"></output>
+        <input id="distance" type="range" min="1" max="6" step="0.5">
+      </label>
+      <p id="opticalNote"></p>
+    </aside>
+    <section class="bench">
+      <div class="benchTop">
+        <h2>元器件实验台</h2>
+        <div class="switch">
+          <button id="wiring" aria-pressed="true">接线图</button>
+          <button id="optics" aria-pressed="false">光路剖面</button>
+        </div>
+      </div>
+      <div class="inline"><p id="instructions"></p><div id="eyeSelect" class="switch" hidden>
+        <button id="leftEye" aria-pressed="true">左眼</button>
+        <button id="rightEye" aria-pressed="false">右眼</button>
+      </div></div>
+      <div id="diagram"></div>
+      <div id="parts" aria-label="拆装元器件"></div>
+    </section>
+    <section class="diagnose">
+      <h2>链路检查</h2>
+      <ol id="checks"></ol>
+      <details><summary>参考套件与模拟范围</summary>
+        <p>采用 0.49 英寸双目套件的 2D 模式，每眼 1920 × 1080，对角视场 43°，最高 90 Hz。两块屏幕显示同一画面，无需 MCU、独立电池或相机。</p>
+        <p>电流、亮度和环境光为假设值。视场角可调供比较，实物由光学结构决定。暂未模拟协议报文、真实光线追迹、畸变与双眼融合。</p>
+        <a href="https://www.jekedisplay.com/Binocular-Birdbath-Optical-Module-AR-Glasses-Module-p.html" target="_blank" rel="noopener noreferrer">查看参考模组规格 ↗</a>
+      </details>
+    </section>
+  </div>
+  <footer>仅作教学仿真 · 视频只在当前页面处理，不录音、不上传、不保存。</footer>
+</main>
+<dialog id="guide">
+  <form method="dialog"><h2>怎样做这个实验</h2><button aria-label="关闭">关闭</button></form>
+  <h3>先看同一画面如何到达双眼</h3>
+  <p>在横屏影片、手机竖屏和校准图之间切换。模拟手机只决定接口能力，预览内容单独选择。也可播放本地视频，或在桌面浏览器授权共享另一个窗口。网页不会直接读取手机的 USB-C 信号。</p>
+  <h3>再试三种故障</h3>
+  <p>换成仅充电线，检查驱动板是否有电。恢复后断开右侧排线，再对比只移除右侧光学模组。把供电上限改为 500 mA，逐步调低亮度，观察预算何时足够。</p>
+  <h3>怎么看这些数字</h3>
+  <p>佩戴视野用街景叠加一张虚拟画面。等效对角线 = 2 × 对比距离 × tan(对角视场角 ÷ 2)。距离改变时等效尺寸随之变化，张角保持不变。该视图不预测真实佩戴感受。</p>
+  <p>2D 镜像只传一路 RGB888 数据，带宽不含消隐和链路编码。每秒绘制帧数统计可见页面提交的新画面，一对算一帧。预览按比例缩放，不代表面板的真实刷新率或延迟。</p>
+  <p>以 5 V 输入估算，驱动板待机 0.5 W，工作 1.15 W，每块已接面板为 0.2 W 加亮度比例乘 0.65 W。超预算时模型关断。各值仅用于比较，不是硬件实测。</p>
+</dialog>
+<script type="module" src="./birdbath.js"></script>
+</body>
+</html>

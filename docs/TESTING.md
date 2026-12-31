@@ -2,6 +2,10 @@
 
 [返回首页](../README.md) · [开发说明](DEVELOPMENT.md) · [模型边界](SIMULATION_LIMITS.md)
 
+## 双目投屏实验
+
+`npm test` 覆盖双路排线及光学组 16 种组合、供电边界、时序、画面等比缩放与视场换算。安装 Playwright 和 Chromium 后运行 `npm run test:birdbath`，也可通过 `CHROMIUM_PATH` 指定浏览器。脚本先导出离线包，再用本机临时端口检查镜片像素、故障恢复、键盘操作、视场角、合成屏幕共享及清屏，最后在离线移动视口打开 HTML。系统共享选择器由画布视频流替代。
+
 ## 智能眼镜模拟器
 
 ### 第 24 课 · 单键拍照与录像
