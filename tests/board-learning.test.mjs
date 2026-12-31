@@ -25,10 +25,10 @@ const projectFor=board=>({
 
 test('both boards describe the same real 40-pin endpoints while their pin-function notes remain board-specific',()=>{
   const pi4=boardConnectionRows(projectFor('pi4b')),pi5=boardConnectionRows(projectFor('pi5'));
-  const wiring=rows=>rows.map(({id,endpoint,to,physical,bcm,kind})=>({id,endpoint,to,physical,bcm,kind}));
+  const wiring=rows=>rows.map(({id,endpoint,to,physical,num,kind})=>({id,endpoint,to,physical,num,kind}));
   assert.deepEqual(wiring(pi4),wiring(pi5));
   assert.deepEqual(pi5.map(row=>row.physical),[6,9,11,12]);
-  assert.equal(pi5.find(row=>row.physical===12).bcm,18);
+  assert.equal(pi5.find(row=>row.physical===12).num,18);
   assert.match(pi4.find(row=>row.physical===12).functions.join(' / '),/PWM0 通道 0/);
   assert.match(pi5.find(row=>row.physical===12).functions.join(' / '),/PWM0 通道 2/);
 });
@@ -44,7 +44,7 @@ test('connection rows contain only direct Pi wires and change immediately when a
   assert.ok(!boardConnectionRows(project).some(row=>row.physical===12));
   project.wires.push({id:'new_signal',from:'pi:35',to:'servo1:SIG'});
   const moved=boardConnectionRows(project).find(row=>row.id==='new_signal');
-  assert.equal(moved.physical,35);assert.equal(moved.bcm,19);assert.equal(moved.to,'servo1:SIG');
+  assert.equal(moved.physical,35);assert.equal(moved.num,19);assert.equal(moved.to,'servo1:SIG');
 });
 
 test('reversing a wire does not reverse or lose the Pi-side teaching identity',()=>{

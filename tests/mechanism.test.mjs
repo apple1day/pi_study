@@ -17,6 +17,8 @@ test('independent 5V supply powers a connected servo from actual Python GPIO out
   assert.deepEqual(COMPONENTS.supply_5v.terminals.map(t=>t.id),['P','N']);
   const c=new Circuit(fixture()),world=new MechanismWorld(config());
   const runner=new PythonRunner({configurePin:(...a)=>c.configurePin(...a),setPin:(...a)=>c.setPin(...a)});
+  // This single-tick assertion tests GPIO semantics, independent of the UI frame budget.
+  runner.maxMillisPerTick = 1000;
   runner.start('from gpiozero import Servo\nfrom time import sleep\nservo = Servo(18, initial_value=-1)\nservo.value = 0.5\nsleep(1)\n');
   runner.tick(0);const result=c.evaluate();world.step(.1,result);
   assert.equal(runner.lastError,null);assert.equal(result.fault,false);

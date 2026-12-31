@@ -48,7 +48,7 @@ test('object inputs are resolved from canonical PINS rather than forged BCM or p
   for (const pin of PINS) {
     const info=pinNumberingInfo(pin);
     assert.equal(info.physical,pin.physical);
-    assert.equal(info.bcm,pin.bcm);
+    assert.equal(info.bcm,pin.num);
     assert.equal(info.label,pin.label);
     assert.equal(info.kind,pin.kind);
   }

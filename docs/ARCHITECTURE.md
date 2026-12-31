@@ -12,7 +12,7 @@ Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python �
 | [`dist/styles.css`](../dist/styles.css) | 布局、响应式适配、代码和元件视觉样式 |
 | [`dist/vision-model.js`](../dist/vision-model.js) | 纯 RGBA 像素分析、配置校验和确定性合成演示；不读取相机或驱动 GPIO |
 | [`dist/vision-lab.js`](../dist/vision-lab.js) | 图片 / 摄像头生命周期、帧处理、调参、可视化与结果导出 |
-| [`dist/vision-lessons.js`](../dist/vision-lessons.js) | 第20–22课的相机设计、参数、步骤与边界，附加在原19课之后 |
+| [`dist/vision-lessons.js`](../dist/vision-lessons.js) | 第 26–28 课的相机设计、参数、步骤与边界，排在第 25 课之后 |
 | [`dist/app.js`](../dist/app.js) | 状态管理、DOM 交互、接线编辑、运行控制、项目导入导出和本地保存 |
 | [`dist/learning-storage.js`](../dist/learning-storage.js) | 课程存储结构校验与增量合并，保留其他标签页的课程和完成状态 |
 | [`dist/custom-projects.js`](../dist/custom-projects.js) | 独立设计列表的校验、创建、保存、复制、改名、最近打开记录、旧空白实验迁移与并发写入保护 |
@@ -30,14 +30,18 @@ Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python �
 | [`dist/rover-components.js`](../dist/rover-components.js) | `ROVER_COMPONENTS`；6V 电池、TB6612、直流电机和 HC-SR04 的端子、尺寸、默认属性 |
 | [`dist/simulator.js`](../dist/simulator.js) | `PINS`、`COMPONENTS`、`Circuit`；接线图求值、元件状态、电气诊断、I²C 部分行为 |
 | [`dist/python.js`](../dist/python.js) | `PythonRunner`、`PythonError`、`API_SUPPORTED`；解析 Python 教学子集并调度 callbacks |
+| [`dist/c-runner.js`](../dist/c-runner.js) | `CRunner`、`CError`、`C_SUBSET_HELP`；解析 C / C++ 教学子集（wiringPi 风格），与 Python 运行器共用同一 callback 接口 |
 | [`dist/lessons.js`](../dist/lessons.js) | `LESSONS`、`SOURCES`；课程目标、说明、可编辑代码、预接线项目和参考链接 |
-| [`dist/rover-lessons.js`](../dist/rover-lessons.js) | 保留三门原有小车课程；与基础八课、实用七课、导航一课组成原19课，再追加3个视觉实验 |
-| [`dist/navigation-lesson.js`](../dist/navigation-lesson.js) | 第19课预接线与实际执行的 Python；里程计、轮速 PI、A* 与障碍投影均在课程源码内 |
+| [`dist/sense.js`](../dist/sense.js) | XIAO ESP32-S3 Sense 扩展座、BAT±、TF / USB 接线与挂载条件、前向灯检查 |
+| [`dist/capture.js`](../dist/capture.js) | 通过当前电路检查拍摄条件，记录模拟写入、用量、时长和中断 |
+| [`dist/camera-lesson.js`](../dist/camera-lesson.js) | 管理眼镜相机面板、参考连线匹配、存储支路切换和旧课草稿迁移 |
+| [`dist/rover-lessons.js`](../dist/rover-lessons.js) | 四门小车课程的代码、硬件接线、地图与初始场景 |
+| [`dist/navigation-lesson.js`](../dist/navigation-lesson.js) | 第 25 课预接线与实际执行的 Python；里程计、轮速 PI、A* 与障碍投影均在课程源码内 |
 | [`dist/encoder-navigation.js`](../dist/encoder-navigation.js) | 可独立验证的圆弧里程计与归一化轮速 PI 基础 |
 | [`dist/navigation-model.js`](../dist/navigation-model.js) | 传感器累计计数、角速度、故障注入、参数校验与静态任务快照 |
 | [`dist/navigation-bridge.js`](../dist/navigation-bridge.js) | 只开放静态任务与传感器帧，检查当前接线并在读取异常时清除驱动 |
 | [`dist/navigation-sensors.js`](../dist/navigation-sensors.js) | 编码器和 IMU 元件、导线连通校验、物理针脚映射与接线 SVG |
-| [`dist/rover-world.js`](../dist/rover-world.js) | `RoverWorld`、`validateRoverConfig`；差速积分、碰撞、测距及第19课的轮速差异、打滑与动态环境 |
+| [`dist/rover-world.js`](../dist/rover-world.js) | `RoverWorld`、`validateRoverConfig`；差速积分、碰撞、测距及第 25 课的轮速差异、打滑与动态环境 |
 | [`dist/rover-view.js`](../dist/rover-view.js) | 小车世界的 SVG 展示；不直接设置电机速度或运行 A* |
 | [`dist/rover-controls.js`](../dist/rover-controls.js) | 试车参数默认值与校验、方向命令和可执行 Python 短程序生成；不直接推进世界 |
 | [`dist/rover-wiring.js`](../dist/rover-wiring.js) | 从当前导线网络生成分组接线学习模型与 SVG，映射 BCM / 物理针和端子 |
@@ -70,7 +74,7 @@ Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python �
 
 `dist/` 当前直接存放可部署源码，文件名虽然叫 dist，但不是需要从另一套源文件生成的构建产物。网页使用本地 CSS、JavaScript 与代码绘制的 SVG，不需要打包器或第三方前端框架。
 
-画布导线由 `routeWire()` 根据实际端点、物理针脚出口、其他元件本体与可选手动折点生成路径。自动路径用于普通导线的日常显示；“一键优化布线”清除手动折点后重新计算全部普通导线。图形路由不修改 `from` / `to`，也不保证消除所有文字遮挡或线间交叉。
+树莓派标准视图的普通导线由 `routeWire()` 根据实际端点、物理针脚出口、其他元件本体与可选手动折点生成路径。自动路径用于普通导线的日常显示；“一键优化布线”清除手动折点后重新计算全部普通导线。图形路由不修改 `from` / `to`，也不保证消除所有文字遮挡或线间交叉。
 
 几何缓存与端点位置、障碍布局和手动折点一起失效，避免拖动元件、编辑折点或恢复历史后沿用旧路径。选线时，两个实际端点的圆环只用于标记，不接收指针事件；添加 / 移动折点使用独立的交互手柄，不进入端子接线流程。真实端子层位于手柄层上方，端子命中优先；交互编辑还拒绝将折点放入排针区域，避免放大的手柄命中范围挡住相邻针脚。几何拥堵作为布局说明展示，不设置 `Circuit` 的电气故障；网络仍只依赖 `project.wires` 的端点。
 
@@ -90,11 +94,11 @@ flowchart TD
 
 核心约束是：**课程名称不决定元件动画。**Python 输出必须经过回调进入 `Circuit`，`Circuit` 必须读取当前项目的导线和参数，界面再渲染求值结果。新增案例也应保持这条路径，避免在 UI 中按课程 ID 写死亮灯时间。
 
-小车课程在此基础上形成闭环：`Circuit` 的两个电机 `speed` 推动 `RoverWorld`，世界把几何距离送回 HC-SR04，Python 再通过 `DistanceSensor` 读取。A* 本身是课程中的 Python 源码，不能绕过电路直接驱动车体。原第11课使用已知地图与理想位姿；第19课通过传感器帧估算位置，动态环境与机器人掌握的地图分别保存。
+小车课程在此基础上形成闭环：`Circuit` 的两个电机 `speed` 推动 `RoverWorld`，世界把几何距离送回 HC-SR04，Python 再通过 `DistanceSensor` 读取。A* 本身是课程中的 Python 源码，不能绕过电路直接驱动车体。原第11课使用已知地图与理想位姿；第 25 课通过传感器帧估算位置，动态环境与机器人掌握的地图分别保存。
 
 机械场景沿用这条链路：参数与动作 → `mechanismCommand()` 生成 Python → `PythonRunner` 配置 / 输出 GPIO → `Circuit.evaluate()` 得到 Servo 状态 → `MechanismWorld.step()` 读有效角度 → SVG 展示。按钮、距离、光照和保持开关只改变元件输入；课程程序读取后才决定输出。
 
-v1.7.0 的数字感应器沿用相同的电气路径：属性中的触发 / 有效电平 → 供电与共地检查 → OUT 网络电平 → `DigitalInputDevice` / `GPIO.input()` → 用户程序。摄像头使用独立设计路径：`project.board` 与各元件 `props.port` → `cameraConnections()` → 接口诊断、排线说明和 SVG。专用相机连接不进入 GPIO 导线图，不产生图像或传感器读数。
+数字感应器沿用相同的电气路径：属性中的触发 / 有效电平 → 供电与共地检查 → OUT 网络电平 → `DigitalInputDevice` / `GPIO.input()` → 用户程序。摄像头使用独立设计路径：`project.board` 与各元件 `props.port` → `cameraConnections()` → 接口诊断、排线说明和 SVG。专用相机连接不进入 GPIO 导线图，不产生图像或传感器读数。
 
 ### 一次典型运行
 
@@ -154,7 +158,7 @@ v1.7.0 的数字感应器沿用相同的电气路径：属性中的触发 / 有�
 
 3.3V 位于物理 1、17；5V 位于 2、4；GND 位于 6、9、14、20、25、30、34、39。当前模型把相同电源轨内部合并。
 
-`simulator.js` 的 `PINS` 与 `python.js` 的 `physicalToBcm` 各自维护映射。当前 4B / Pi 5 共用这套物理 / BCM 映射，不因切换而更改它们。未来若支持针脚分配不同的主板，必须设计独立映射并同时核对两处和 BOARD 编号测试。GPIO 复用标签用于教学说明；出现 SPI、UART、PCM 名称并不表示这些协议已经被模拟。
+`simulator.js` 的 `PINS` 与 `python.js` 的 `physicalToBcm` 各自维护映射。当前 4B / Pi 5 共用这套物理 / BCM 映射，不因切换而更改它们。其他主板的针脚表见 [board-pins.js](../dist/board-pins.js)。导入和运行时按当前板型选择针脚映射。GPIO 复用标签用于教学说明；出现 SPI、UART、PCM 名称并不表示这些协议已经被模拟。
 
 ### 主板档案与接线学习
 
@@ -163,8 +167,8 @@ v1.7.0 的数字感应器沿用相同的电气路径：属性中的触发 / 有�
 | 导出 | 行为 |
 | --- | --- |
 | `DEFAULT_BOARD_ID` | `pi4b`，用于缺少板型字段的旧项目 |
-| `BOARD_PROFILES` | 冻结的 4B / Pi 5 档案；包含名称、4GB 标注、SoC、I/O 控制器、接口、供电与实机命令 |
-| `normalizeBoardId(value)` | 接受 `pi4b` / `pi5`；`undefined` 补为 4B；`null`、未知字符串和其他类型拒绝 |
+| `BOARD_PROFILES` | 七种主板的档案；包含名称、4GB 标注、SoC、I/O 控制器、接口、供电与实机命令 |
+| `normalizeBoardId(value)` | 接受 `pi4b` / `pi5` / `uno` / `esp32` / `stm32f103c8` / `pico` / `xiao_s3`；`undefined` 补为 4B；`null`、未知字符串和其他类型拒绝 |
 | `getBoardProfile(value)` | 按规范化 ID 返回板型档案 |
 | `boardPinInfo(boardId, pinMeta)` | 保留 physical / BCM / kind / label，返回按板型说明的 functions / controller / note；不修改原 `PINS` |
 | `BOARD_COMPARISON_ROWS` / `BOARD_SOURCES` | 对照条目与官方 / 库作者来源，供页面和下载说明共用 |
@@ -233,9 +237,9 @@ v1.7.0 的数字感应器沿用相同的电气路径：属性中的触发 / 有�
 
 `normalizeWireWaypoints(value, {strict})` 返回独立坐标副本。严格模式对错误类型、非有限坐标、越界或超过上限直接抛错；非严格模式整组丢弃无效布局，不截断数组或部分修补。`withWireWaypoints()` 默认严格校验并保留其他导线数据，`resetWireWaypoints()` 只移除折点。普通项目加载 / 导入应走严格入口，不能用宽松模式静默改写用户保存的布局。字段实现见 [`wire-layout.js`](../dist/wire-layout.js)。
 
-`version` 当前输出固定为 1；导入允许缺省或明确为 1，其他版本被拒绝，没有通用的跨版本迁移器。v1.7.0 的所有 JSON 导入都会在校验后创建一个新的独立设计；即使输入 `lessonId` 指向旧课程，也不会回写该课程草稿。
+`version` 当前输出固定为 1；导入允许缺省或明确为 1，其他版本被拒绝，没有通用的跨版本迁移器。所有 JSON 导入都会在校验后创建一个新的独立设计；即使输入 `lessonId` 指向旧课程，也不会回写该课程草稿。
 
-`project.board` 接受 `pi4b` / `pi5`；旧文档缺失时补为 `pi4b`，显式 `null` 或未知值被拒绝。增加这个可选字段不提升外层版本号，也不改变现有 `pi:<物理号>` 端点。
+`project.board` 接受 `pi4b` / `pi5` / `uno` / `esp32` / `stm32f103c8` / `pico` / `xiao_s3`；旧文档缺失时补为 `pi4b`，显式 `null` 或未知值被拒绝。增加这个可选字段不提升外层版本号，也不改变现有 `pi:<物理号>` 端点。
 
 由元件库添加的实例还可带 `catalogId`，用于保留“绿色 LED”“10kΩ 电阻”等卡片名称。它必须引用一个与实例 `type` 相同的目录项；无效值在导入时丢弃。电气计算仍以已经保存的 `type`、`props`、导线为准，不在每次求值时重新套用卡片预设，因此修改阻值后保存不会被原始目录值覆盖。
 
@@ -291,13 +295,13 @@ LED 的 A/K 端点 ID 与位置在极性标注更新中保持不变，旧项目 
 
 元件目录中的卡片不是新的物理模型。`PART_CATALOG` 每项包含 `{id, type, name, category, description, keywords, props, capability}`：`id` 标识一个可选择的预设，`type` 选择 `COMPONENTS` 中的模型，`props` 覆盖其默认参数。同一个 `type` 可以有不同颜色、阻值等多张卡片。
 
-分类和检索使用目录字段；实例放入项目后，电气计算读取元件的 `type`、`props` 和导线。拖动位置或选择某张卡片本身不会代替接线，也不会绕过 Python→GPIO→电路的执行路径。能力标签 `simulation`、`identification`、`wiring`、`interface` 用于说明支持范围，不能只根据“可添加到画布”就判定某设备已实现通信协议。v1.7.0 目录为 51 张卡片、39 种类型、6 个分类；摄像头的 `interface` 标签与仅接线传感器的 `wiring` 标签分别处理。
+分类和检索使用目录字段；实例放入项目后，电气计算读取元件的 `type`、`props` 和导线。拖动位置或选择某张卡片本身不会代替接线，也不会绕过 Python→GPIO→电路的执行路径。能力标签 `simulation`、`identification`、`wiring`、`interface` 用于说明支持范围，不能只根据“可添加到画布”就判定某设备已实现通信协议。v1.16.0 目录为 56 张卡片、44 种类型、6 个分类；摄像头的 `interface` 标签与仅接线传感器的 `wiring` 标签分别处理。
 
 仅接线元数据在 `WIRING_COMPONENTS` 中维护，包含 `capability: 'wiring'`、`visual`、端子/尺寸、`defaults`，以及供电说明 `power: {positive, ground, voltage}`。引擎可以据此辨认供电，仍不会为其生成显示内容、传感器业务数据或 I²C 响应。新增这种模块应同时保留明确的“驱动未实现”状态，不能复用已有 OLED/BME280 的成功状态来充当新器件驱动。
 
 ### 4.4 小车场景配置
 
-普通项目仍只需要 `components/wires`；小车项目额外保存 `project.rover`。元件目录目前有 40 张卡片、28 个模型类型，场景配置引用的是实例 ID，不是卡片 ID。
+普通项目仍只需要 `components/wires`，小车项目额外保存 `project.rover`。元件目录目前有 56 张卡片、44 个模型类型，场景配置引用的是实例 ID。
 
 | 字段 | 含义与校验 |
 | --- | --- |
@@ -621,7 +625,7 @@ const firstFrame = circuit.evaluate();
 
 第9～11课的世界坐标和 `arena` 字段是理想真值，地图是用户已知的静态格网。Python A* 负责计算路线，world 只存储展示路径；路线可以显示但车辆仍可能因电路断线不动。这条分离是闭环联调的重要约束，也说明这些课程不含 SLAM。
 
-### 第19课的传感器边界
+### 第 25 课的传感器边界
 
 `scenario: 'navigation'` 明确拒绝 `arena` 真值访问。`navigationMission()` 只返回初始地图、人工给定的起点、目标和标定参数；运行中的传感器帧为 `[time, left_count, right_count, gyro_rate]`。`navigation.pose()` 只更新显示用的估算轨迹，不能修改世界真实位置。参数、数据格式、接线及 GPIO 输入模式都通过校验后才允许读数。
 
@@ -694,7 +698,7 @@ const firstFrame = circuit.evaluate();
 | 文档形状 | 必须有 project 对象和字符串 code |
 | version | 允许缺省或 1，其他版本拒绝 |
 | code | 最长 100000 个 JavaScript 字符串单元；执行时还有运行器的 64000 限制 |
-| project.board | `pi4b` / `pi5`；缺失补 4B，显式 null、未知值或错误类型拒绝 |
+| project.board | `BOARD_PROFILES` 中的板型 ID；缺失补 4B，显式 null、未知值或错误类型拒绝 |
 | 元件与导线 | 最多 60 个元件、180 根导线 |
 | 元件 ID | 1–60 个英文字母、数字、下划线或连字符，唯一，不能是 `pi` |
 | 元件类型 | 必须是 COMPONENTS 自有的已知类型 |
@@ -770,9 +774,13 @@ const firstFrame = circuit.evaluate();
 
 第八课的稳定 ID 为 `transistor`，预接线使用 `q1`（`type: 'npn'`）、`rb`（1kΩ 基极电阻）、`r1`（330Ω LED 电阻）和 `led1`。BCM GPIO17 对应 `pi:11`，控制 B；LED 从 3.3V 经电阻接到 C，E 接地。代码仅改变 GPIO 输出，集电极负载状态由同一套电路求值路径得出。
 
-第 9～11 课由 `rover-lessons.js` 提供，稳定 ID 为 `rover_drive/rover_avoid/rover_path`；课程沿用同一驱动/电机/超声波接线，区别在 Python 控制策略和地图。`project.rover` 的电机与传感器 ID 必须与实际实例匹配，不应把场景的速度直接绑定到课程名称或程序变量。
+第 9～12 课由 `rover-lessons.js` 提供，稳定 ID 为 `rover_drive/rover_avoid/rover_path/rover_line`；课程沿用同一驱动/电机/超声波接线，区别在 Python 控制策略、地图或轨道。`rover_line` 额外使用 `project.rover.track` 轨道点与可选的 `project.rover.qr` 二维码标记，画面与读数由 `camera-bridge.js` 的纯函数渲染，不绕过电路。`project.rover` 的电机与传感器 ID 必须与实际实例匹配，不应把场景的速度直接绑定到课程名称或程序变量。
 
-第 12–18 课由 `practical-lessons.js` 提供，稳定 ID 为 `gripper/gripper_buttons/servo_gate/pan_tilt/night_light/door_alarm/rgb_mixer`。机械四课额外使用 `project.mechanism`；夜灯、门磁和 RGB 沿用现有 LDR、保持开关与 RGB 电路模型。新增课程应直接测试 Python 源码与实际接线，不按 lesson ID 返回预定结果。
+第 13–19 课由 `practical-lessons.js` 提供，稳定 ID 为 `gripper/gripper_buttons/servo_gate/pan_tilt/night_light/door_alarm/rgb_mixer`。机械四课额外使用 `project.mechanism`；夜灯、门磁和 RGB 沿用现有 LDR、保持开关与 RGB 电路模型。新增课程应直接测试 Python 源码与实际接线，不按 lesson ID 返回预定结果。
+
+第 20–23 课使用 `BOARD_LESSONS`。第 24 课由 `GLASSES_LESSONS` 提供，ID 为 `glasses-photo`，板型为 `xiao_s3`。`glassesProject('sd')` 和 `glassesProject('usb')` 分别创建 TF 和 USB 预设，共用同一份 Python 按键程序。主板上的 15–22 是接口网络图号，与真实排针分开处理。快门输入由课程代码读取，`pi_lab.glasses` 通过回调调用 `Capture`，每次写入都复查电路。独立的 `dist/glasses/` 使用另一套 UNO / SPI 双屏模型。
+
+第 24 课的 `project.cameraLog` 保存照片数、录像数、最近 20 条模拟记录和另一种介质的可用空间。当前介质余量保存在元件的 `props.freeMb`。切换时 `switchCameraMedia` 替换存储支路，保留用户对公共部分的修改。`cameraWires` 根据预设两端的 ID 检查直连，电气有效性仍由 `Circuit` 求值。迁移时 `migrateCameraDrafts` 归档旧相机草稿，合并两课的学习状态。
 
 ## 11. 运行与测试
 

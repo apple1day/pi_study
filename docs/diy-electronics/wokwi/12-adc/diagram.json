@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "author": "Pi Lab DIY course",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-pi-pico",
+      "id": "pico",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot",
+      "top": 0,
+      "left": 230,
+      "attrs": {}
+    }
+  ],
+  "connections": [
+    [
+      "pico:3V3",
+      "pot:VCC",
+      "red",
+      []
+    ],
+    [
+      "pico:GND.7",
+      "pot:GND",
+      "black",
+      []
+    ],
+    [
+      "pico:GP26",
+      "pot:SIG",
+      "green",
+      []
+    ]
+  ]
+}

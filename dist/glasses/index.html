@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>智能眼镜 · 元器件仿真 | Pi Lab</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./lab.css?v=1.15.0">
+</head>
+<body>
+<header>
+  <a href="../" title="返回实验台"><b>π</b> Pi Lab</a>
+  <h1>智能眼镜 <span>/ 元器件仿真</span></h1>
+  <a class="mirror-link" href="../?lesson=glasses-photo">单键拍照与录像</a>
+  <a class="mirror-link" href="./mirror.html" target="_blank" rel="noopener">实时投屏测速</a>
+  <a class="mirror-link" href="./birdbath.html">双目投屏眼镜</a>
+  <button id="guide">实验说明</button>
+  <button id="import">导入</button><input id="files" type="file" accept=".ino,.json" multiple hidden>
+  <button id="export">导出 Wokwi 工程 ↓</button>
+</header>
+<main>
+  <article class="bench">
+    <div class="toolbar">
+      <button id="run" class="primary">▶ 运行</button>
+      <button id="pause">暂停</button>
+      <button id="step" title="推进 50 毫秒">步进</button>
+      <button id="stop">停止</button>
+      <strong id="state" role="status">加载中</strong>
+      <span class="spacer"></span>
+      <button id="undo" title="撤销改线或移动">撤销</button>
+      <button id="reset">恢复出厂</button>
+      <button id="zoomOut" aria-label="缩小">−</button>
+      <button id="zoom" title="适应画布">100%</button>
+      <button id="zoomIn" aria-label="放大">＋</button>
+    </div>
+    <div id="workarea">
+      <div id="paper">
+        <svg xmlns="http://www.w3.org/2000/svg" id="circuit" aria-label="Arduino Uno 双屏电路图"></svg>
+        <section id="live">
+          <div class="signal"><span id="activity">●</span> <strong id="mode">准备启动</strong><span id="time"></span></div>
+          <div class="cells"><span id="socL"></span><span id="socR"></span></div>
+          <div class="buses"><span id="spiL"></span><span id="spiR"></span></div>
+          <p id="tip">点击开关改变电平，按住红色快门取景。点击两个针脚接线，点击导线可断开。</p>
+        </section>
+      </div>
+    </div>
+    <div id="wiring">
+      <span id="hint">接线就绪</span>
+      <span id="wirecolor" hidden>线颜色 <span id="swatches"></span><input type="color" id="pickcolor" value="#e5870b" title="自定义颜色"></span>
+      <span class="spacer"></span>
+      <button id="disconnect" disabled>断开选中线</button>
+      <button id="restore">恢复接线</button>
+    </div>
+    <div id="inputs">
+      <button data-sw="usbL">左 Type-C</button><button data-sw="usbR">右 Type-C</button>
+      <button data-sw="video">视频 D4</button><button data-sw="extend">扩展 D5</button>
+      <button data-sw="source">图案 D12</button><button id="fire">按住快门 · S</button>
+    </div>
+    <div class="pot-row">
+      <label>左电池 <input type="range" min="0" max="1023" data-dial="batL"><output id="setL"></output></label>
+      <label>右电池 <input type="range" min="0" max="1023" data-dial="batR"><output id="setR"></output></label>
+      <label>曝光 <input type="range" min="0" max="1023" data-dial="sensor"><output id="setExp"></output></label>
+    </div>
+  </article>
+  <aside>
+    <div class="filebar"><select id="filename" aria-label="工程文件"></select><span id="editorStatus"></span></div>
+    <div class="editor"><pre id="lines" aria-hidden="true"></pre><textarea id="source" spellcheck="false" autocomplete="off" autocapitalize="none" aria-label="编辑 Arduino 源码" wrap="off"></textarea></div>
+    <div class="tabbar" role="group" aria-label="仪器">
+      <button data-tab="console">串口</button><button data-tab="spi">SPI</button>
+      <button data-tab="host">电脑传图</button><button data-tab="nets">接线表</button>
+    </div>
+    <div class="readout">
+      <div id="console">
+        <pre id="problems" role="alert"></pre>
+        <pre id="serial"></pre>
+        <div id="probes"></div>
+      </div>
+      <div id="spi" hidden><div id="stats"></div><pre id="trace"></pre></div>
+      <div id="nets" hidden>
+        <div class="netbar"><select id="from" aria-label="起始引脚"></select><select id="to" aria-label="目标引脚"></select><button id="join">接线</button></div>
+        <div id="netlist"></div>
+      </div>
+      <div id="host" hidden>
+        <div class="host-tools">
+          <select id="channel" aria-label="选择传输目标"><option value="M">主屏 M</option><option value="E">扩展屏 E</option></select>
+          <button id="pattern">换图案</button><button id="transmit">发送 96 像素</button>
+        </div>
+        <div class="paint"><canvas width="240" height="160" id="frame" aria-label="点击绘制 12×8 测试帧"></canvas>
+          <div><div id="palette"></div><p>选择颜色后点像素绘制。打开任一 Type-C 和视频，再用 D5 选择主屏或扩展屏。</p></div></div>
+        <output id="receipt" aria-live="polite"></output>
+      </div>
+    </div>
+  </aside>
+</main>
+<dialog id="manual">
+  <form method="dialog"><button aria-label="关闭">×</button></form>
+  <h2>用接线和程序控制眼镜</h2>
+  <ol>
+    <li>实验会自动运行。两块 ILI9341 竖屏代替左右镜片。D11 传输数据，D13 是时钟，D9 选择命令或数据，D10、D8 分别选中左屏和右屏。</li>
+    <li>拨动 USB L 或 USB R，观察对应镜腿充电。再打开 VIDEO 进入镜像，拨 EXT 切换扩展。断开两个 USB 开关，观察单色信息恢复。</li>
+    <li>打开“电脑传图”，手绘一帧并发送。默认图案由 D12 切换，收到新帧后以新帧为准，重新运行可清除。</li>
+    <li>按住快门或 S 键。D6 拉低后，D7 点亮 LED。A3 触发鼻梁相机，A5 逐像素打时钟，A4 读出 12×8 灰度图。调整曝光后再拍一次。</li>
+    <li>打开“接线表”，点 lcdR:CS 与 uno:8 之间的线并断开。电路自动重启，右屏不再显示。试试撤销，或在图上点两个端子重新接线。拖动元件可调整位置。</li>
+    <li>把 sketch.ino 中的 0x07E0 改成 0xF800，点击“运行”，再看独立模式的颜色。也可把右屏 CS 改接其他数字口，同时修改程序。</li>
+  </ol>
+  <p>本地执行 Pi Lab 的 Arduino C++ 教学子集，支持源码中的 GPIO 和显示函数。编辑后需点击运行。更改接线会重启当前运行的程序。导入支持本套 17 个器件的 diagram.json 及 sketch.ino，导出 ZIP 包含芯片 C 源码和 Arduino 驱动。</p>
+  <p>Type-C 接入与视频锁定由开关代理，主机以 RGB111 串口测试帧代替视频流。双侧充放电为加速演示值。未实现真实 USB 协议、光学、摄像头采集或整机电源设计。</p>
+  <p>开源组件来自 <a href="https://github.com/wokwi/wokwi-elements" target="_blank" rel="noopener">Wokwi Elements</a> 和 <a href="https://github.com/adafruit/Adafruit-GFX-Library" target="_blank" rel="noopener">Adafruit GFX</a>。本地运行无需联网。</p>
+</dialog>
+<noscript>请启用 JavaScript 运行电路仿真。</noscript>
+<script type="module" src="./lab.js?v=1.15.0"></script>
+</body>
+</html>

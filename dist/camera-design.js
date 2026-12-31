@@ -1,4 +1,4 @@
-import { getBoardProfile } from './board-profiles.js?v=1.8.0';
+import { getBoardProfile } from './board-profiles.js?v=1.16.0';
 
 /**
  * Connector planning only: no image capture, camera detection, GPIO terminals,
@@ -55,7 +55,7 @@ const PORTS = freeze({
 /** Fresh records; id labels are design identifiers, not Linux device names. */
 export function cameraPorts(boardId) {
   const board = getBoardProfile(boardId);
-  return PORTS[board.id].map(port => ({...port}));
+  return (PORTS[board.id] ?? []).map(port => ({...port}));
 }
 
 const isCamera = part => part && Object.hasOwn(CAMERA_COMPONENTS, part.type);
@@ -101,6 +101,10 @@ export function cameraConnections(project = {}) {
   const components = Array.isArray(project.components) ? project.components : [];
   if (project.components !== undefined && !Array.isArray(project.components)) {
     report('error', 'camera-components-invalid', null, '项目的元件列表必须是数组。');
+  }
+  if (boardId && !ports.length && components.some(isCamera)) {
+    report('error', 'camera-board-invalid', null, 'CSI 与 USB 摄像头接口设计需要选择树莓派 4B 或 Pi 5。');
+    boardId = null;
   }
   const idCounts = new Map();
   for (const part of components) if (part && typeof part.id === 'string') idCounts.set(part.id, (idCounts.get(part.id) || 0) + 1);

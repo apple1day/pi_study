@@ -1,3 +1,5 @@
+import {isPiBoard, BOARD_PIN_SETS} from '../dist/board-pins.js';
+import {migrateCameraDrafts, CAMERA_ID} from '../dist/camera-lesson.js';
 import {normalizeVisionConfig} from '../dist/vision-model.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -73,6 +75,8 @@ function fixture(storage = memoryStorage(), {course = 'blink'} = {}) {
   const nodes = new Map(), notices = [], downloads = [];
   const blank = {id: 'blank', title: '我的自由实验'};
   const c = {
+    isPiBoard, BOARD_PIN_SETS, migrateCameraDrafts, CAMERA_ID,
+    codeByLang: {python:'',c:'',cpp:''}, language:'python',
     PINS, COMPONENTS, normalizeBoardId, validateRoverConfig, validateMechanismConfig, normalizeVisionConfig,
     normalizeLearningState, mergeLearningState, loadCustomProjects, saveCustomProjects,
     createCustomProject, saveCustomProject, duplicateCustomProject, touchCustomProject,
@@ -94,6 +98,7 @@ function fixture(storage = memoryStorage(), {course = 'blink'} = {}) {
     toast: message => notices.push(message), showParts: () => {},
     download: (name, contents, mime) => downloads.push({name, contents, mime}),
   };
+  nodes.set('codeEditor', {get value(){ return c.source; },set value(value){ c.source=value; }});
   vm.createContext(c);
   vm.runInContext([saveFunctions, statusFunction, creationFunctions, copyFunction, importHandler, exportHandler].join('\n'), c);
   const initialDocument = c.validateDocument(stored.drafts[course] || courseDocument(course));

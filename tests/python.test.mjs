@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { PythonRunner, API_SUPPORTED, PythonError } from '../dist/python.js';
 
 const source = await readFile(new URL('../dist/python.js', import.meta.url), 'utf8');
-const { PythonRunner, API_SUPPORTED, PythonError } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 
 function fixture(extra = {}) {
   const outputs = new Map(), configs = new Map(), readings = new Map(), logs = [], stops = [], lines = [];
@@ -393,4 +393,41 @@ test('new modules and device objects do not expose host prototypes or native cal
     assert.ok(f.runner.lastError, code);
     assert.ok(['ImportError', 'AttributeError'].includes(f.runner.lastError.name), code);
   }
+});
+
+test('pi_lab.glasses exposes the wearable-camera state machine and validates host results', () => {
+  let photos = 0, recording = false;
+  const calls = { start: 0, stop: 0, state: 0 };
+  const code = `from pi_lab import glasses
+name = glasses.take_photo()
+print(name, glasses.photo_count(), glasses.storage_free_mb())
+glasses.start_recording()
+seconds = glasses.stop_recording()
+print(seconds, glasses.battery_level(), glasses.recording())`;
+  const f = run(code, {
+    glassesPhoto: () => { photos += 1; return { name: `IMG_${String(photos).padStart(4, '0')}.JPG`, photos }; },
+    glassesRecordStart: () => { recording = true; calls.start += 1; return { seconds: 0 }; },
+    glassesRecordStop: () => { recording = false; calls.stop += 1; return { seconds: 3.14 }; },
+    glassesState: () => { calls.state += 1; return { photos, recording, storageFreeMb: 32000, batteryLevel: 87 }; },
+  });
+  assert.equal(f.runner.error, null);
+  assert.equal(calls.start, 1);
+  assert.equal(calls.stop, 1);
+  assert.ok(calls.state >= 3, 'attribute reads consult the host state');
+  assert.equal(f.logs[0], 'IMG_0001.JPG 1 32000');
+  assert.equal(f.logs[1], '3.1 87 False');
+  assert.equal(photos, 1);
+});
+
+test('pi_lab.glasses fails with a teaching message when the glasses parts are missing', () => {
+  const f = run('from pi_lab import glasses\nglasses.take_photo()');
+  assert.ok(f.runner.lastError);
+  assert.match(f.runner.lastError.message, /没有眼镜相机元件/);
+});
+
+test('pi_lab.glasses rejects malformed host results and negative record times', () => {
+  const bad = run('from pi_lab import glasses\nglasses.take_photo()', { glassesPhoto: () => ({ name: 'x', photos: 0 }) });
+  assert.equal(bad.runner.lastError.name, 'RuntimeError');
+  const missing = run('from pi_lab import glasses\nglasses.start_recording()', { glassesRecordStart: () => null });
+  assert.equal(missing.runner.lastError.name, 'RuntimeError');
 });

@@ -12,6 +12,7 @@ venv/
 __pycache__/
 coverage/
 dist/pi-lab-source.zip
+/build/glasses/
 
 # Local deployment identity, credentials, and environment overrides
 .openai/

@@ -52,8 +52,8 @@ test('catalog IDs, categories, terminal IDs and preset properties are compatible
   const categories = new Set(PART_CATEGORIES.map(c => c.id));
   assert.equal(categories.size, PART_CATEGORIES.length);
   assert.equal(categories.size, 6);
-  assert.equal(PART_CATALOG.length, 51);
-  assert.equal(new Set(PART_CATALOG.map(card => card.type)).size, 39);
+  assert.equal(PART_CATALOG.length, 56);
+  assert.equal(new Set(PART_CATALOG.map(card => card.type)).size, 44);
   const ids = new Set();
   for (const card of PART_CATALOG) {
     assert.match(card.id, /^[\w-]{1,60}$/);

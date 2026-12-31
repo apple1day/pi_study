@@ -34,8 +34,23 @@ const PATH_MAP = [
   '000001000000',
   '000000000000',
 ];
+const LINE_MAP = [
+  '000000000000',
+  '000000000000',
+  '000000000000',
+  '000000000000',
+  '000000000000',
+  '000000000000',
+  '000000000000',
+  '000000000000',
+];
+// Gentle S track in world centimetres; the rover starts at (37.5, 162.5) heading 0.
+const LINE_TRACK = [
+  [12.5, 162.5], [87.5, 162.5], [137.5, 152.5], [187.5, 152.5], [237.5, 162.5], [287.5, 162.5],
+];
+const LINE_QR = [{ x: 262.5, y: 162.5, text: 'FINISH' }];
 
-function roverProject(scenario, map) {
+function roverProject(scenario, map, extra = {}) {
   return {
     components: [
       component('driver1', 'tb6612', 650, 255),
@@ -77,6 +92,7 @@ function roverProject(scenario, map) {
       start: { row: 6, col: 1, heading: 0 },
       goal: { row: 1, col: 10 },
       cellSize: 25, maxSpeed: 30, wheelBase: 16, radius: 8,
+      ...extra,
     },
   };
 }
@@ -279,6 +295,52 @@ else:
         print("跟踪超时")
 `;
 
+const LINE_CODE = `from gpiozero import DigitalOutputDevice, Motor, Robot
+from time import sleep
+from pi_lab import camera
+
+# 车载虚拟相机朝小车前方拍摄。
+# camera.line_center() 返回画面里黑线的水平位置：0 最左、1 最右。
+standby = DigitalOutputDevice(27)
+robot = Robot(left=Motor(17, 18), right=Motor(22, 23))
+standby.on()
+
+print("开始视觉巡线：读取相机画面，修正左右轮速")
+lost = 0
+while True:
+    code = camera.qr_text()
+    if code == "FINISH":
+        robot.stop()
+        print("识别到终点二维码 FINISH，停车")
+        break
+    cx = camera.line_center()
+    if cx == None:
+        lost += 1
+        robot.stop()
+        if lost >= 3:
+            print("连续 3 次看不到黑线，停车")
+            break
+    else:
+        lost = 0
+        err = cx - 0.5
+        left = 0.5 + err
+        right = 0.5 - err
+        if left > 0.6:
+            left = 0.6
+        if left < 0.15:
+            left = 0.15
+        if right > 0.6:
+            right = 0.6
+        if right < 0.15:
+            right = 0.15
+        robot.value = [left, right]
+    sleep(0.04)
+
+robot.stop()
+standby.off()
+print("巡线结束，电机已停止")
+`;
+
 export const ROVER_LESSONS = [
   {
     id: 'rover_drive', title: '差速小车：从电机到运动',
@@ -321,5 +383,19 @@ export const ROVER_LESSONS = [
     explanation: 'A* 在已知的 8×12 栅格中搜索四邻接路径；每步成本为 1，启发项是到目标的曼哈顿距离。控制器从 arena 读取模拟真值位置和朝向，将路径格子中心变为航点，再通过 Robot 设置左右电机速度。地图与位姿是教学环境提供的条件，不是超声波自动测出来的。',
     realWorld: 'from pi_lab import arena 是浏览器教学接口，不能直接搬到实机当定位系统。真实目标导航还需编码器或其他里程计、航向估计、地图定位、轮速闭环和失效处理。SLAM 需要根据观测同时估计位置与地图，本课没有实现 ROS、SLAM、激光扫描或视觉定位。',
     code: PATH_CODE, project: roverProject('path', PATH_MAP),
+  },
+  {
+    id: 'rover_line', title: '视觉巡线小车：车载摄像头',
+    subtitle: '读取画面中的黑线位置，修正左右轮速', concept: '虚拟摄像头 · 视觉反馈 · 差速修正', level: '综合', minutes: 20,
+    goals: ['理解 pi_lab.camera 的虚拟画面与黑线位置读数。', '用误差修正把左右轮速变成循线动作。', '识别终点二维码，体会视觉识别与运动控制的闭环。'],
+    steps: [
+      '检查小车接线（与第 9 课相同），运行后观察取景器画面与黑线位置。',
+      '把 err = cx - 0.5 之后的修正系数改大或改小，比较过弯时的摆动幅度。',
+      '导出项目后修改 rover.track 的坐标点，再导入，观察新赛道上的表现。',
+      '把 "FINISH" 改成别的文字，观察识别不到终点时小车如何靠丢线判断停车。',
+    ],
+    explanation: 'pi_lab.camera 把小车前方的场景渲染成虚拟画面。camera.line_center() 返回画面中黑线的水平位置（0 最左、1 最右），看不到线时返回 None。程序把 0.5 当作画面中心，用误差修正左右轮速：线在左边就左转，线在右边就右转。camera.qr_text() 读取进入画面的二维码文本，本课以 FINISH 作为终点信号。画面与识别来自教学虚拟相机，不是真实图像传感器。',
+    realWorld: '真实巡线需要摄像头加图像处理。把 camera.line_center() 换成实机的灰度阈值与质心计算（例如 OpenCV 的 cv2.inRange 与按行求质心），左右电机控制逻辑可以保持不变。实车还要处理光照、阴影、轮胎打滑、编码器闭环和摄像头安装角度；pi_lab.camera 是浏览器教学接口，不能直接导入实机。',
+    code: LINE_CODE, project: roverProject('line', LINE_MAP, { track: LINE_TRACK, qr: LINE_QR }),
   },
 ];

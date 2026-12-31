@@ -4,6 +4,8 @@
  * Cooperative generators keep even a `while True: pass` program interruptible.
  */
 
+import { CAMERA_VIEW, frameLuminance, frameAverageColor, frameLineCenter, frameBlobCenter } from './camera-bridge.js?v=1.16.0';
+
 export const API_SUPPORTED = Object.freeze({
   title: 'Python 教学子集',
   description: '本地解释受支持的 Python 语法并驱动虚拟 GPIO；不启动 Linux，不执行任意 Python 包。',
@@ -13,6 +15,9 @@ export const API_SUPPORTED = Object.freeze({
   i2c: ['SMBus(1)', 'read_byte / write_quick（地址探测）', 'read_byte_data / read_i2c_block_data（由元件模型提供的寄存器）'],
   math: ['pi、tau、e', 'sin、cos、tan、atan2、sqrt、hypot、floor、ceil、radians、degrees'],
   arena: ['pi_lab.arena：只读动态 grid、rows、cols、goal_row、goal_col、x、y、heading、row、col、cell_size', 'arena.show_path / show_path、arena.status / status；仅显示 Python 提供的路径和文字', 'pi_lab 是模拟器教学真值接口，不是实物树莓派定位、传感器或自动路径规划库'],
+  camera: ['pi_lab.camera：width、height；luminance、average_color(x1,y1,x2,y2)、line_center、blob_center(r,g,b,tolerance)、qr_text', '画面来自小车场景前方的虚拟相机；line_center / blob_center 返回 0–1 归一化位置，看不到目标时返回 None', '这是教学视觉接口，不是真实图像传感器、OpenCV 或 pi_camera 库'],
+  glasses: ['pi_lab.glasses：take_photo()、start_recording()、stop_recording()、photo_count()、recording()、storage_free_mb()、battery_level()', '眼镜相机教学接口：Sense 扩展板与 TF 或 USB 存储就绪，且前向指示灯点亮后可用；拍照返回文件名，录像返回时长（秒）', '这是模拟拍摄状态机，不是真实 ESP32 摄像头驱动、SD 卡文件系统或电池管理'],
+  machine: ['Pin(id, mode, pull)：IN / OUT / PULL_UP / PULL_DOWN；value()、on、off、high、low、toggle', 'PWM(pin, freq, duty_u16)：freq、duty_u16、duty（0–1023）、deinit', 'ADC(pin)：read_u16（0–65535）、read（0–4095）', '使用主板原生引脚编号：Pi 用 BCM、ESP32 用 GPIO 编号、Pico 用 GP 编号'],
   navigation: ['pi_lab.navigation：静态已知地图、测量得到的初始位姿及标定参数；没有真值位姿', 'navigation.read() → [仿真时间秒, 左累计计数, 右累计计数, 顺时针陀螺角速度 rad/s]', 'navigation.pose(x,y,heading,left_speed,right_speed)、path、status：仅显示程序计算结果'],
   unsupported: ['def / class', '异常捕获 try / except', '回调 when_pressed', '任意 pip 包、文件、网络或操作系统访问', '列表推导式和 f-string'],
 });
@@ -32,7 +37,7 @@ const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 const wallClockNow = () => typeof globalThis.performance?.now === 'function'
   ? globalThis.performance.now()
   : Date.now();
-const native = (name, call) => ({ tag: 'native', name, call });
+const native = (name, call, members) => { const object = { tag: 'native', name, call }; if (members) { object.members = Object.create(null); Object.assign(object.members, members); } return object; };
 const moduleObject = (name, members) => ({ tag: 'module', name, members });
 const suspend = (kind, values = {}) => ({ tag: 'suspend', kind, ...values });
 const syntax = (message, line) => { throw new PythonError(message, line, 'SyntaxError'); };
@@ -428,7 +433,7 @@ export class PythonRunner {
       }
     } else if (node.type === 'import' || node.type === 'from') {
       const module = own(this.modules, node.module) ? this.modules[node.module] : null;
-      if (!module) this.fail(`当前模拟器不提供 ${node.module} 模块。支持 gpiozero、RPi.GPIO、time、math、pi_lab、smbus2。`, 'ImportError');
+      if (!module) this.fail(`当前模拟器不提供 ${node.module} 模块。支持 gpiozero、RPi.GPIO、time、math、pi_lab、smbus2、machine。`, 'ImportError');
       if (node.type === 'from') for (const item of node.names) this.env.set(item.alias, this.getAttr(module, item.name));
       else if (node.module === 'RPi.GPIO' && node.alias === 'RPi') this.env.set('RPi', moduleObject('RPi', { GPIO: module }));
       else this.env.set(node.alias, module);
@@ -533,8 +538,8 @@ export class PythonRunner {
     return result;
   }
   getAttr(object, name) {
-    if (object?.tag === 'module' || object?.tag === 'bus' || object?.tag === 'pwm') {
-      if (own(object.members, name)) return object.members[name];
+    if (object?.tag === 'module' || object?.tag === 'bus' || object?.tag === 'pwm' || object?.tag === 'native' || object?.tag === 'pin' || object?.tag === 'adc') {
+      if (object.members && own(object.members, name)) return object.members[name];
     } else if (object?.tag === 'device') {
       if (name === 'closed') return !!object.closed;
       if (object.closed && name !== 'close') this.fail(`${object.kind} 已关闭。`);
@@ -563,6 +568,12 @@ export class PythonRunner {
         const distance = this.distanceReading(object);
         return name === 'distance' ? distance : name === 'value' ? distance / object.maxDistance : name === 'in_range' ? distance <= object.threshold : distance > object.threshold;
       }
+      if (own(object.methods, name)) return object.methods[name];
+    } else if (object?.tag === 'camera') {
+      if (name === 'width') return CAMERA_VIEW.width;
+      if (name === 'height') return CAMERA_VIEW.height;
+      if (own(object.methods, name)) return object.methods[name];
+    } else if (object?.tag === 'glasses') {
       if (own(object.methods, name)) return object.methods[name];
     } else if (object?.tag === 'navigation') {
       if (own(object.methods, name)) return object.methods[name];
@@ -808,6 +819,105 @@ export class PythonRunner {
     });
     return { tag: 'arena', name: 'pi_lab.arena', methods };
   }
+  cameraFrame() {
+    if (typeof this.callbacks.cameraFrame !== 'function') this.fail('pi_lab.camera 需要已加载的小车场景；当前没有场景。');
+    let frame;
+    try { frame = this.callbacks.cameraFrame(); }
+    catch (error) { this.fail(error?.message || '无法读取车载摄像头画面。'); }
+    if (!frame || typeof frame !== 'object' || !Number.isSafeInteger(frame.width) || !Number.isSafeInteger(frame.height) || frame.width < 1 || frame.height < 1 || !frame.data || frame.data.length !== frame.width * frame.height * 4) this.fail('摄像头模型没有返回有效的画面。');
+    return frame;
+  }
+  createCamera() {
+    const methods = Object.create(null);
+    methods.luminance = native('camera.luminance', (a, k) => {
+      this.args(a, k, []);
+      return frameLuminance(this.cameraFrame());
+    });
+    methods.average_color = native('camera.average_color', (a, k) => {
+      const p = this.args(a, k, ['x1', 'y1', 'x2', 'y2']);
+      for (const key of ['x1', 'y1', 'x2', 'y2']) {
+        const value = this.number(this.require(p[key], key), key);
+        if (value < 0 || value > 1) this.fail('average_color 的区域坐标应在 0 到 1 之间。', 'ValueError');
+      }
+      if (p.x1 >= p.x2 || p.y1 >= p.y2) this.fail('average_color 的区域需要 x1 < x2 且 y1 < y2。', 'ValueError');
+      return frameAverageColor(this.cameraFrame(), p.x1, p.y1, p.x2, p.y2);
+    });
+    methods.line_center = native('camera.line_center', (a, k) => {
+      this.args(a, k, []);
+      return frameLineCenter(this.cameraFrame());
+    });
+    methods.blob_center = native('camera.blob_center', (a, k) => {
+      const p = this.args(a, k, ['r', 'g', 'b', 'tolerance'], { tolerance: 60 });
+      for (const key of ['r', 'g', 'b', 'tolerance']) {
+        const value = this.number(this.require(p[key], key), key);
+        if (value < 0 || value > 255) this.fail('blob_center 的颜色与容差应在 0 到 255 之间。', 'ValueError');
+      }
+      return frameBlobCenter(this.cameraFrame(), p.r, p.g, p.b, p.tolerance);
+    });
+    methods.qr_text = native('camera.qr_text', (a, k) => {
+      this.args(a, k, []);
+      if (typeof this.callbacks.cameraQRText !== 'function') this.fail('当前场景没有二维码模型。');
+      let text;
+      try { text = this.callbacks.cameraQRText(); }
+      catch (error) { this.fail(error?.message || '无法读取车载二维码画面。'); }
+      if (text === null) return null;
+      if (typeof text !== 'string' || !text.length) this.fail('二维码模型返回了无效内容。');
+      return text;
+    });
+    return { tag: 'camera', name: 'pi_lab.camera', methods };
+  }
+  glassesCall(name, fallback) {
+    if (typeof this.callbacks[name] !== 'function') this.fail('pi_lab.glasses 需要已接线的 Sense 摄像头与存储介质；当前实验没有眼镜相机元件。');
+    try { return this.callbacks[name](); }
+    catch (error) { this.fail(error?.message || '眼镜相机没有准备好。'); }
+    return fallback;
+  }
+  createGlasses() {
+    const methods = Object.create(null);
+    methods.take_photo = native('glasses.take_photo', (a, k) => {
+      this.args(a, k, []);
+      const r = this.glassesCall('glassesPhoto');
+      if (!r || typeof r.name !== 'string' || !Number.isSafeInteger(r.photos) || r.photos < 1) this.fail('拍照模型没有返回有效结果。');
+      return r.name;
+    });
+    methods.start_recording = native('glasses.start_recording', (a, k) => {
+      this.args(a, k, []);
+      const r = this.glassesCall('glassesRecordStart');
+      if (!r || typeof r.seconds !== 'number') this.fail('录像模型没有返回有效结果。');
+      return r.seconds;
+    });
+    methods.stop_recording = native('glasses.stop_recording', (a, k) => {
+      this.args(a, k, []);
+      const r = this.glassesCall('glassesRecordStop');
+      if (!r || typeof r.seconds !== 'number' || r.seconds < 0) this.fail('录像模型没有返回有效结果。');
+      return Math.round(r.seconds * 10) / 10;
+    });
+    methods.photo_count = native('glasses.photo_count', (a, k) => {
+      this.args(a, k, []);
+      const s = this.glassesCall('glassesState');
+      if (!s || !Number.isSafeInteger(s.photos)) this.fail('眼镜相机状态不可用。');
+      return s.photos;
+    });
+    methods.recording = native('glasses.recording', (a, k) => {
+      this.args(a, k, []);
+      const s = this.glassesCall('glassesState');
+      if (!s || typeof s.recording !== 'boolean') this.fail('眼镜相机状态不可用。');
+      return s.recording;
+    });
+    methods.storage_free_mb = native('glasses.storage_free_mb', (a, k) => {
+      this.args(a, k, []);
+      const s = this.glassesCall('glassesState');
+      if (!s || !Number.isSafeInteger(s.storageFreeMb)) this.fail('眼镜相机状态不可用。');
+      return s.storageFreeMb;
+    });
+    methods.battery_level = native('glasses.battery_level', (a, k) => {
+      this.args(a, k, []);
+      const s = this.glassesCall('glassesState');
+      if (!s || !Number.isSafeInteger(s.batteryLevel)) this.fail('眼镜相机状态不可用。');
+      return s.batteryLevel;
+    });
+    return { tag: 'glasses', name: 'pi_lab.glasses', methods };
+  }
   createDevice(kind, args, kwargs) {
     const button = kind === 'Button', digitalInput = kind === 'DigitalInputDevice', input = button || digitalInput, servo = kind === 'Servo';
     const names = button ? ['pin','pull_up','active_state','bounce_time','hold_time','hold_repeat'] : digitalInput ? ['pin','pull_up','active_state','bounce_time'] : servo ? ['pin','initial_value','min_pulse_width','max_pulse_width','frame_width'] : kind === 'PWMLED' ? ['pin','active_high','initial_value','frequency'] : ['pin','active_high','initial_value'];
@@ -896,6 +1006,8 @@ export class PythonRunner {
       return value;
     });
     const arena = this.createArena();
+    const camera = this.createCamera();
+    const glasses = this.createGlasses();
     const zero = Object.create(null);
     for (const kind of ['LED','PWMLED','Button','Buzzer','Servo','DigitalOutputDevice','DigitalInputDevice']) zero[kind]=native(kind,(a,k)=>this.createDevice(kind,a,k));
     zero.Motor = native('Motor', (a, k) => this.createMotor(a, k));
@@ -925,6 +1037,51 @@ export class PythonRunner {
       const read=(address,register,length)=>{const addr=check(address);const reg=this.integer(register,'寄存器');const len=this.integer(length,'读取长度');if(reg<0||reg>255||len<1||len>32)this.fail('寄存器范围 0–255，读取长度范围 1–32。','ValueError');const result=this.callbacks.readI2C?.(addr,reg,len);if(result===undefined||result===null)this.fail('此元件模型未实现该寄存器读取。','OSError');return Array.isArray(result)||ArrayBuffer.isView(result)?Array.from(result):[result];};
       return {tag:'bus',members:{read_byte:native('SMBus.read_byte',(a,k)=>{const p=this.args(a,k,['i2c_addr']);check(this.require(p.i2c_addr,'i2c_addr'));return 0;}),write_quick:native('SMBus.write_quick',(a,k)=>{const p=this.args(a,k,['i2c_addr']);check(this.require(p.i2c_addr,'i2c_addr'));}),read_byte_data:native('SMBus.read_byte_data',(a,k)=>{const p=this.args(a,k,['i2c_addr','register']);return read(this.require(p.i2c_addr,'i2c_addr'),this.require(p.register,'register'),1)[0];}),read_i2c_block_data:native('SMBus.read_i2c_block_data',(a,k)=>{const p=this.args(a,k,['i2c_addr','register','length']);return read(this.require(p.i2c_addr,'i2c_addr'),this.require(p.register,'register'),this.require(p.length,'length'));}),close:native('SMBus.close',(a,k)=>{this.args(a,k,[]);closed=true;})}};
     });
-    return {time,math:moduleObject('math',mathMembers),pi_lab:moduleObject('pi_lab',{arena,navigation:this.createNavigation(),show_path:arena.methods.show_path,status:arena.methods.status}),gpiozero:moduleObject('gpiozero',zero),'RPi.GPIO':moduleObject('RPi.GPIO',gpio),smbus2:moduleObject('smbus2',{SMBus}),smbus:moduleObject('smbus',{SMBus})};
+    const machine = Object.create(null);
+    machine.Pin = native('machine.Pin', (a, k) => {
+      const p = this.args(a, k, ['id', 'mode', 'pull'], { mode: 1, pull: -1 });
+      const pin = this.integer(this.require(p.id, 'id'), '引脚');
+      if (pin < 0) this.fail('Pin 需要主板原生引脚编号（BCM / GPIO / GP / D 编号）。', 'ValueError');
+      if (![1, 2].includes(p.mode)) this.fail('mode 需要 Pin.IN 或 Pin.OUT。', 'ValueError');
+      const pull = p.pull === 3 ? 'up' : p.pull === 4 ? 'down' : 'none';
+      this.configure(pin, p.mode === 2 ? 'out' : 'in', pull);
+      if (p.mode === 2) this.output(pin, 0);
+      return { tag: 'pin', members: {
+        value: native('Pin.value', (a, k) => {
+          if (a.length || Object.keys(k).length) { const p2 = this.args(a, k, ['v']); this.output(pin, Number(Boolean(p2.v))); }
+          return this.input(pin);
+        }),
+        on: native('Pin.on', (a, k) => { this.args(a, k, []); this.output(pin, 1); }),
+        off: native('Pin.off', (a, k) => { this.args(a, k, []); this.output(pin, 0); }),
+        high: native('Pin.high', (a, k) => { this.args(a, k, []); this.output(pin, 1); }),
+        low: native('Pin.low', (a, k) => { this.args(a, k, []); this.output(pin, 0); }),
+        toggle: native('Pin.toggle', (a, k) => { this.args(a, k, []); this.output(pin, this.input(pin) ? 0 : 1); }),
+      } };
+    }, { IN: 1, OUT: 2, PULL_UP: 3, PULL_DOWN: 4 });
+    machine.PWM = native('machine.PWM', (a, k) => {
+      const p = this.args(a, k, ['pin', 'freq', 'duty_u16'], { freq: 1000, duty_u16: 0 });
+      const pin = this.integer(this.require(p.pin, 'pin'), '引脚');
+      this.configure(pin, 'out', 'none');
+      let freq = this.number(this.require(p.freq, 'freq')); if (freq <= 0) this.fail('freq 必须大于 0。', 'ValueError');
+      let duty16 = this.integer(p.duty_u16, 'duty_u16'); if (duty16 < 0 || duty16 > 65535) this.fail('duty_u16 范围 0–65535。', 'ValueError');
+      const setDuty = value => this.output(pin, Math.max(0, Math.min(1, value / 65535)));
+      setDuty(duty16);
+      return { tag: 'pwm', members: {
+        freq: native('PWM.freq', (a, k) => { const p2 = this.args(a, k, ['v'], { v: null }); if (p2.v === null) return freq; freq = this.number(this.require(p2.v, 'v')); if (freq <= 0) this.fail('freq 必须大于 0。', 'ValueError'); return freq; }),
+        duty_u16: native('PWM.duty_u16', (a, k) => { const p2 = this.args(a, k, ['v'], { v: null }); if (p2.v === null) return duty16; duty16 = this.integer(this.require(p2.v, 'v'), 'duty_u16'); if (duty16 < 0 || duty16 > 65535) this.fail('duty_u16 范围 0–65535。', 'ValueError'); setDuty(duty16); return duty16; }),
+        duty: native('PWM.duty', (a, k) => { const p2 = this.args(a, k, ['v'], { v: null }); if (p2.v === null) return Math.round(duty16 / 64); const d = this.integer(this.require(p2.v, 'v'), 'duty'); if (d < 0 || d > 1023) this.fail('duty 范围 0–1023。', 'ValueError'); duty16 = d * 64; setDuty(duty16); return d; }),
+        deinit: native('PWM.deinit', (a, k) => { this.args(a, k, []); this.output(pin, 0); }),
+      } };
+    });
+    machine.ADC = native('machine.ADC', (a, k) => {
+      const p = this.args(a, k, ['pin']);
+      const pin = this.integer(this.require(p.pin, 'pin'), '引脚');
+      const voltage = () => { const v = this.callbacks.readPinVoltage?.(pin); if (v === undefined || v === null) this.fail(`引脚 ${pin} 不是模拟输入（ADC）针脚。`, 'ValueError'); return v; };
+      return { tag: 'adc', members: {
+        read_u16: native('ADC.read_u16', (a, k) => { this.args(a, k, []); return Math.round(voltage() * 65535); }),
+        read: native('ADC.read', (a, k) => { this.args(a, k, []); return Math.round(voltage() * 4095); }),
+      } };
+    });
+    return {time,math:moduleObject('math',mathMembers),pi_lab:moduleObject('pi_lab',{arena,camera,glasses,navigation:this.createNavigation(),show_path:arena.methods.show_path,status:arena.methods.status}),gpiozero:moduleObject('gpiozero',zero),'RPi.GPIO':moduleObject('RPi.GPIO',gpio),smbus2:moduleObject('smbus2',{SMBus}),smbus:moduleObject('smbus',{SMBus}),machine:moduleObject('machine',machine)};
   }
 }

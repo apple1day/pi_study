@@ -58,6 +58,9 @@ function validatedDocument(value, validateDocument) {
   const document = {
     version: 1, lessonId: 'blank', title: input.title,
     code: checked.code, project: clone(checked.project),
+    ...(typeof checked.cCode === 'string' ? {cCode:checked.cCode} : {}),
+    ...(typeof checked.cppCode === 'string' ? {cppCode:checked.cppCode} : {}),
+    ...(['python','c','cpp'].includes(checked.language) ? {language:checked.language} : {}),
   };
   checkDocument(document);
   return document;

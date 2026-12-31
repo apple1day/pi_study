@@ -1,4 +1,4 @@
-import { normalizeVisionConfig } from './vision-model.js?v=1.8.0';
+import { normalizeVisionConfig } from './vision-model.js?v=1.16.0';
 
 const cameraProject = mode => ({
   components: [{id:'camera1',type:'csi_camera',x:745,y:160,props:{port:'auto'}}],

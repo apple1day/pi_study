@@ -1,4 +1,6 @@
-import { normalizeVisionConfig, analyzeVisionFrame, drawVisionDemo } from './vision-model.js?v=1.8.0';
+import { getBoardProfile } from './board-profiles.js?v=1.16.0';
+import { isPiBoard } from './board-pins.js?v=1.16.0';
+import { normalizeVisionConfig, analyzeVisionFrame, drawVisionDemo } from './vision-model.js?v=1.16.0';
 
 const MODE_LABELS = {color:'颜色目标', motion:'画面运动', line:'黑线循迹'};
 const SOURCE_LABELS = {demo:'内置演示', image:'本地图片', camera:'本机摄像头'};
@@ -141,12 +143,14 @@ export class VisionLab {
       this.previous = null;
       this.syncConfigControls();
     }
-    this.nodes.boardLabel.textContent = `当前设计 · ${board === 'pi5' ? 'Raspberry Pi 5' : 'Raspberry Pi 4B'}`;
-    this.nodes.boardCable.textContent = board === 'pi5'
+    this.nodes.boardLabel.textContent = `当前设计 · ${getBoardProfile(board).shortName}`;
+    this.nodes.boardCable.textContent = !isPiBoard(board)
+      ? '本页图像在浏览器内处理。要练习树莓派 CSI 或 USB 摄像头接线，请切换至 Pi 4B 或 Pi 5。'
+      : board === 'pi5'
       ? 'Pi 5：两个 22 针 CAM/DISP 口。连接 15 针相机端模块须使用 15–22 针相机排线。'
       : 'Pi 4B：独立的 15 针 CSI / CAMERA 口。连接 15 针相机端模块使用 15–15 针相机排线。';
     const list = Array.isArray(connections) ? connections : connections.connections || [];
-    this.nodes.connections.textContent = list.length
+    this.nodes.connections.textContent = !isPiBoard(board) ? '当前主板不使用树莓派摄像头接线模型。' : list.length
       ? list.map(item => `${item.componentId}：${item.portLabel || '未分配接口'}（${item.status === 'assigned' ? '设计已连接' : '请检查接口'}）`).join('；') + '。接口设计与本页图像来源独立。'
       : '当前设计没有摄像头元件。可以先完成图像实验，再从元件库添加 CSI 或 USB 摄像头。';
     this.updateControls();

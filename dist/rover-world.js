@@ -1,5 +1,5 @@
-import { validateNavigationConfig, NavigationSensors } from './navigation-model.js?v=1.8.0';
-import { validateRoverControls } from './rover-controls.js?v=1.8.0';
+import { validateNavigationConfig, NavigationSensors } from './navigation-model.js?v=1.16.0';
+import { validateRoverControls } from './rover-controls.js?v=1.16.0';
 
 /** A small, deterministic differential-drive teaching world. Distances are centimetres. */
 const TAU = Math.PI * 2;
@@ -9,7 +9,7 @@ const identifier = value => typeof value === 'string' && /^[-a-zA-Z0-9_]{1,60}$/
 
 export function validateRoverConfig(raw) {
   if (raw === undefined || raw === null) return undefined;
-  if (typeof raw !== 'object' || !['drive', 'avoid', 'path', 'navigation'].includes(raw.scenario)) throw new Error('小车场景类型无效。');
+  if (typeof raw !== 'object' || !['drive', 'avoid', 'path', 'line', 'navigation'].includes(raw.scenario)) throw new Error('小车场景类型无效。');
   const map = raw.map;
   if (!Array.isArray(map) || map.length < 3 || map.length > 40 || typeof map[0] !== 'string' || map[0].length < 3 || map[0].length > 40 || map.some(row => typeof row !== 'string' || row.length !== map[0].length || !/^[01]+$/.test(row))) throw new Error('小车地图应为 3–40 行、3–40 列的矩形 0/1 字符串。');
   const point = (value, name) => {
@@ -27,9 +27,29 @@ export function validateRoverConfig(raw) {
   const cellSize = number('cellSize', 20, 100, 25);
   const radius = number('radius', 4, 15, 8);
   if (radius >= cellSize / 2) throw new Error('小车半径必须小于半个格子。');
+  const width = map[0].length * cellSize, height = map.length * cellSize;
+  let track;
+  if (raw.track !== undefined) {
+    if (!Array.isArray(raw.track) || raw.track.length < 2 || raw.track.length > 300) throw new Error('巡线轨道应为 2–300 个 [x, y] 坐标点（厘米）。');
+    track = raw.track.map((point, index) => {
+      if (!Array.isArray(point) || point.length !== 2 || !Number.isFinite(point[0]) || !Number.isFinite(point[1])) throw new Error(`巡线轨道第 ${index + 1} 个点无效；每个点需要 [x, y] 厘米坐标。`);
+      if (point[0] < 0 || point[1] < 0 || point[0] > width || point[1] > height) throw new Error(`巡线轨道第 ${index + 1} 个点超出场地范围。`);
+      return [point[0], point[1]];
+    });
+  }
+  if (raw.scenario === 'line' && !track) throw new Error('巡线课程需要项目 rover.track 轨道点。');
+  let qr;
+  if (raw.qr !== undefined) {
+    if (!Array.isArray(raw.qr) || raw.qr.length > 20) throw new Error('二维码标记最多 20 个。');
+    qr = raw.qr.map((tag, index) => {
+      if (!tag || typeof tag !== 'object' || !Number.isFinite(tag.x) || !Number.isFinite(tag.y) || typeof tag.text !== 'string' || !tag.text || tag.text.length > 64) throw new Error(`二维码标记第 ${index + 1} 项无效；需要 x、y 厘米坐标和不超过 64 字符的文本。`);
+      if (tag.x < 0 || tag.y < 0 || tag.x > width || tag.y > height) throw new Error(`二维码标记第 ${index + 1} 项超出场地范围。`);
+      return { x: tag.x, y: tag.y, text: tag.text };
+    });
+  }
   for (const key of ['leftMotorId', 'rightMotorId', 'sensorId']) if (!identifier(raw[key])) throw new Error(`小车元件标识 ${key} 无效。`);
   if (raw.leftMotorId === raw.rightMotorId) throw new Error('左右电机必须是两个不同元件。');
-  return {scenario:raw.scenario, leftMotorId:raw.leftMotorId, rightMotorId:raw.rightMotorId, sensorId:raw.sensorId, map:[...map], start:{...start, heading:angle(heading)}, goal, cellSize, maxSpeed:number('maxSpeed', 1, 60, 30), wheelBase:number('wheelBase', 8, 30, 16), radius, controls:validateRoverControls(raw.controls), ...(raw.scenario==='navigation'?{navigation:validateNavigationConfig(raw.navigation,map,start,goal)}:{})};
+  return {scenario:raw.scenario, leftMotorId:raw.leftMotorId, rightMotorId:raw.rightMotorId, sensorId:raw.sensorId, map:[...map], start:{...start, heading:angle(heading)}, goal, cellSize, maxSpeed:number('maxSpeed', 1, 60, 30), wheelBase:number('wheelBase', 8, 30, 16), radius, controls:validateRoverControls(raw.controls), ...(track ? {track} : {}), ...(qr ? {qr} : {}), ...(raw.scenario==='navigation'?{navigation:validateNavigationConfig(raw.navigation,map,start,goal)}:{})};
 }
 
 export class RoverWorld {

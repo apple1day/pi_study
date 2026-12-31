@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Circuit, PINS, COMPONENTS } from '../dist/simulator.js';
+import { Circuit, PINS, COMPONENTS, activateBoardPins } from '../dist/simulator.js';
 
 const part = (id, type, props = {}) => ({ id, type, x: 0, y: 0, props });
 const wire = (from, to, id = `${from}_${to}`) => ({ id, from, to, color: '#55aaff' });
@@ -33,7 +33,7 @@ const prepareSonar = project => {
 test('Pi 4 forty physical pins map to the correct BCM numbers and rails', () => {
   assert.equal(PINS.length, 40);
   assert.equal(new Set(PINS.map(p => p.physical)).size, 40);
-  assert.deepEqual(PINS.map(p => p.bcm), [null,null,2,null,3,null,4,14,null,15,17,18,27,null,22,23,null,24,10,null,9,25,11,8,null,7,0,1,5,null,6,12,13,null,19,16,26,20,null,21]);
+  assert.deepEqual(PINS.map(p => p.num), [null,null,2,null,3,null,4,14,null,15,17,18,27,null,22,23,null,24,10,null,9,25,11,8,null,7,0,1,5,null,6,12,13,null,19,16,26,20,null,21]);
   assert.equal(PINS.filter(p => p.kind === 'gnd').length, 8);
   assert.equal(PINS[0].kind, 'power3'); assert.equal(PINS[1].kind, 'power5');
   assert.ok(COMPONENTS.led.terminals.find(t => t.id === 'A'));
@@ -552,4 +552,75 @@ test('a divider cannot silently rely on the internal pull-down as its only groun
   assert.equal(r.components.sonar.connected, false);
   assert.ok(r.diagnostics.some(d => d.code === 'HC_SR04_ECHO_DIVIDER'));
   assert.throws(() => c.readDistance(25, 24));
+});
+
+test('legacy DevKit camera and TF wiring cannot claim Sense readiness', async () => {
+  activateBoardPins('esp32');
+  try {
+    const project = {
+      components: [
+        part('cam', 'cam_module'), part('sd', 'sd_card'), part('lipo', 'lipo_battery'),
+      ],
+      wires: [
+        wire('lipo:P', 'cam:VCC'), wire('lipo:N', 'pi:16'), wire('cam:GND', 'pi:16'),
+        wire('cam:SDA', 'pi:26'), wire('cam:SCL', 'pi:29'),
+        wire('sd:VCC', 'pi:1'), wire('sd:GND', 'pi:16'),
+        wire('sd:CLK', 'pi:24'), wire('sd:CMD', 'pi:30'), wire('sd:D0', 'pi:25'),
+      ],
+    };
+    const c = new Circuit(project);
+    const out = c.evaluate();
+    assert.equal(out.components.cam.powered, false, 'no direct battery supply');
+    assert.equal(out.components.cam.ready, false, 'SCCB alone does not carry video');
+    assert.equal(out.components.sd.mounted, false, 'missing the Sense card slot and CS');
+    assert.equal(out.components.lipo.connected, true, 'battery shares ground and supplies 3.7V');
+    assert.equal(out.components.lipo.level, 100);
+    assert.equal(out.fault, false);
+  } finally { activateBoardPins('pi4b'); }
+});
+
+test('legacy DevKit 3V3 + GPIO cannot mount a USB drive', async () => {
+  activateBoardPins('esp32');
+  try {
+    const unpowered = new Circuit({
+      components: [part('cam', 'cam_module'), part('usb', 'usb_drive'), part('lipo', 'lipo_battery')],
+      wires: [wire('lipo:P', 'cam:VCC'), wire('lipo:N', 'pi:16'), wire('cam:GND', 'pi:16'),
+        wire('cam:SDA', 'pi:26'), wire('cam:SCL', 'pi:29'),
+        wire('usb:GND', 'pi:16'), wire('usb:DP', 'pi:24'), wire('usb:DN', 'pi:25')],
+    });
+    const out = unpowered.evaluate();
+    assert.equal(out.components.usb.mounted, false, 'unpowered USB drive stays unmounted');
+
+    const ready = new Circuit({
+      components: [part('cam', 'cam_module'), part('usb', 'usb_drive'), part('lipo', 'lipo_battery')],
+      wires: [wire('lipo:P', 'cam:VCC'), wire('lipo:N', 'pi:16'), wire('cam:GND', 'pi:16'),
+        wire('cam:SDA', 'pi:26'), wire('cam:SCL', 'pi:29'),
+        wire('usb:VCC', 'pi:1'), wire('usb:GND', 'pi:16'), wire('usb:DP', 'pi:24'), wire('usb:DN', 'pi:25')],
+    });
+    const ok = ready.evaluate();
+    assert.equal(ok.components.usb.powered, false);
+    assert.equal(ok.components.usb.mounted, false, 'DevKit has no native S3 USB host');
+    assert.equal(ok.components.usb.freeMb, 32768);
+    assert.equal(ok.fault, false);
+  } finally { activateBoardPins('pi4b'); }
+});
+
+test('glasses camera refuses to shoot without its data bus and rejects battery onto the 3V3 rail', async () => {
+  activateBoardPins('esp32');
+  try {
+    const noBus = new Circuit({
+      components: [part('cam', 'cam_module'), part('sd', 'sd_card'), part('lipo', 'lipo_battery')],
+      wires: [wire('lipo:P', 'cam:VCC'), wire('lipo:N', 'pi:16'), wire('cam:GND', 'pi:16'), wire('cam:SDA', 'pi:26'), wire('sd:VCC', 'pi:1'), wire('sd:GND', 'pi:16'), wire('sd:CLK', 'pi:24'), wire('sd:CMD', 'pi:30'), wire('sd:D0', 'pi:25')],
+    });
+    const out = noBus.evaluate();
+    assert.equal(out.components.cam.powered, false);
+    assert.equal(out.components.cam.ready, false, 'SCL missing keeps the camera idle');
+
+    const rail = new Circuit({
+      components: [part('cam', 'cam_module'), part('lipo', 'lipo_battery')],
+      wires: [wire('lipo:P', 'pi:1'), wire('lipo:N', 'pi:16')],
+    });
+    const faulted = rail.evaluate();
+    assert.equal(faulted.fault, true, 'battery onto the 3V3 rail is an electrical fault');
+  } finally { activateBoardPins('pi4b'); }
 });

@@ -1,6 +1,6 @@
-import { VISION_LESSONS } from './vision-lessons.js?v=1.8.0';
-import { NAVIGATION_LESSON } from './navigation-lesson.js?v=1.8.0';
-import { PRACTICAL_LESSONS } from './practical-lessons.js?v=1.8.0';
+import { VISION_LESSONS } from './vision-lessons.js?v=1.16.0';
+import { NAVIGATION_LESSON } from './navigation-lesson.js?v=1.16.0';
+import { PRACTICAL_LESSONS } from './practical-lessons.js?v=1.16.0';
 // Pi Lab's original lessons. Pin endpoints always use physical header numbers.
 // gpiozero constructor arguments use BCM numbers, as on a real Raspberry Pi.
 
@@ -50,7 +50,7 @@ const trafficProject = { components: [], wires: [] };
   );
 });
 
-import { ROVER_LESSONS } from './rover-lessons.js?v=1.8.0';
+import { ROVER_LESSONS } from './rover-lessons.js?v=1.16.0';
 
 const CORE_LESSONS = [
   {
@@ -86,6 +86,41 @@ while True:
     led.off()
     sleep(0.5)
 `,
+    languages: ['python', 'c', 'cpp'],
+    cCode: `#include <wiringPi.h>
+
+// wiringPiSetupGpio() 使用 BCM 编号：GPIO17 = 物理针脚 11
+int main(void) {
+    wiringPiSetupGpio();
+    pinMode(17, OUTPUT);
+    printf("GPIO17 闪烁实验开始\\n");
+    while (1) {
+        digitalWrite(17, HIGH);
+        delay(500);
+        digitalWrite(17, LOW);
+        delay(500);
+    }
+    return 0;
+}`,
+    cppCode: `#include <iostream>
+#include <wiringPi.h>
+
+// wiringPiSetupGpio() 使用 BCM 编号：GPIO17 = 物理针脚 11
+using namespace std;
+
+int main() {
+    wiringPiSetupGpio();
+    pinMode(17, OUTPUT);
+    printf("GPIO17 闪烁实验开始\\n");
+    while (1) {
+        digitalWrite(17, HIGH);
+        delay(500);
+        digitalWrite(17, LOW);
+        delay(500);
+    }
+    return 0;
+}`
+,
     project: ledProject(),
   },
   {
@@ -96,17 +131,18 @@ while True:
     minutes: 8,
     concept: '数字输入 · 上拉电阻 · 条件判断',
     goals: [
-      '理解输入引脚与输出引脚各自负责什么。',
-      '认识“按下接地”的按钮接法和内部上拉。',
-      '用 if 判断输入状态，控制 LED 输出。',
+      '学会“读输入”：让程序感知按钮，而不是只会控制输出。',
+      '理解按钮接法：一端接 GPIO27、一端接 GND，按下时引脚从高电平变低电平。',
+      '理解上拉电阻：没按下时让输入保持确定的高电平，而不是悬空乱跳。',
+      '用 if / else 根据输入做决定——这是所有交互程序的起点。',
     ],
     steps: [
       '按钮一端连接 GPIO27（物理 13），另一端连接 GND（物理 9）；LED 沿用上一课。',
-      '运行程序，通过元件上的按钮或其属性控制按下与松开。',
-      '观察按下时 LED 亮，松开时 LED 灭，同时查看 GPIO27 的电平。',
+      '运行程序后，单击或按住电路图中的按钮（或左下属性面板的「按住按钮」）；单击相当于短按一下。',
+      '观察按下时 LED 亮、松开时灭，并注意 GPIO27 的电平变化。',
       '交换 if 与 else 中的 on/off，再运行，观察灯变为“按下熄灭”。',
     ],
-    explanation: 'pull_up=True 会让没有按下的输入保持为高电平。按下按钮后，输入通过开关闭合接到地，电平变低；Button.is_pressed 会把这种低电平解释为“按下”。输入电平与应用含义可以不同。',
+    explanation: '这一课的学习目标是「数字输入」：上一课的 LED 是程序对外“说”，按钮则是程序向内“听”。button = Button(27, pull_up=True) 把 GPIO27 配置为带上拉的输入：没按时，内部上拉电阻让引脚保持高电平，is_pressed 为假；按下时按钮把 A、B 接通，引脚经导线直接接地，电平变低，is_pressed 为真。while 循环每 0.02 秒读取一次按钮，再用 if / else 决定 LED 亮灭——键盘、开关、传感器都从同一种“读输入再判断”的模式开始。',
     realWorld: '这里把按钮当作理想开关；真实机械按键会抖动，实物程序可使用 gpiozero 的消抖设置。四脚轻触按钮常有同侧脚内部相通，接线要先确认其实际结构。',
     code: `from gpiozero import LED, Button
 from time import sleep
@@ -122,6 +158,45 @@ while True:
         led.off()
     sleep(0.02)
 `,
+    languages: ['python', 'c', 'cpp'],
+    cCode: `#include <wiringPi.h>
+
+int main(void) {
+    wiringPiSetupGpio();
+    pinMode(17, OUTPUT);
+    pinMode(27, INPUT);
+    pullUpDnControl(27, PUD_UP);      // 内部上拉：松开时读到高电平
+    printf("按下按钮，让 LED 点亮\\n");
+    while (1) {
+        if (digitalRead(27) == LOW) { // 按下接地，读到低电平
+            digitalWrite(17, HIGH);
+        } else {
+            digitalWrite(17, LOW);
+        }
+    }
+    return 0;
+}`,
+    cppCode: `#include <iostream>
+#include <wiringPi.h>
+
+using namespace std;
+
+int main() {
+    wiringPiSetupGpio();
+    pinMode(17, OUTPUT);
+    pinMode(27, INPUT);
+    pullUpDnControl(27, PUD_UP);      // 内部上拉：松开时读到高电平
+    printf("按下按钮，让 LED 点亮\\n");
+    while (1) {
+        if (digitalRead(27) == LOW) { // 按下接地，读到低电平
+            digitalWrite(17, HIGH);
+        } else {
+            digitalWrite(17, LOW);
+        }
+    }
+    return 0;
+}`
+,
     project: buttonProject,
   },
   {
@@ -159,6 +234,49 @@ while True:
         led.value = 1 - step / 10
         sleep(0.1)
 `,
+    languages: ['python', 'c', 'cpp'],
+    cCode: `#include <wiringPi.h>
+
+// GPIO18 = 物理针脚 12；softPwm 输出 0–100 的占空比
+int main(void) {
+    wiringPiSetupGpio();
+    softPwmCreate(18, 0, 100);
+    printf("PWM 呼吸灯开始\\n");
+    while (1) {
+        for (int step = 0; step <= 10; step++) {
+            softPwmWrite(18, step * 10);
+            delay(100);
+        }
+        for (int step = 10; step >= 0; step--) {
+            softPwmWrite(18, step * 10);
+            delay(100);
+        }
+    }
+    return 0;
+}`,
+    cppCode: `#include <iostream>
+#include <wiringPi.h>
+
+// GPIO18 = 物理针脚 12；softPwm 输出 0–100 的占空比
+using namespace std;
+
+int main() {
+    wiringPiSetupGpio();
+    softPwmCreate(18, 0, 100);
+    printf("PWM 呼吸灯开始\\n");
+    while (1) {
+        for (int step = 0; step <= 10; step++) {
+            softPwmWrite(18, step * 10);
+            delay(100);
+        }
+        for (int step = 10; step >= 0; step--) {
+            softPwmWrite(18, step * 10);
+            delay(100);
+        }
+    }
+    return 0;
+}`
+,
     project: ledProject(12),
   },
   {
@@ -204,6 +322,61 @@ while True:
     sleep(1)
     yellow.off()
 `,
+    languages: ['python', 'c', 'cpp'],
+    cCode: `#include <wiringPi.h>
+
+int main(void) {
+    wiringPiSetupGpio();
+    pinMode(17, OUTPUT);  // 红灯 GPIO17（物理 11）
+    pinMode(27, OUTPUT);  // 黄灯 GPIO27（物理 13）
+    pinMode(22, OUTPUT);  // 绿灯 GPIO22（物理 15）
+    while (1) {
+        printf("红灯：等待\\n");
+        digitalWrite(17, HIGH);
+        delay(3000);
+        digitalWrite(17, LOW);
+
+        printf("绿灯：通行\\n");
+        digitalWrite(22, HIGH);
+        delay(3000);
+        digitalWrite(22, LOW);
+
+        printf("黄灯：准备停止\\n");
+        digitalWrite(27, HIGH);
+        delay(1000);
+        digitalWrite(27, LOW);
+    }
+    return 0;
+}`,
+    cppCode: `#include <iostream>
+#include <wiringPi.h>
+
+using namespace std;
+
+int main() {
+    wiringPiSetupGpio();
+    pinMode(17, OUTPUT);  // 红灯 GPIO17（物理 11）
+    pinMode(27, OUTPUT);  // 黄灯 GPIO27（物理 13）
+    pinMode(22, OUTPUT);  // 绿灯 GPIO22（物理 15）
+    while (1) {
+        printf("红灯：等待\\n");
+        digitalWrite(17, HIGH);
+        delay(3000);
+        digitalWrite(17, LOW);
+
+        printf("绿灯：通行\\n");
+        digitalWrite(22, HIGH);
+        delay(3000);
+        digitalWrite(22, LOW);
+
+        printf("黄灯：准备停止\\n");
+        digitalWrite(27, HIGH);
+        delay(1000);
+        digitalWrite(27, LOW);
+    }
+    return 0;
+}`
+,
     project: trafficProject,
   },
   {
@@ -242,6 +415,49 @@ while True:
     servo.max()
     sleep(1)
 `,
+    languages: ['python', 'c', 'cpp'],
+    cCode: `#include <wiringPi.h>
+
+// 教学模型把 softPwm 的 0–100 映射为舵机 0–180°
+int main(void) {
+    wiringPiSetupGpio();
+    softPwmCreate(18, 0, 100);   // SIG 接 GPIO18（物理 12）
+    while (1) {
+        printf("最小位置\\n");
+        softPwmWrite(18, 0);
+        delay(1000);
+        printf("中间位置\\n");
+        softPwmWrite(18, 50);
+        delay(1000);
+        printf("最大位置\\n");
+        softPwmWrite(18, 100);
+        delay(1000);
+    }
+    return 0;
+}`,
+    cppCode: `#include <iostream>
+#include <wiringPi.h>
+
+// 教学模型把 softPwm 的 0–100 映射为舵机 0–180°
+using namespace std;
+
+int main() {
+    wiringPiSetupGpio();
+    softPwmCreate(18, 0, 100);   // SIG 接 GPIO18（物理 12）
+    while (1) {
+        printf("最小位置\\n");
+        softPwmWrite(18, 0);
+        delay(1000);
+        printf("中间位置\\n");
+        softPwmWrite(18, 50);
+        delay(1000);
+        printf("最大位置\\n");
+        softPwmWrite(18, 100);
+        delay(1000);
+    }
+    return 0;
+}`
+,
     project: {
       components: [component('servo1', 'servo', 750, 260, {})],
       wires: [
@@ -282,6 +498,35 @@ while True:
     print("芯片 ID（十进制）：", chip_id)
     sleep(1)
 `,
+    languages: ['python', 'c', 'cpp'],
+    cCode: `#include <wiringPiI2C.h>
+
+int main(void) {
+    int fd = wiringPiI2CSetup(0x76);   // BME280 的总线地址
+    printf("检查地址 0x76 的 BME280\\n");
+    while (1) {
+        int chip_id = wiringPiI2CReadReg8(fd, 0xD0);
+        printf("芯片 ID（十进制）：%d\\n", chip_id);
+        delay(1000);
+    }
+    return 0;
+}`,
+    cppCode: `#include <iostream>
+#include <wiringPiI2C.h>
+
+using namespace std;
+
+int main() {
+    int fd = wiringPiI2CSetup(0x76);   // BME280 的总线地址
+    printf("检查地址 0x76 的 BME280\\n");
+    while (1) {
+        int chip_id = wiringPiI2CReadReg8(fd, 0xD0);
+        cout << "芯片 ID（十进制）：%d\\n" << chip_id) << endl;
+        delay(1000);
+    }
+    return 0;
+}`
+,
     project: {
       components: [component('bme1', 'bme280', 760, 250, { temperature: 24, humidity: 48, pressure: 1013.25, address: 0x76 })],
       wires: [
@@ -324,6 +569,39 @@ while True:
     buzzer.off()
     sleep(1)
 `,
+    languages: ['python', 'c', 'cpp'],
+    cCode: `#include <wiringPi.h>
+
+int main(void) {
+    wiringPiSetupGpio();
+    pinMode(23, OUTPUT);   // GPIO23 = 物理针脚 16
+    while (1) {
+        printf("短提示\\n");
+        digitalWrite(23, HIGH);
+        delay(150);
+        digitalWrite(23, LOW);
+        delay(1000);
+    }
+    return 0;
+}`,
+    cppCode: `#include <iostream>
+#include <wiringPi.h>
+
+using namespace std;
+
+int main() {
+    wiringPiSetupGpio();
+    pinMode(23, OUTPUT);   // GPIO23 = 物理针脚 16
+    while (1) {
+        printf("短提示\\n");
+        digitalWrite(23, HIGH);
+        delay(150);
+        digitalWrite(23, LOW);
+        delay(1000);
+    }
+    return 0;
+}`
+,
     project: {
       components: [component('buzzer1', 'buzzer', 750, 260, {})],
       wires: [
@@ -367,6 +645,43 @@ while True:
     print("GPIO17 = LOW")
     sleep(1)
 `,
+    languages: ['python', 'c', 'cpp'],
+    cCode: `#include <wiringPi.h>
+
+// GPIO17 经 1kΩ 电阻驱动三极管 B 极；负载从 3.3V 电源取电
+int main(void) {
+    wiringPiSetupGpio();
+    pinMode(17, OUTPUT);
+    while (1) {
+        digitalWrite(17, HIGH);
+        printf("GPIO17 = HIGH\\n");
+        delay(1000);
+        digitalWrite(17, LOW);
+        printf("GPIO17 = LOW\\n");
+        delay(1000);
+    }
+    return 0;
+}`,
+    cppCode: `#include <iostream>
+#include <wiringPi.h>
+
+// GPIO17 经 1kΩ 电阻驱动三极管 B 极；负载从 3.3V 电源取电
+using namespace std;
+
+int main() {
+    wiringPiSetupGpio();
+    pinMode(17, OUTPUT);
+    while (1) {
+        digitalWrite(17, HIGH);
+        printf("GPIO17 = HIGH\\n");
+        delay(1000);
+        digitalWrite(17, LOW);
+        printf("GPIO17 = LOW\\n");
+        delay(1000);
+    }
+    return 0;
+}`
+,
     project: {
       components: [
         component('r1', 'resistor', 650, 150, { ohms: 330 }),
@@ -386,7 +701,294 @@ while True:
   },
 ];
 
-export const LESSONS = [...CORE_LESSONS, ...ROVER_LESSONS, ...PRACTICAL_LESSONS, NAVIGATION_LESSON, ...VISION_LESSONS];
+// Board-first lessons: start from the board's own built-in LED, no external parts.
+const ARDUINO_BLINK_CPP = `// 板载 LED：Uno 是 D13，ESP32 是 GPIO2，Blue Pill 是 PC13（低电平点亮）
+void setup() {
+    pinMode(LED_BUILTIN, OUTPUT);
+}
+
+void loop() {
+    digitalWrite(LED_BUILTIN, HIGH);
+    delay(500);
+    digitalWrite(LED_BUILTIN, LOW);
+    delay(500);
+}
+`;
+const STM32_BLINK_CPP = `// Blue Pill 的板载 LED 接在 PC13 上，低电平点亮
+void setup() {
+    pinMode(LED_BUILTIN, OUTPUT);
+}
+
+void loop() {
+    digitalWrite(LED_BUILTIN, LOW);   // 低电平 → 点亮
+    delay(500);
+    digitalWrite(LED_BUILTIN, HIGH);  // 高电平 → 熄灭
+    delay(500);
+}
+`;
+const ESP32_BLINK_PY = `from machine import Pin
+from time import sleep
+
+# ESP32 DevKit 的板载 LED 接在 GPIO2
+led = Pin(2, Pin.OUT)
+print("GPIO2 板载 LED 闪烁实验开始")
+
+while True:
+    led.on()
+    sleep(0.5)
+    led.off()
+    sleep(0.5)
+`;
+const PICO_BLINK_PY = `from machine import Pin
+from time import sleep
+
+# Raspberry Pi Pico 的板载 LED 接在 GP25
+led = Pin(25, Pin.OUT)
+print("GP25 板载 LED 闪烁实验开始")
+
+while True:
+    led.on()
+    sleep(0.5)
+    led.off()
+    sleep(0.5)
+`;
+const BOARD_LESSONS = [
+  {
+    id: 'uno-blink',
+    board: 'uno',
+    title: 'Arduino UNO · 板载 LED',
+    subtitle: '用 D13 点亮第一盏灯，认识 Uno 排针',
+    level: '入门',
+    minutes: 6,
+    concept: '新板入门 · 板载 LED · D 编号',
+    goals: [
+      '认识 Arduino UNO 的排针：数字 D0–D13 与模拟 A0–A5。',
+      '找到板载 LED，它直接连在 D13 上，不需要外部接线。',
+      '运行 setup() + loop() 程序，观察闪烁节奏。',
+    ],
+    steps: [
+      '在顶部「主板版本」选择 Arduino UNO，本课会自动载入。',
+      '点击运行，观察板载 LED 每隔半秒切换一次状态。',
+      '把两个 delay(500) 改成 delay(100)，重新运行，比较节奏。',
+      '打开「40 针引脚图」查看 D13 的位置，再点击主板上的板载 LED 认识它。',
+    ],
+    explanation: 'Uno 使用 Arduino 风格程序：setup() 在开始时运行一次，loop() 反复运行。LED_BUILTIN 指向当前主板的板载 LED（Uno 上是 D13）。板载 LED 已经焊在板上，不需要元件和导线就能完成本课；主板上方绿色的小圆点就是它。',
+    realWorld: '真实 Uno 通过 USB 供电，板载 LED 由 D13 驱动。给 Arduino 编程通常使用 Arduino IDE：写入代码、编译后上传到主板。教学平台只解释 GPIO 思路，不生成真实固件。',
+    code: '# 本课使用 C++（Arduino 风格）\n',
+    languages: ['cpp'],
+    cCode: ARDUINO_BLINK_CPP,
+    cppCode: ARDUINO_BLINK_CPP,
+    project: { components: [], wires: [] },
+  },
+  {
+    id: 'esp32-blink',
+    board: 'esp32',
+    title: 'ESP32 · 板载 LED',
+    subtitle: '用 GPIO2 点亮板载灯，初识 MicroPython',
+    level: '入门',
+    minutes: 6,
+    concept: '新板入门 · 板载 LED · GPIO 编号',
+    goals: [
+      '认识 ESP32 DevKit 的排针与 GPIO 编号。',
+      '找到板载 LED，它直接连在 GPIO2 上。',
+      '用 MicroPython 的 machine.Pin 控制 LED。',
+    ],
+    steps: [
+      '在顶部「主板版本」选择 ESP32，本课会自动载入。',
+      '点击运行，观察板载 LED 闪烁。',
+      '把两个 sleep(0.5) 改成 sleep(0.1)，重新运行，比较节奏。',
+      '在代码区右上角切换到 C++，用 Arduino 风格重写同样的闪烁。',
+    ],
+    explanation: 'ESP32 常用 MicroPython（machine 模块）或 Arduino C++ 编程，代码使用 GPIO 编号。GPIO2 上已经接好板载 LED，不需要外部接线。machine.Pin(2, Pin.OUT) 把 GPIO2 设为输出，on() 输出高电平、off() 输出低电平。',
+    realWorld: '真实 ESP32 DevKit 通过 micro-USB 供电和烧录。MicroPython 需要先烧录固件，Arduino 程序在 Arduino IDE 中编译上传。教学平台不模拟 Wi-Fi / 蓝牙，也不生成固件。',
+    code: ESP32_BLINK_PY,
+    languages: ['python', 'cpp'],
+    cCode: ARDUINO_BLINK_CPP,
+    cppCode: ARDUINO_BLINK_CPP,
+    project: { components: [], wires: [] },
+  },
+  {
+    id: 'stm32-blink',
+    board: 'stm32f103c8',
+    title: 'STM32 Blue Pill · 板载 LED',
+    subtitle: 'PC13 低电平点亮，认识 Blue Pill',
+    level: '入门',
+    minutes: 6,
+    concept: '新板入门 · 板载 LED · 低电平有效',
+    goals: [
+      '认识 STM32F103C8T6 Blue Pill 的排针。',
+      '找到板载 LED：接在 PC13 上，低电平点亮。',
+      '理解「低电平有效」与普通 LED 的差别。',
+    ],
+    steps: [
+      '在顶部「主板版本」选择 STM32 Blue Pill，本课会自动载入。',
+      '点击运行，观察板载 LED 每隔半秒切换一次。',
+      '把 digitalWrite(LED_BUILTIN, LOW) 改成 HIGH，观察灯是亮还是灭。',
+      '打开「40 针引脚图」查看 PC13 的位置与编号说明。',
+    ],
+    explanation: 'Blue Pill 的板载 LED 接在 PC13 上，这一路是低电平点亮：输出 LOW 时亮，输出 HIGH 时灭。LED_BUILTIN 自动指向 PC13。本课使用 Arduino 核心的引脚编号（PA0=0 … PC13=32），代码里直接写 LED_BUILTIN 即可，也可以写数字 32。',
+    realWorld: '真实 Blue Pill 通常用 STM32CubeIDE、PlatformIO 或 Arduino 核心编程，经 SWD 或串口下载。教学平台只解释 GPIO 思路，不模拟调试接口与固件烧录。',
+    code: '# 本课使用 C++（Arduino 风格）\n',
+    languages: ['cpp'],
+    cCode: STM32_BLINK_CPP,
+    cppCode: STM32_BLINK_CPP,
+    project: { components: [], wires: [] },
+  },
+  {
+    id: 'pico-blink',
+    board: 'pico',
+    title: 'Raspberry Pi Pico · 板载 LED',
+    subtitle: '用 GP25 点亮板载灯，初识 MicroPython',
+    level: '入门',
+    minutes: 6,
+    concept: '新板入门 · 板载 LED · GP 编号',
+    goals: [
+      '认识 Raspberry Pi Pico 的排针与 GP 编号。',
+      '找到板载 LED，它直接连在 GP25 上。',
+      '用 MicroPython 的 machine.Pin 控制 LED。',
+    ],
+    steps: [
+      '在顶部「主板版本」选择 Raspberry Pi Pico，本课会自动载入。',
+      '点击运行，观察板载 LED 闪烁。',
+      '把两个 sleep(0.5) 改成 sleep(0.1)，重新运行，比较节奏。',
+      '打开「40 针引脚图」对比 Pico 与树莓派 4B 的排针差异。',
+    ],
+    explanation: 'Pico 是微控制器开发板，通常用 MicroPython 编程，代码使用 GP 编号。板载 LED 接在 GP25 上，不需要外部接线。machine.Pin(25, Pin.OUT) 把 GP25 设为输出；它与树莓派 4B 的 40 针排针同为 2×20，但引脚功能完全不同，切换主板时要重新核对。',
+    realWorld: '真实 Pico 按住 BOOTSEL 插入 USB 进入 UF2 下载模式，烧录 MicroPython 固件后用 Thonny 等工具写代码。教学平台不模拟文件系统与固件烧录。',
+    code: PICO_BLINK_PY,
+    languages: ['python'],
+    cCode: ARDUINO_BLINK_CPP,
+    cppCode: ARDUINO_BLINK_CPP,
+    project: { components: [], wires: [] },
+  },
+];
+
+// Build a fresh circuit so changing media never mutates the lesson template.
+export function glassesProject(storage = 'sd') {
+  const usb = storage==='usb';
+  const media = usb ? [
+    component('boost1','usb_power',590,298),
+    // Explicit assumptions, editable in the inspector. A loose drive from
+    // the catalogue has no implicit host stack or successful enumeration.
+    component('usb1','usb_drive',850,456,{freeMb:32768,host:true,enumerated:true,msc:true,fat:true}),
+  ] : [component('sd1','sd_card',804,345,{freeMb:32768})];
+  const links = usb ? [
+    ['lipo1:P','boost1:IN',POWER], ['pi:13','boost1:GND',GROUND],
+    ['boost1:OUT','usb1:VCC',POWER], ['pi:17','usb1:DN','#65c8b6'],
+    ['pi:18','usb1:DP',DATA], ['pi:13','usb1:GND',GROUND],
+  ] : [
+    ['pi:12','sd1:VCC',POWER], ['pi:13','sd1:GND',GROUND],
+    ['pi:9','sd1:CLK',SIGNAL], ['pi:11','sd1:CMD',DATA],
+    ['pi:10','sd1:D0','#65c8b6'], ['pi:22','sd1:CS','#efa849'],
+  ];
+  return {
+    board:'xiao_s3',
+    components:[
+      component('cam1','cam_module',836,108),
+      component('lipo1','lipo_battery',48,474,{level:100}),
+      component('button1','button',48,106),
+      component('r1','resistor',48,237,{ohms:470}),
+      component('led1','led',48,317,{color:'#ff6478',vf:1.9}),
+      ...media,
+    ],
+    wires:[
+      ['lipo1:P','pi:15',POWER], ['lipo1:N','pi:16',GROUND],
+      ['pi:19','cam1:VCC',POWER], ['pi:20','cam1:SCCB',DATA],
+      ['pi:21','cam1:DVP',SIGNAL], ['pi:13','cam1:GND',GROUND],
+      ['pi:2','button1:B',DATA], ['button1:A','pi:16',GROUND],
+      ['pi:4','r1:B',SIGNAL], ['r1:A','led1:A',SIGNAL], ['led1:K','pi:16',GROUND],
+      ...links,
+    ].map(([from,to,color],i)=>wire('g'+(i+1),from,to,color)),
+  };
+}
+
+const GLASSES_CAPTURE_PY = `from machine import Pin
+import time
+import pi_lab
+
+# D1 / GPIO2 按下接地，D3 / GPIO4 经 470 Ω 接前向红灯
+button = Pin(2, Pin.IN, Pin.PULL_UP)
+led = Pin(4, Pin.OUT)
+DEBOUNCE_MS = 30
+HOLD_MS = 2000
+raw = 1
+stable = 1
+changed_at = 0
+flash_until = 0
+mode = 'idle'
+print('单击拍照 · 长按 2 秒静音录像 · 再单击停止并保存')
+while True:
+    now = round(time.monotonic() * 1000)
+    sample = button.value()
+    if sample != raw:
+        raw = sample
+        changed_at = now
+
+    # 按下和松开都要稳定 30 毫秒才算一次变化
+    if raw != stable and now - changed_at >= DEBOUNCE_MS:
+        stable = raw
+        if stable == 0:
+            if mode == 'recording':
+                seconds = pi_lab.glasses.stop_recording()
+                mode = 'idle'
+                led.off()
+                print('模拟保存录像', seconds, '秒')
+            else:
+                pressed_at = changed_at
+                mode = 'pending'
+
+    if mode == 'pending':
+        # 松开时冻结按住时长，避免松手消抖把短按凑成 2 秒
+        held = now - pressed_at
+        if raw == 1:
+            held = changed_at - pressed_at
+        if held >= HOLD_MS:
+            led.on()
+            pi_lab.glasses.start_recording()
+            mode = 'recording'
+            print('开始录像 · 静音')
+        elif stable == 1:
+            led.on()
+            name = pi_lab.glasses.take_photo()
+            mode = 'idle'
+            flash_until = now + 200
+            print('模拟保存照片', name, '剩余', pi_lab.glasses.storage_free_mb(), 'MB')
+
+    # 闪灯期间继续读按键，避免漏掉下一次单击
+    if flash_until > 0 and now >= flash_until:
+        led.off()
+        flash_until = 0
+    time.sleep(0.01)`;
+
+export const GLASSES_LESSONS = [
+  {
+    id: 'glasses-photo',
+    board: 'xiao_s3',
+    title: '眼镜相机 · 单键拍照与录像',
+    subtitle: '单击拍照，长按 2 秒录像，再单击停止并保存',
+    level: '进阶',
+    minutes: 15,
+    concept: '按键消抖 · 拍摄状态机 · TF 卡与 USB Host',
+    goals: [
+      '用同一个快门区分拍照、开始录像和停止保存。',
+      '观察前向红灯、取景窗 REC 和剩余空间，确认每次按键只触发一次操作。',
+      '在同一课中比较默认 TF 卡与外接 U 盘的供电、接线和挂载条件。',
+    ],
+    steps: [
+      '点击运行，单击画布上的 button1。松手后红灯短亮，照片数增加 1。',
+      '按住同一按钮满 2 秒，看到 REC 和红灯常亮后松开。录像继续，照片数不变。',
+      '再单击一次快门，确认 REC 消失、红灯熄灭，控制台显示模拟保存的时长。直接停止程序会中断录像。',
+      '试着断开 TF 的 CS 或相机的 DVP，比较诊断。切到 U 盘预设后重复拍摄，尝试拔盘、枚举失败、空间不足或升压过流。',
+    ],
+    explanation: 'D1 / GPIO2 上拉，按下接地。电平稳定 30 毫秒后确认变化。待判定时，短按松开拍一张，按满 2 秒直接进入静音录像。录制时只响应下次按下，松开不会补拍。D3 / GPIO4 经 470 Ω 驱动前向红灯。每张照片按 0.45 MB、录像按 0.45 MB/s 模拟扣减容量，不生成真实文件。',
+    realWorld: 'XIAO ESP32-S3 Sense 由受保护的单节锂电池接 BAT± 供电，摄像头扩展板通过 SCCB 配置、DVP 传图。TF 使用 SCK 7、MISO 8、MOSI 9、CS 21，片选和板载灯共用。外接 U 盘须从电池另一路升压限流，只给 USB-A 供 5V。板端 VBUS 隔离，USB-C 只引出 D− 19、D+ 20 和地，Host 工作时不能接电脑。依次检查 Host、枚举、MSC 和 FAT，详见「主板与实机」。',
+    code: GLASSES_CAPTURE_PY,
+    languages: ['python'],
+    project: glassesProject(),
+  },
+];
+
+export const LESSONS = [...CORE_LESSONS, ...ROVER_LESSONS, ...PRACTICAL_LESSONS, ...BOARD_LESSONS, ...GLASSES_LESSONS, NAVIGATION_LESSON, ...VISION_LESSONS];
 
 export const SOURCES = [
   { title: 'GPIO Zero 舵机、Servo.value 与 RGB LED', url: 'https://gpiozero.readthedocs.io/en/stable/api_output.html#servo' },

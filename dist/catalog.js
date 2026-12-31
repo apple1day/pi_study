@@ -6,9 +6,9 @@
  * Multiple cards may deliberately share one simulated component type.
  */
 
-import { WIRING_COMPONENTS } from './extra-components.js?v=1.8.0';
-import { DESIGN_COMPONENTS } from './design-components.js?v=1.8.0';
-import { CAMERA_COMPONENTS } from './camera-design.js?v=1.8.0';
+import { WIRING_COMPONENTS } from './extra-components.js?v=1.16.0';
+import { DESIGN_COMPONENTS } from './design-components.js?v=1.16.0';
+import { CAMERA_COMPONENTS } from './camera-design.js?v=1.16.0';
 
 export const PART_CATEGORIES = Object.freeze([
   { id: 'basic', label: '基础元件' },
@@ -101,6 +101,21 @@ export const PART_CATALOG = Object.freeze([
   part('button_6mm', 'button', '6mm 轻触按钮', 'sensors',
     '教学图简化成 A、B 两个逻辑端，按住接通、松开断开。6mm 表示目录外形类别；实际按钮脚位按器件核对。',
     ['按钮', 'button', '6mm', '轻触', '按键', '输入', '上拉'], { pressed: false }),
+  part('ov5640_cam','cam_module','Sense 摄像头扩展板','sensors',
+    '原装扩展座供电，SCCB 配置，DVP 含图像数据、时钟和同步。配套摄像头型号以到货为准。',
+    ['摄像头','OV2640','OV3660','OV5640','camera','拍照','录像','眼镜','ESP32-S3','DVP','SCCB'],{}),
+  part('tf_card_32g','sd_card','Sense TF 卡槽','sensors',
+    '扩展板上的 3V3 microSD 卡槽，SPI 的 SCK/MISO/MOSI/CS 对应 GPIO7/8/9/21。',
+    ['TF卡','SD卡','MicroSD','存储','保存','SPI','FAT32'],{freeMb:32768}),
+  part('usb_drive_32g','usb_drive','USB-A U 盘','sensors',
+    '受保护的 5V VBUS，D− 接 GPIO19、D+ 接 GPIO20。请在属性中设置 Host、枚举、MSC 和 FAT 状态。',
+    ['U盘','USB','Type-C','存储','保存','Host','MSC','D+','D-'],{freeMb:32768}),
+  part('usb_power_5v','usb_power','USB 升压与保护','basic',
+    '由受保护的 1S 电池升压，串接限流及防反灌开关。只给 USB-A VBUS 供电。',
+    ['USB','升压','VBUS','5V','限流','供电'],{}),
+  part('lipo_400mah','lipo_battery','受保护 1S 锂电池','basic',
+    '额定 3.7V，正负接 BAT±，禁止直供摄像头或 U 盘。按峰值电流核对电池规格。',
+    ['锂电池','3.7V','lipo','电池','充电','眼镜','供电'],{level:100}),
   part('slide_switch', 'switch', '拨动开关（两端）', 'sensors',
     'A、B 两端保持闭合或断开，可用来学习持续输入；当前不是三端单刀双掷模型。',
     ['开关', 'switch', 'slide', '拨动', '保持', '输入'], { closed: false }),

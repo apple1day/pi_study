@@ -1,3 +1,4 @@
+import {isPiBoard, pinLayout} from '../dist/board-pins.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -19,7 +20,7 @@ function section(start,end){
 const functions=[
   section('function pinPoint(','function endpointName('),
   section('function history(','function updateHistoryButtons('),
-  section('function calculateWireRoute(','function selectWire('),
+  section('function supportsWireWaypoints(','function selectWire('),
   section('function releasePointer(',"window.addEventListener('pointerup',releasePointer)"),
   section("document.addEventListener('keydown',e=>{","document.addEventListener('keyup'"),
 ].join('\n');
@@ -77,6 +78,7 @@ function fixture(project=projectFor()){
     return nodes.get(id);
   };
   c={
+    benchView:'circuit', glassesState:{recording:false}, simpleView:false, isPiBoard, pinLayout, pressTimers:new Map(), bendDrag:null,
     COMPONENTS,normalizeBoardId,headerPinPoint,routeWire,
     normalizeWireWaypoints,withWireWaypoints,resetWireWaypoints,MAX_WIRE_WAYPOINTS,WIRE_LAYOUT_BOUNDS,
     project:clone(project),clone,$,CSS:{escape:value=>String(value)},

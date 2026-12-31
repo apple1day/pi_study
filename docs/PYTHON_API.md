@@ -48,7 +48,7 @@ Pi Lab 在浏览器中使用 JavaScript 词法分析器、语法分析器和解�
 | 循环 | `while 条件:`、`for x in range(...):`；也可遍历列表或字符串 | 无循环 `else`、迭代器协议和生成器表达式 |
 | 循环控制 | `break`、`continue`、`pass` | `break/continue` 只能在循环内 |
 | 调用 | 位置参数、关键字参数、方法调用 | 无 `*args`、`**kwargs` 展开 |
-| 导入 | `import time`、`import RPi.GPIO as GPIO`、`from gpiozero import Motor, Robot`、`from math import atan2`、`from pi_lab import arena`、导入别名 | 模块仅限本文列出的白名单；无 `import *` |
+| 导入 | `import time`、`import RPi.GPIO as GPIO`、`from gpiozero import Motor, Robot`、`from math import atan2`、`from pi_lab import arena`、`from pi_lab import camera`、导入别名 | 模块仅限本文列出的白名单；无 `import *` |
 
 带逗号的括号表达式会被当前解析器表示成列表，不构成独立、不可变的 Python tuple 类型；课程代码统一使用列表。
 
@@ -262,7 +262,7 @@ while True:
 
 ### 4.2.1 DigitalInputDevice
 
-v1.7.0 增加通用数字输入适配器，用于 PIR、红外、霍尔的教学 OUT，也可读取已有数字接线。它读取当前 `Circuit` 求得的引脚电平，不直接读取元件的 `triggered` 属性。
+通用数字输入适配器 `DigitalInputDevice`，用于 PIR、红外、霍尔的教学 OUT，也可读取已有数字接线。它读取当前 `Circuit` 求得的引脚电平，不直接读取元件的 `triggered` 属性。
 
 ```python
 sensor = DigitalInputDevice(17, pull_up=False)
@@ -334,7 +334,7 @@ servo.max()
 
 这只是位置教学映射，不模拟机械负载、堵转、供电电流和真实脉宽抖动。
 
-第 12–15 课沿用相同 `Servo` 接口，用独立 5V 电源供电，机械场景读取电路角度。教学角度可转换为 `servo.value = angle / 90 - 1`；夹爪默认 30° 闭合、120° 打开，道闸默认 0° / 90°，云台第二轴为 `Servo(19)`。缓慢动作由 Python 插值与 `sleep` 组成，不是新增的真实速度 API。
+第 13–16 课沿用相同 `Servo` 接口，用独立 5V 电源供电，机械场景读取电路角度。教学角度可转换为 `servo.value = angle / 90 - 1`；夹爪默认 30° 闭合、120° 打开，道闸默认 0° / 90°，云台第二轴为 `Servo(19)`。缓慢动作由 Python 插值与 `sleep` 组成，不是新增的真实速度 API。
 
 机械试动参数生成普通可读 Python，再通过原运行器和电路执行；不会给 `Servo` 增加夹力、抓取成功或摄像头能力。正常完成有限程序会保留末次输出，点击页面停止则清除 GPIO。场景保留最后姿态并标记未驱动只是显示约定，不能推断实物断电后的姿态。操作与具体接线见 [MECHANISMS_AND_SCENARIOS.md](MECHANISMS_AND_SCENARIOS.md)。
 
@@ -605,7 +605,7 @@ heading = atan2(dy, dx)
 
 参数及结果必须是有限数值；负数平方根等定义域错误不会伪装成有效输出。完整 `math` 模块、复数、NumPy 和其他数值库没有被加载。A* 路径跟踪使用这些受限函数完成距离与方向计算。
 
-## 9. `pi_lab` 场地教学接口
+## 9. `pi_lab` 场地与眼镜相机接口
 
 ```python
 from pi_lab import arena, show_path, status
@@ -645,9 +645,9 @@ show_path([[arena.row, arena.col]])
 
 真正的 A* 在 [rover-lessons.js](../dist/rover-lessons.js) 的 Python 源码里使用列表执行。搜索完成后，代码通过 `Robot` 控制 GPIO；场景根据连接后的电机输出更新位置。路径显示、传感器读取和电机控制是分别实现的接口。
 
-编辑障碍或目标会先停止当前程序，随后重新运行时再次取得地图与起点。第11课没有实现行驶中的动态建图、定位估计或地图更新后自动重规划。第19课使用下面独立的传感器接口；两者都没有实现 SLAM。
+编辑障碍或目标会先停止当前程序，随后重新运行时再次取得地图与起点。第11课没有实现行驶中的动态建图、定位估计或地图更新后自动重规划。第 25 课使用下面独立的传感器接口；两者都没有实现 SLAM。
 
-### 第19课：`pi_lab.navigation` 传感器接口
+### 第 25 课：`pi_lab.navigation` 传感器接口
 
 ```python
 from pi_lab import navigation
@@ -670,6 +670,45 @@ frame = navigation.read()
 | `status(text)` | 显示阶段或停车原因 |
 
 编码器按输出车轮每圈360个有效 x4 计数建模，真实硬件的 `RotaryEncoder.steps` 计数倍率需另行标定。传感器帧的时间戳用于计算控制周期；重复/过期帧、异常计数和接线错误都不能当作新鲜有效读数。Python 从计数增量计算里程计、从角速度积分相对航向，再通过现有 `Motor/Robot` 输出。默认控制回路、误差注入和硬件迁移见 [ENCODER_NAVIGATION.md](ENCODER_NAVIGATION.md)。
+
+### 车载虚拟相机
+
+```python
+from pi_lab import camera
+
+cx = camera.line_center()          # 黑线在画面中的水平位置：0 最左、1 最右；看不到线时为 None
+color = camera.average_color(0.0, 0.0, 1.0, 1.0)   # 区域平均 [r, g, b]，每通道 0–255 整数
+blob = camera.blob_center(255, 0, 0, 60)           # 红色色块质心 [x, y]，0–1；找不到为 None
+text = camera.qr_text()            # 画面内二维码文本；没有可见二维码时为 None
+bright = camera.luminance()        # 画面整体亮度，0 全黑、1 全白
+```
+
+| 成员 | 含义 |
+| --- | --- |
+| `width`、`height` | 虚拟画面分辨率，当前为 96 × 72 |
+| `luminance()` | 全画面平均亮度，0–1 |
+| `average_color(x1, y1, x2, y2)` | 归一化区域（0–1）内的平均颜色，返回 `[r, g, b]` 0–255 整数；要求 `x1 < x2` 且 `y1 < y2` |
+| `line_center()` | 画面下方区域里深色黑线的水平位置，0–1；找不到返回 `None` |
+| `blob_center(r, g, b, tolerance)` | 与给定颜色（0–255）在容差内的像素质心 `[x, y]`，0–1；像素过少返回 `None` |
+| `qr_text()` | 完全进入画面的第一个二维码标记的文本，否则 `None` |
+
+`pi_lab.camera` 是第 12 课视觉巡线场景专用的教学接口：小车前方的地面、轨道黑线、障碍格与二维码标记按理想几何投影渲染成画面，再给出上述简化读数。它不启动摄像头、不做真实光学成像或解码，也不能在真实树莓派上导入。没有加载小车场景或场景不含相机模型时，任何读取都会报错；二维码只有在场景配置了标记（`rover.qr`）时才有意义。实机对应物是摄像头采集加图像处理（如 OpenCV 的 `cv2.inRange` 与质心计算），左右轮速的修正逻辑可以原样迁移。
+
+### 第 24 课的单键眼镜相机
+
+用 `import pi_lab` 后调用 `pi_lab.glasses`。本课通过 `machine.Pin` 读取 D1 / GPIO2 上拉输入，通过 D3 / GPIO4 控制前向红灯。使用 [Sense 预设](XIAO_CAMERA.md) 时，快门按下读到 0，松开读到 1。短按和长按的判断由课程程序完成。
+
+| 调用 | 返回值与行为 |
+| --- | --- |
+| `pi_lab.glasses.take_photo()` | 模拟写入一张照片，返回 JPG 文件名字符串。录像中不能另拍 |
+| `pi_lab.glasses.start_recording()` | 开始静音录像，返回初始时长 0。录制中不能重复启动 |
+| `pi_lab.glasses.stop_recording()` | 再次检查写入条件，正常结束时返回时长，单位秒，四舍五入到 0.1 秒 |
+| `pi_lab.glasses.photo_count()` | 当前模拟照片计数 |
+| `pi_lab.glasses.recording()` | 是否正在录像，返回布尔值 |
+| `pi_lab.glasses.storage_free_mb()` | 模拟存储剩余 MB 数，向下取整 |
+| `pi_lab.glasses.battery_level()` | 模拟电量百分比，四舍五入取整 |
+
+拍照或开录前须点亮前向红灯，保证相机就绪，且只有一个已挂载的拍摄目标。正常停录时先调用 `stop_recording()`，再关闭红灯。关闭指示灯后才尝试停录会触发检查错误。模拟文件名和时长供教学使用，不会生成媒体文件。USB 台架需使用[独立的 ESP-IDF 工程](../examples/xiao_usb_camera/)。
 
 ## 10. 错误与行号
 

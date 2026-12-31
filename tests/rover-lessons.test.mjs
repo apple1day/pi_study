@@ -4,6 +4,7 @@ import { PythonRunner } from '../dist/python.js';
 import { Circuit } from '../dist/simulator.js';
 import { RoverWorld } from '../dist/rover-world.js';
 import { ROVER_LESSONS } from '../dist/rover-lessons.js';
+import { renderCameraFrame, qrTextInView } from '../dist/camera-bridge.js';
 
 const clone = value => JSON.parse(JSON.stringify(value));
 const near = (actual, expected, tolerance = 1e-6) =>
@@ -22,6 +23,8 @@ function openRover(id, { changeProject = () => {}, changeCode = code => code, pr
     readPin: pin => circuit.readPin(pin),
     readDistance: (...args) => circuit.readDistance(...args),
     getArena: () => world.getArena(),
+    cameraFrame: () => renderCameraFrame(world),
+    cameraQRText: () => qrTextInView(world),
     showPath: path => { paths.push(clone(path)); world.setPath(path); },
     arenaStatus: text => world.setStatus(text),
     log: text => logs.push(String(text)),
@@ -160,6 +163,25 @@ test('an unreachable A* map reports failure, draws no false path and never moves
   assert.deepEqual(lab.speeds(), [0, 0]);
   assert.match(lab.world.status, /没有可达路径/);
   assert.ok(lab.logs.some(line => line.includes('A* 无路可达')));
+});
+
+test('line lesson steers from camera.line_center readings and stops at the FINISH QR tag', () => {
+  const lab = openRover('rover_line', { productionBudget: true });
+  const frames = lab.finish();
+  assert.equal(lab.world.collisionCount, 0);
+  assert.ok(lab.world.travelled > 150, 'the rover follows the visible track');
+  assert.ok(frames > 100, 'the wheels integrate the camera-driven speeds over time');
+  assert.ok(lab.logs.some(line => line.includes('FINISH')), 'the camera reads the terminal QR text');
+  assert.deepEqual(lab.speeds(), [0, 0]);
+  assert.ok(Math.abs(lab.world.heading) < 0.5, 'the final straight segment settles the heading');
+  const track = lab.project.rover.track;
+  const distanceToSegment = (px, py, ax, ay, bx, by) => {
+    const abx = bx - ax, aby = by - ay, lengthSquared = abx * abx + aby * aby;
+    const t = Math.max(0, Math.min(1, ((px - ax) * abx + (py - ay) * aby) / lengthSquared));
+    return Math.hypot(px - (ax + t * abx), py - (ay + t * aby));
+  };
+  const minDistance = Math.min(...track.slice(1).map(([bx, by], index) => distanceToSegment(lab.world.x, lab.world.y, track[index][0], track[index][1], bx, by)));
+  assert.ok(minDistance < 12, `the rover finishes near the track (${minDistance.toFixed(1)} cm)`);
 });
 
 test('disconnecting VM or standby stops world motion despite live forward commands and restoring the wire resumes it', () => {

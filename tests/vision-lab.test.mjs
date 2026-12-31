@@ -141,3 +141,15 @@ test('disabled inputs and disabled mode buttons do not change the project', () =
   assert.equal(saves,0);
   assert.equal(lab.config.mode,'color');
 });
+
+test('vision hardware instructions follow the active board, including non-Pi projects', () => {
+  const nodes = {boardLabel:{},boardCable:{},connections:{}};
+  const lab = controller({nodes, active:false});
+  lab.setContext({board:'uno'});
+  assert.match(nodes.boardLabel.textContent, /Arduino UNO/);
+  assert.doesNotMatch(nodes.boardCable.textContent, /15–15/);
+  lab.setContext({board:'pi5'});
+  assert.match(nodes.boardCable.textContent, /15–22/);
+  lab.setContext({board:'pi4b'});
+  assert.match(nodes.boardCable.textContent, /15–15/);
+});
