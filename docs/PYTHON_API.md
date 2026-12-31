@@ -112,7 +112,7 @@ GPIO0/1 虽然存在于映射中，但界面将它们标为 HAT EEPROM 用途；
 
 ## 4. `gpiozero` 教学接口
 
-可导入：`LED`、`PWMLED`、`Button`、`Buzzer`、`Servo`、`DigitalOutputDevice`、`Motor`、`Robot`、`DistanceSensor`。这些是明确实现的教学适配器，不是完整 GPIO Zero 包。
+可导入：`LED`、`PWMLED`、`Button`、`Buzzer`、`Servo`、`DigitalOutputDevice`、`DigitalInputDevice`、`Motor`、`Robot`、`DistanceSensor`。这些是明确实现的教学适配器，不是完整 GPIO Zero 包。
 
 ### 4.1 LED、PWMLED 和 Buzzer
 
@@ -220,7 +220,9 @@ while True:
 
 电位器和光敏电阻由电路模型计算电阻及节点电压，没有对应的新 Python 设备类。Raspberry Pi 4B / Pi 5 的标准 GPIO 没有内建通用 ADC，本运行器也没有 `analogRead()` 一类模拟量读取接口。把滑动端或分压中点接到 GPIO 后，`GPIO.input()` / `Button` 一类接口只能得到模型阈值判断后的数字状态，不能返回连续的电压或光照测量值。需要模拟量采样的实物方案应另接 ADC；当前模型没有实现外接 ADC 的转换协议和读取接口。
 
-元件库中标为“仅接线”的显示屏、NeoPixel 等模块用于认识引脚和连接，未提供显示驱动、像素写入或相应总线响应。添加它们不会自动启用 `neopixel`、显示库、`spidev` 或其他 Python 包；现有导入白名单及不支持 API 的报错规则保持不变。支持的 I²C 地址识别仍以 BME280/SSD1306 等已实现模型为准，不能靠导线完整就推断一个仅接线模块会响应扫描。
+元件库中标为“仅接线”的显示屏、NeoPixel 和 DHT22 / DS18B20 / BH1750 / VL53L0X 等模块用于认识引脚和连接，未提供显示驱动、像素写入、测量读数或相应总线响应。添加它们不会自动启用 `neopixel`、显示库、`spidev` 或其他 Python 包；现有导入白名单及不支持 API 的报错规则保持不变。支持的 I²C 地址识别仍以 BME280/SSD1306 等已实现模型为准，不能靠导线完整就推断一个仅接线模块会响应扫描。
+
+CSI / USB 摄像头是接口设计元件，没有 GPIO 端子；选择摄像头不会启用 `picamera2`、`cv2`、`libcamera` 或任何视频 API。专用连接不参与 Python 输入读取，也不向小车导航提供位置。
 
 ### 4.2 Button
 
@@ -258,6 +260,47 @@ while True:
     sleep(0.05)
 ```
 
+### 4.2.1 DigitalInputDevice
+
+通用数字输入适配器 `DigitalInputDevice`，用于 PIR、红外、霍尔的教学 OUT，也可读取已有数字接线。它读取当前 `Circuit` 求得的引脚电平，不直接读取元件的 `triggered` 属性。
+
+```python
+sensor = DigitalInputDevice(17, pull_up=False)
+```
+
+| 接口 / 参数 | 当前行为 |
+| --- | --- |
+| `pin` | BCM GPIO 编号；配置为输入 |
+| `pull_up=False` | 默认值；内部下拉，高电平解释为有效 |
+| `pull_up=True` | 内部上拉，低电平解释为有效 |
+| `pull_up=None` | 不启用内部拉电阻，必须同时指定布尔 `active_state` |
+| `active_state` | 只在 `pull_up=None` 时显式设为 `True` / `False`；启用内部拉电阻时由 `pull_up` 决定 |
+| `.value` | 只读逻辑状态：有效为 1，无效为 0；不返回模拟电压 |
+| `.is_active` | 只读布尔状态，与 `.value` 的逻辑含义相同 |
+| `.wait_for_active(timeout=None)` | 协作等待有效电平；超时后继续执行 |
+| `.wait_for_inactive(timeout=None)` | 协作等待无效电平；超时后继续执行 |
+| `.close()` / `.closed` | 关闭时将该 GPIO 设为无上拉 / 下拉的输入；可以重复关闭；`.closed` 返回关闭状态 |
+
+等待使用仿真时间，`timeout` 为非负秒数或 `None`；等待成功和超时都返回 `None`，如需区分，应再读 `.is_active`。关闭后读取 `.value`、`.is_active` 或调用等待方法会报错，`.closed` 和重复 `.close()` 仍可使用。
+
+`bounce_time` 只允许省略或设为 `None`，其他值明确报不支持；没有去抖、平滑采样、`when_activated` / `when_deactivated` 回调、线程、`hold_time` 或触发范围模型。`MotionSensor`、`LineSensor` 等完整 GPIO Zero 类没有加入浏览器导入清单。
+
+**可运行示例：PIR 感应灯。**使用“人体感应灯”模板：PIR VCC 接 5V、GND 共地、3.3V OUT 接 GPIO17；LED 经 330Ω 串联电阻接 GPIO27。
+
+```python
+from gpiozero import DigitalInputDevice, LED
+from time import sleep
+
+sensor = DigitalInputDevice(17, pull_up=False)
+led = LED(27)
+
+while True:
+    led.value = sensor.value
+    sleep(0.05)
+```
+
+红外 / 霍尔模型默认低电平有效，应使用 `pull_up=True`，使触发对应 `.value == 1`。更改元件的“低电平有效”后，需要同步调整代码。断电后的 OUT 为高阻，引脚读数可能由上拉 / 下拉决定；读到某个值并不证明传感器已供电。输出短接或与另一个输出冲突时，界面的电气检查会阻止继续把输入当作有效反馈。接线与模型约定见 [CUSTOM_DESIGN.md](CUSTOM_DESIGN.md)。
+
 ### 4.3 Servo
 
 ```python
@@ -291,7 +334,7 @@ servo.max()
 
 这只是位置教学映射，不模拟机械负载、堵转、供电电流和真实脉宽抖动。
 
-第 12–15 课沿用相同 `Servo` 接口，用独立 5V 电源供电，机械场景读取电路角度。教学角度可转换为 `servo.value = angle / 90 - 1`；夹爪默认 30° 闭合、120° 打开，道闸默认 0° / 90°，云台第二轴为 `Servo(19)`。缓慢动作由 Python 插值与 `sleep` 组成，不是新增的真实速度 API。
+第 13–16 课沿用相同 `Servo` 接口，用独立 5V 电源供电，机械场景读取电路角度。教学角度可转换为 `servo.value = angle / 90 - 1`；夹爪默认 30° 闭合、120° 打开，道闸默认 0° / 90°，云台第二轴为 `Servo(19)`。缓慢动作由 Python 插值与 `sleep` 组成，不是新增的真实速度 API。
 
 机械试动参数生成普通可读 Python，再通过原运行器和电路执行；不会给 `Servo` 增加夹力、抓取成功或摄像头能力。正常完成有限程序会保留末次输出，点击页面停止则清除 GPIO。场景保留最后姿态并标记未驱动只是显示约定，不能推断实物断电后的姿态。操作与具体接线见 [MECHANISMS_AND_SCENARIOS.md](MECHANISMS_AND_SCENARIOS.md)。
 
@@ -573,7 +616,7 @@ status("正在读取已知地图")
 show_path([[arena.row, arena.col]])
 ```
 
-这个模块提供小车场景的**已知地图与理想位姿**，不代表传感器自动建图或定位。没有加载有效小车场景时，读取场地属性或调用显示方法会报错。`pi_lab` 不是可直接安装到真实 Pi 的导航库。
+上述 `arena` 接口用于第9–11课，提供小车场景的**已知地图与理想位姿**，不代表传感器自动建图或定位。没有加载有效小车场景时，读取场地属性或调用显示方法会报错。`pi_lab` 不是可直接安装到真实 Pi 的导航库。
 
 ### 动态只读状态
 
@@ -602,7 +645,31 @@ show_path([[arena.row, arena.col]])
 
 真正的 A* 在 [rover-lessons.js](../dist/rover-lessons.js) 的 Python 源码里使用列表执行。搜索完成后，代码通过 `Robot` 控制 GPIO；场景根据连接后的电机输出更新位置。路径显示、传感器读取和电机控制是分别实现的接口。
 
-编辑障碍或目标会先停止当前程序，随后重新运行时再次取得地图与起点。当前课程没有实现行驶中的动态建图、定位误差估计、地图更新后自动重规划或 SLAM。
+编辑障碍或目标会先停止当前程序，随后重新运行时再次取得地图与起点。第11课没有实现行驶中的动态建图、定位估计或地图更新后自动重规划。第 25 课使用下面独立的传感器接口；两者都没有实现 SLAM。
+
+### 第 25 课：`pi_lab.navigation` 传感器接口
+
+```python
+from pi_lab import navigation
+frame = navigation.read()
+# [仿真时间秒, 左累计有效计数, 右累计有效计数, 顺时针角速度 rad/s]
+```
+
+新课禁止使用 `arena` 真值接口；`navigation.x`、`navigation.y`、`navigation.heading` 等属性也不可用。初始条件与运行中的反馈明确分开：
+
+| 属性 / 调用 | 契约 |
+| --- | --- |
+| `grid` | 初始已知地图的可修改副本；改动不会改变环境，新障碍不会自动同步进来 |
+| `rows`、`cols`、`goal_row`、`goal_col` | 静态地图尺寸与目标，索引从0开始 |
+| `start_x`、`start_y`、`start_heading` | 人工给定的初始摆放位置（cm）与朝向（rad），不是实时位置 |
+| `cell_size`、`wheel_base`、`sensor_offset`、`cm_per_tick`、`max_speed` | 格长、轮距、前向测距原点偏移、每计数距离、标定满速；长度单位cm，速度cm/s |
+| `use_imu` | 本次任务是否启用可选陀螺仪；配置后重新运行生效 |
+| `read()` | 返回新的四元素传感器帧；验证接线与输入模式，IMU未启用时角速度为0 |
+| `pose(x,y,heading,left_speed,right_speed)` | 仅将 Python 计算的估算位姿与测量轮速交给显示层，不改变真实模拟位置 |
+| `path([[row,col],...])` | 显示本地规划路线；不会驾驶小车 |
+| `status(text)` | 显示阶段或停车原因 |
+
+编码器按输出车轮每圈360个有效 x4 计数建模，真实硬件的 `RotaryEncoder.steps` 计数倍率需另行标定。传感器帧的时间戳用于计算控制周期；重复/过期帧、异常计数和接线错误都不能当作新鲜有效读数。Python 从计数增量计算里程计、从角速度积分相对航向，再通过现有 `Motor/Robot` 输出。默认控制回路、误差注入和硬件迁移见 [ENCODER_NAVIGATION.md](ENCODER_NAVIGATION.md)。
 
 ### 车载虚拟相机
 

@@ -6,7 +6,9 @@
  * Multiple cards may deliberately share one simulated component type.
  */
 
-import { WIRING_COMPONENTS } from './extra-components.js?v=1.15.0';
+import { WIRING_COMPONENTS } from './extra-components.js?v=1.16.0';
+import { DESIGN_COMPONENTS } from './design-components.js?v=1.16.0';
+import { CAMERA_COMPONENTS } from './camera-design.js?v=1.16.0';
 
 export const PART_CATEGORIES = Object.freeze([
   { id: 'basic', label: '基础元件' },
@@ -14,6 +16,7 @@ export const PART_CATEGORIES = Object.freeze([
   { id: 'sensors', label: '传感与输入' },
   { id: 'displays', label: '显示模块' },
   { id: 'actuators', label: '执行器' },
+  { id: 'cameras', label: '摄像头与接口' },
 ]);
 
 const part = (id, type, name, category, description, keywords, props = {}, capability = 'simulation') => ({
@@ -34,6 +37,27 @@ const wiringCards = [
 ].map(([type, category, keywords]) => {
   const meta = WIRING_COMPONENTS[type];
   return part(type, type, meta.label, category, meta.description, keywords, {}, 'wiring');
+});
+
+const designSensorCards = [
+  ['pir_sensor', ['PIR', '人体', '感应', '移动', 'motion', '5V', '3.3V', 'DigitalInputDevice', 'OUT']],
+  ['ir_sensor', ['IR', '红外', '障碍', '循迹', '避障', 'line', 'obstacle', 'DigitalInputDevice', 'OUT']],
+  ['hall_sensor', ['Hall', '霍尔', '磁场', '磁感应', 'magnetic', 'DigitalInputDevice', 'OUT']],
+  ['dht22', ['DHT22', 'AM2302', '温度', '湿度', '单总线', 'DATA', '接线']],
+  ['ds18b20', ['DS18B20', '温度', '1-Wire', '单总线', 'DQ', 'DATA', '接线']],
+  ['bh1750', ['BH1750', '光照', '照度', 'lux', 'I2C', 'I²C', 'SDA', 'SCL', '接线']],
+  ['vl53l0x', ['VL53L0X', 'ToF', '测距', '距离', 'I2C', 'I²C', 'SDA', 'SCL', '接线']],
+].map(([type, keywords]) => {
+  const meta = DESIGN_COMPONENTS[type];
+  return part(type, type, meta.label, 'sensors', meta.description, keywords, { ...meta.defaults }, meta.capability === 'wiring' ? 'wiring' : 'simulation');
+});
+
+const cameraCards = [
+  ['csi_camera', ['CSI', 'camera', '摄像头', '相机', '排线', '15针', '22针', 'CAM', 'MIPI', '接口设计']],
+  ['usb_camera', ['USB', 'camera', 'webcam', '摄像头', '相机', 'USB-A', '接口设计']],
+].map(([type, keywords]) => {
+  const meta = CAMERA_COMPONENTS[type];
+  return part(type, type, meta.label, 'cameras', meta.description, keywords, { ...meta.defaults }, 'interface');
 });
 
 export const PART_CATALOG = Object.freeze([
@@ -138,5 +162,13 @@ export const PART_CATALOG = Object.freeze([
     'VCC 接 5V；TRIG 发送触发，ECHO 经 330Ω/470Ω 分压到 GPIO。小车课从场景读取距离。',
     ['HC-SR04', 'ultrasonic', '超声波', '测距', '避障', 'TRIG', 'ECHO'], {distanceCm:100}),
 
+  part('wheel_encoder','wheel_encoder','A/B 双相轮编码器','sensors',
+    '3.3V 兼容轮轴计数模型。编码器导航实验中生成反馈；自由实验可学习 A/B 相与公共地接线。',
+    ['编码器','encoder','A/B','反馈','轮速','里程计']),
+  part('imu_gyro','imu_gyro','I²C 陀螺仪（教学）','sensors',
+    '导航实验提供 Z 轴角速度与可调零偏，辅助相对航向估计；不提供真实坐标或绝对航向。',
+    ['IMU','陀螺仪','I2C','SDA','SCL','角速度','定位']),
+  ...designSensorCards,
+  ...cameraCards,
   ...wiringCards,
 ]);

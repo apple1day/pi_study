@@ -1,4 +1,6 @@
-import { PRACTICAL_LESSONS } from './practical-lessons.js?v=1.15.0';
+import { VISION_LESSONS } from './vision-lessons.js?v=1.16.0';
+import { NAVIGATION_LESSON } from './navigation-lesson.js?v=1.16.0';
+import { PRACTICAL_LESSONS } from './practical-lessons.js?v=1.16.0';
 // Pi Lab's original lessons. Pin endpoints always use physical header numbers.
 // gpiozero constructor arguments use BCM numbers, as on a real Raspberry Pi.
 
@@ -48,7 +50,7 @@ const trafficProject = { components: [], wires: [] };
   );
 });
 
-import { ROVER_LESSONS } from './rover-lessons.js?v=1.15.0';
+import { ROVER_LESSONS } from './rover-lessons.js?v=1.16.0';
 
 const CORE_LESSONS = [
   {
@@ -986,7 +988,7 @@ export const GLASSES_LESSONS = [
   },
 ];
 
-export const LESSONS = [...CORE_LESSONS, ...ROVER_LESSONS, ...PRACTICAL_LESSONS, ...BOARD_LESSONS, ...GLASSES_LESSONS];
+export const LESSONS = [...CORE_LESSONS, ...ROVER_LESSONS, ...PRACTICAL_LESSONS, ...BOARD_LESSONS, ...GLASSES_LESSONS, NAVIGATION_LESSON, ...VISION_LESSONS];
 
 export const SOURCES = [
   { title: 'GPIO Zero 舵机、Servo.value 与 RGB LED', url: 'https://gpiozero.readthedocs.io/en/stable/api_output.html#servo' },

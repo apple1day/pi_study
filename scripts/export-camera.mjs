@@ -1,5 +1,6 @@
 // Usage: node scripts/export-camera.mjs [output.html]
 // Preserve native ES module live bindings (especially the active board's PINS).
+import { embedVisionExample } from './embed-vision-example.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +23,7 @@ function collect(name) {
   if (visiting.has(name)) throw Error('Circular module dependency: ' + name);
   visiting.add(name);
   let source = read(name);
+  if (name === 'vision-lab.js') source = embedVisionExample(source);
   if (name === 'app.js') {
     const query = /new URLSearchParams\((?:window\.)?location\.search\)\.get\(['"]lesson['"]\)/;
     if (!query.test(source)) throw Error('Review the lesson deep link in app.js');

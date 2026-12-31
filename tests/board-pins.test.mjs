@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOARD_PIN_SETS, pinByNumber, pinLayout, pinNumberLabel, isPiBoard } from '../dist/board-pins.js?v=1.15.0';
+import { BOARD_PIN_SETS, pinByNumber, pinLayout, pinNumberLabel, isPiBoard } from '../dist/board-pins.js?v=1.16.0';
 import { Circuit, PINS, activateBoardPins } from '../dist/simulator.js';
 import { CRunner, ARDUINO_HELP } from '../dist/c-runner.js';
 import { PythonRunner } from '../dist/python.js';
@@ -123,6 +123,8 @@ test('Python machine module drives pins, PWM duty and ADC reads', () => {
     log: () => {},
     onStop: () => {},
   });
+  // This single-tick assertion tests GPIO semantics, independent of the UI frame budget.
+  runner.maxMillisPerTick = 1000;
   runner.start(`from machine import Pin, PWM, ADC\nled = Pin(2, Pin.OUT)\nled.on()\npwm = PWM(4, 1000, 32768)\nv = ADC(26).read_u16()\nled.toggle()`);
   runner.tick(0.1);
   assert.equal(runner.error, null);

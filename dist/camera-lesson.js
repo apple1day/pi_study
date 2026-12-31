@@ -1,9 +1,9 @@
-import { glassesProject } from './lessons.js?v=1.15.0';
-import { cameraJournal } from './capture.js?v=1.15.0';
+import { glassesProject } from './lessons.js?v=1.16.0';
+import { cameraJournal } from './capture.js?v=1.16.0';
 
 export const CAMERA_ID='glasses-photo';
 export const cameraMode=project=>project.components.some(c=>c.type==='usb_drive')?'usb':'sd';
-export const wiringImage=mode=>mode==='usb'?'./sense-wiring.svg?v=1.15.0':'./sense-tf.svg?v=1.15.0';
+export const wiringImage=mode=>mode==='usb'?'./sense-wiring.svg?v=1.16.0':'./sense-tf.svg?v=1.16.0';
 
 export function migrateCameraDrafts(stored) {
   if (stored.cameraRevision===1) return;
@@ -100,7 +100,7 @@ export function cameraPanel({redraw,changeMedia,locate,endpointName}) {
   async function loadFrame(){
     loaded=true;
     try {
-      const response=await fetch('./camera-frame.svg?v=1.15.0');
+      const response=await fetch('./camera-frame.svg?v=1.16.0');
       if(!response.ok)throw Error('frame');
       const host=$('cameraIllustration');
       host.innerHTML=await response.text();

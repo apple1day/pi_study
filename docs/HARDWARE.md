@@ -1,6 +1,6 @@
 # 树莓派 4B / Pi 5 引脚与元件说明
 
-本文解释实验台采用的硬件编号、元件连接和已经实现的模型。引脚与元件定义以 [dist/simulator.js](../dist/simulator.js) 为准，18 个课程的默认接线见 [LESSONS.md](LESSONS.md)、[dist/lessons.js](../dist/lessons.js)、[dist/rover-lessons.js](../dist/rover-lessons.js) 和 [dist/practical-lessons.js](../dist/practical-lessons.js)。
+本文解释实验台采用的硬件编号、元件连接和已经实现的模型。引脚与元件定义以 [dist/simulator.js](../dist/simulator.js) 为准，28 门课程与默认接线见 [LESSONS.md](LESSONS.md)、[dist/lessons.js](../dist/lessons.js)、[dist/rover-lessons.js](../dist/rover-lessons.js) 和 [dist/practical-lessons.js](../dist/practical-lessons.js)。
 
 ## 1. 目标板：Raspberry Pi 4 Model B 与 Raspberry Pi 5
 
@@ -18,7 +18,7 @@
 | 典型运行方式 | 启动操作系统，再运行 Python 等应用 | 将程序或固件写入板载存储并执行 |
 | Linux | 典型使用方式包含 Linux | Pico 通常不运行 Linux |
 | 常见 Python 接口 | `gpiozero` 与相应后端、Linux I²C/SPI；原版 `RPi.GPIO` 不适用于 Pi 5 | MicroPython 的 `machine.Pin` 等接口 |
-| 本项目的学习目标 | 两代标准 40 针 GPIO 与常见控制写法 | 没有作为本项目的目标板 |
+| 本项目的学习目标 | 两代标准 40 针 GPIO 与常见控制写法 | 第 23 课演示 MicroPython 板载 LED |
 
 两者都有“Raspberry Pi”名称，但针脚、运行环境和库不能直接混用。参考的 Wokwi 链接是 Pico 项目，其模拟范围以 [Wokwi 的支持清单](https://docs.wokwi.com/getting-started/supported-hardware)为准。产品类别的区别也见 [Raspberry Pi 官方硬件文档](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html)。
 
@@ -93,10 +93,12 @@ GPIO0、GPIO1 通常用于 HAT 标识 EEPROM，普通入门实验优先使用其
 | GPIO23 | 16 | 蜂鸣器输出；小车 BIN2 |
 | GPIO25 | 22 | 小车与道闸 HC-SR04 TRIG |
 | GPIO24 | 18 | 小车与道闸 HC-SR04 ECHO 分压后的输入 |
-| GPIO2 | 3 | BME280 的 SDA |
-| GPIO3 | 5 | BME280 的 SCL |
+| GPIO2 | 3 | BME280 与第 25 课可选 IMU 的 SDA |
+| GPIO3 | 5 | BME280 与第 25 课可选 IMU 的 SCL |
+| GPIO5 / GPIO6 | 29 / 31 | 第 25 课左轮编码器 A / B |
+| GPIO16 / GPIO26 | 36 / 37 | 第 25 课右轮编码器 A / B |
 | 3.3V | 1 | BME280 模拟供电、NPN 课程的 LED 负载电源；小车 VCC、PWMA/PWMB |
-| 5V | 2 | 第 5 课舵机、HC-SR04 模拟供电；第 12–15 课舵机使用独立 5V |
+| 5V | 2 | 第 5 课舵机、HC-SR04 模拟供电；第 13–16 课舵机使用独立 5V |
 | GND | 6 | LED、舵机、BME280 回地，以及 NPN 发射极 |
 | GND | 9 | 按钮回地 |
 | GND | 14 | 蜂鸣器回地 |
@@ -117,7 +119,7 @@ Pi 4B 与 Pi 5 的 GPIO 都使用 3.3V 逻辑，GPIO 输入不耐 5V。排针上
 
 指示灯等小负载也必须核对限流和额定值。电机、舵机、继电器线圈及其他较大负载需要合适电源与驱动。模型没有完整模拟电源容量、每个 GPIO 的实际输出阻抗、所有引脚总电流限制或芯片损坏过程。
 
-第 5 课把舵机 VCC 连到主板模拟 5V，练习三条线的角色；第 12–15 课使用 `supply_5v` 独立 5V 元件，更清楚地区分控制信号和工作电源。实物应按舵机电压、启动和堵转电流选择电源；外部电源地与 Pi 的 GND 共地，控制信号才有共同参考。是否可从 Pi 的 5V 排针供电，需要评估整套真实供电预算，不能由网页运行成功推断。
+第 5 课把舵机 VCC 连到主板模拟 5V，练习三条线的角色；第 13–16 课使用 `supply_5v` 独立 5V 元件，更清楚地区分控制信号和工作电源。实物应按舵机电压、启动和堵转电流选择电源；外部电源地与 Pi 的 GND 共地，控制信号才有共同参考。是否可从 Pi 的 5V 排针供电，需要评估整套真实供电预算，不能由网页运行成功推断。
 
 ### 机械场景的独立 5V 电源
 
@@ -135,7 +137,7 @@ Pi 4B 与 Pi 5 的 GPIO 都使用 3.3V 逻辑，GPIO 输入不耐 5V。排针上
 
 ## 5. 元件端子与已实现的行为
 
-元件库目前提供 **45 个目录条目、33 种元件类型**。其中 21 种类型具有电路或输入输出教学模型，2 种支持 I²C 识别，10 种只供接线教学。LED 颜色和电阻阻值等预设共用底层类型。分类、搜索、拖入画布的用法与完整清单见 [COMPONENT_LIBRARY.md](COMPONENT_LIBRARY.md)。第 24 课的快门、前向灯和专用 USB 台架见 [XIAO_CAMERA.md](XIAO_CAMERA.md)。
+元件库目前提供 **56 个目录条目、44 种元件类型**。其中 26 种类型具有电路或输入输出教学模型，2 种支持 I²C 识别，14 种只供接线教学，2 种用于摄像头接口设计。LED 颜色和电阻阻值等预设共用底层类型。分类、搜索、拖入画布的用法与完整清单见 [COMPONENT_LIBRARY.md](COMPONENT_LIBRARY.md)。第 24 课的快门、前向灯和专用 USB 台架见 [XIAO_CAMERA.md](XIAO_CAMERA.md)。
 
 | 元件类型 | 端子 | 已实现 | 主要边界 |
 | --- | --- | --- | --- |
@@ -214,7 +216,7 @@ NPN 三极管有三个功能端子，它们不能简化成“三个正负脚”�
 
 ### 小车：独立电源、H 桥与电机
 
-三门小车课程共用同一套硬件接线，完整项目在 [rover-lessons.js](../dist/rover-lessons.js)，符号尺寸和端点在 [rover-components.js](../dist/rover-components.js)。驱动器上方为 VCC、VM、GND、STBY，左侧为 A 通道控制、右侧为 B 通道控制、下方为电机输出；这是网页布局，不能代替实物模块的丝印和脚序。
+第 9–12 课的小车共用同一套硬件接线。第 25 课另加[编码器与可选 IMU](ENCODER_NAVIGATION.md)。前四课的完整项目在 [rover-lessons.js](../dist/rover-lessons.js)，符号尺寸和端点在 [rover-components.js](../dist/rover-components.js)。驱动器上方为 VCC、VM、GND、STBY，左侧为 A 通道控制、右侧为 B 通道控制、下方为电机输出；这是网页布局，不能代替实物模块的丝印和脚序。
 
 | 回路 | 默认连接 |
 | --- | --- |

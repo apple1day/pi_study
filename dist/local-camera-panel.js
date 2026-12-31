@@ -1,5 +1,5 @@
-import {bindShutter, frameJPEG, mediaName, recordVideo, requestCamera} from './local-camera.js?v=1.15.0';
-import {pickMediaFolder, saveMediaFile} from './local-media-store.js?v=1.15.0';
+import {bindShutter, frameJPEG, mediaName, recordVideo, requestCamera} from './local-camera.js?v=1.16.0';
+import {pickMediaFolder, saveMediaFile} from './local-media-store.js?v=1.16.0';
 
 const cameraErrors = {
   NotAllowedError:'摄像头权限未开启。请在浏览器和系统设置里允许本页使用摄像头，再重试。',
