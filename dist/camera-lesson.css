@@ -51,3 +51,51 @@ html[data-theme=dark] #cameraPanel{--cam-accent:#66dcb1;--cam-faint:#1d382f;--ca
   .cam-tabs button{padding:8px 4px}
   #cameraStatus{font-size:16px}
 }
+
+/* Live supply readout and the adjustable, isolated Type-C bench. */
+#cameraPowerPane{font-size:13px;font-variant-numeric:tabular-nums}
+.pw-live,.pw-times{display:grid;grid-template-columns:1fr 1.18fr 1fr;gap:5px}
+.pw-live>div,.pw-times>div{display:grid;align-content:start;gap:3px;min-width:0}
+.pw-live>div+div,.pw-times>div+div{padding-left:12px;border-left:1px solid var(--line)}
+.pw-live small,.pw-live span,.pw-times span,.pw-head span,.pw-limit,.pw-circuit span{font-size:12px;color:var(--cam-dim)}
+.pw-live strong{font-size:clamp(14px,3cqw,21px);line-height:1.4}
+#powerWatts,.pw-sliders b,#powerInput,.pw-tuning summary{color:var(--cam-accent)}
+.pw-rail{height:7px;border-radius:4px;background:var(--line);margin:12px 0;position:relative;overflow:hidden}
+.pw-rail i{display:block;height:100%;background:var(--cam-accent)}
+.pw-rail i.low{background:var(--cam-alert)}
+.pw-rail:after{position:absolute;inset:0 auto 0 20%;content:"";border-left:2px solid var(--paper)}
+.pw-row,.pw-actions{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.pw-times{margin:7px 0 12px;padding:10px 12px;background:var(--surface);border-radius:8px}
+.pw-times .pw-active :is(strong,span){color:var(--cam-accent);font-weight:700}
+.pw-times strong{font-size:clamp(14px,2.7cqw,18px)}
+#cameraPanel #powerAlert{padding:7px 10px;margin-bottom:10px;border-left:3px solid var(--cam-alert);color:var(--cam-alert);background:var(--surface)}
+.pw-grid{display:grid;grid-template-columns:minmax(260px,4fr) minmax(0,6fr);gap:16px}
+.pw-controls,.pw-sliders{display:grid;gap:10px;align-content:start}
+.pw-controls,.pw-circuit,.pw-pair label,.pw-sliders label{min-width:0}
+.pw-pair,.pw-sliders{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+.pw-pair label{display:grid;gap:4px;color:var(--cam-dim);font-size:12px}
+#cameraPowerPane :is(select,input[type=number],button){background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:5px 7px;min-width:0;max-width:100%;height:33px;color:var(--ink);font:inherit}
+#cameraPowerPane :is(select,input[type=number]):focus{outline:2px solid var(--cam-accent)}
+#cameraPowerPane input{accent-color:var(--cam-accent)}
+#cameraPowerPane input[type=range]{display:block;width:100%;margin:5px 0 0;cursor:pointer}
+.pw-switches label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.pw-switches input{margin:0;width:16px;height:16px}
+#cameraPowerPane .pw-actions button{background:var(--cam-faint);color:var(--cam-accent);border-color:transparent;font-size:12px;flex:auto}
+#cameraPowerPane .pw-actions button:hover{border-color:var(--cam-accent)}
+#powerDiagram{margin-top:6px;border:1px solid var(--line);background:#fff;border-radius:8px;overflow:hidden}
+#powerDiagram svg{display:block;margin:auto;width:100%;height:auto}
+.pw-tuning{margin:12px 0;border-top:1px solid var(--line);padding-top:10px;line-height:1.6}
+.pw-tuning summary{cursor:pointer;font-weight:600}
+.pw-tuning .pw-pair{margin-top:8px;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center}
+@container (max-width:630px){
+  .pw-grid{grid-template-columns:100%}
+  .pw-controls>.pw-pair{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@container (max-width:460px){
+  .pw-controls>.pw-pair,.pw-tuning .pw-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pw-live>div+div,.pw-times>div+div{padding-left:5px}
+  .pw-times{padding:8px 5px}
+  .cam-tabs button{font-size:12px;padding:9px 2px}
+  .pw-live span,.pw-live small,.pw-times span{font-size:11px}
+  .pw-head span{font-size:11px}
+}

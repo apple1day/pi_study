@@ -7,7 +7,7 @@
  * by duty cycle, so the displayed voltage/current is a teaching average.
  */
 
-import { senseModel } from './sense.js?v=1.16.0';
+import { senseModel } from './sense.js?v=1.16.1';
 import { WIRING_COMPONENTS } from './extra-components.js?v=1.16.0';
 import { ROVER_COMPONENTS } from './rover-components.js?v=1.16.0';
 import { MECHANISM_COMPONENTS } from './mechanism-components.js?v=1.16.0';
@@ -379,14 +379,15 @@ export class Circuit {
       if (external.some(p => same(`${c.id}:P`, `${p.id}:P`) || same(`${c.id}:P`, `${p.id}:N`))) issue('LIPO_MULTIPLE', '独立电源之间不能直接并联正极；本模型只允许共享公共地。', true);
       if (!s.grounded && !s.error) issue('LIPO_GROUND', '锂电池负极必须与开发板及负载 GND 共地；未共地时不提供驱动。');
       if (propsOf(c).protected !== true) issue('LIPO_UNPROTECTED','需带保护板的单节锂电池。',true);
-      if (s.level <= 0) issue('LIPO_EMPTY','电池电量耗尽。');
       if (ACTIVE_PINS.some(pin => !['BAT','NEG'].includes(pin.senseNet) && same(c.id+':P','pi:'+pin.physical)))
         issue('LIPO_UNSAFE','电池正极不可接 GPIO、USB 或扩展座。',true);
-      s.valid = !s.error && s.grounded && s.connected;
-      if (s.valid) addSource(`${c.id}:P`, 3.7, 1, 'lipo_battery', c.id);
+      s.wiredOK = !s.error && s.grounded && s.connected;
+      if (s.level <= 0 && !s.error) issue('LIPO_EMPTY','电池电量耗尽。');
+      s.valid = s.wiredOK && s.level > 0;
+      if (s.valid && this.project.board !== 'xiao_s3') addSource(c.id+':P', 3.7, 1, 'lipo_battery', c.id);
     }
     const sense = senseModel({pins: ACTIVE_PINS, board: this.project.board, parts: knownComponents,
-      endpoints, same, wired, propsOf, gndRef, p3Ref, batteries: lipoBatteries, addSource, diagnostic, configs: this.configs});
+      endpoints, same, wired, propsOf, gndRef, p3Ref, batteries: lipoBatteries, powerOptions: this.project.cameraPower, cameraLoad: this.cameraLoad, addSource, diagnostic, configs: this.configs});
     if (sense.unsafe) boardFault = true;
     for (const c of knownComponents.filter(c => c.type === 'hc_sr04')) {
       const s = { id: c.id, powered: same(`${c.id}:VCC`, p5Ref) && same(`${c.id}:GND`, gndRef), error: null };
@@ -958,8 +959,8 @@ export class Circuit {
       if (c.type === 'lipo_battery') {
         const state = lipoBatteries.get(c.id);
         out.level = state ? state.level : clamp(validNumber(p.level, 100), 0, 100);
-        out.supplyVoltage = state && state.valid ? 3.7 : null;
-        out.connected = !!state && state.valid;
+        out.connected = !!state && (sense.energy ? sense.energy.reading.packOK && !boardFault : state.valid);
+        out.supplyVoltage = out.connected ? sense.energy?.reading.volts ?? 3.7 : null;
         out.on = out.connected;
         out.error = state && state.error ? state.error : null;
         out.state = out.connected ? 'discharging' : 'idle';
@@ -995,7 +996,7 @@ export class Circuit {
       const duty = dutyByNode.get(n) ?? 1;
       pins[p.physical] = { voltage: boardFault ? null : raw === null ? null : Math.max(0, raw * duty), mode: p.kind === 'gpio' ? config?.mode || 'unconfigured' : 'power', level: !boardFault && raw !== null && raw >= 1.65 ? 1 : 0, duty: p.kind === 'gpio' && config?.mode === 'out' ? this.outputs.get(p.num) ?? 0 : null, num: p.num };
     }
-    this.lastResult = { components: outputs, pins, diagnostics, i2c, fault: boardFault, captureLight: sense.indicator(outputs), model: 'GPIO behaviour + simplified DC; PWM averaged' };
+    this.lastResult = { components: outputs, pins, diagnostics, i2c, fault: boardFault, energy: sense.energy, captureLight: sense.indicator(outputs), model: 'GPIO behaviour + simplified DC; PWM averaged' };
     return this.lastResult;
   }
 

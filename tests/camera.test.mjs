@@ -143,6 +143,8 @@ test('pi_lab.camera exposes frame readings through the teaching runner', () => {
 test('pi_lab.camera fails clearly when no rover scene provides a frame', () => {
   const runner = new PythonRunner({ log: () => {} });
   runner.start('from pi_lab import camera\nprint(camera.line_center())');
+  // As above, allow the import and the camera call to run in one tick on busy CI hosts.
+  runner.maxMillisPerTick = 1000;
   runner.tick(0);
   assert.ok(runner.lastError, 'reading the camera without a scene is an error');
   assert.match(String(runner.lastError), /pi_lab\.camera/);

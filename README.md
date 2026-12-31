@@ -36,7 +36,9 @@ npm run export:camera
 2. 按住快门满 2 秒，等红灯常亮后松手。录像会继续，再按一次快门停止并保存 AVI 记录。
 3. 打开「镜架布局」查看鼻梁镜头和左右镜腿，再用「接线详图」核对 D1 / GPIO2 快门、D3 / GPIO4 指示灯和存储线路。默认使用 TF 卡，可切换到 U 盘测试 USB Host 及独立的 5 V 供电支路。
 
-「模拟拍摄」只模拟拍摄和写入，不调用电脑摄像头，也不生成媒体文件。UNO 双屏和投屏实验在[智能眼镜模拟器](http://localhost:8000/glasses/)中单独运行，未打包进相机离线版。
+**[供电与续航](docs/XIAO_CAMERA.md#供电与续航)**　选「TF 卡」，打开「供电与续航」，设电量 50% 并接入模拟 USB-C。把 CC1 设为开路，翻转插头，观察主板在电池和 USB 之间切换。断开 USB-C 后，在相同电量和录像电流下比较 200 与 400 mAh 的剩余录像时间。
+
+「模拟拍摄」使用虚拟电源和存储，不调用电脑摄像头，也不生成媒体文件。功耗和续航均为估算。UNO 双屏和投屏实验在[智能眼镜模拟器](http://localhost:8000/glasses/)中单独运行，未打包进相机离线版。
 
 [操作步骤](how_to_use.md#sense-camera) · [镜架布局](dist/camera-frame.svg) · [TF 接线图](dist/sense-tf.svg) · [USB 台架图](dist/sense-wiring.svg) · [实机接线与验收](docs/XIAO_CAMERA.md) · [TF 烧录与故障恢复](examples/xiao_tf_camera/README.md)
 

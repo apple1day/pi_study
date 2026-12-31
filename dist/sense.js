@@ -1,8 +1,9 @@
+import { cameraPower, powerConfig } from './camera-power.js?v=1.16.1';
 // Electrical and software prerequisites for both Sense storage presets.
 // The solver supplies real net membership. Interface groups model factory
 // connectors, not a single wire capable of carrying the whole bus.
 export function senseModel({ pins, board, parts, endpoints, same, wired, propsOf,
-  gndRef, p3Ref, batteries, addSource, diagnostic, configs }) {
+  gndRef, p3Ref, batteries, powerOptions, cameraLoad, addSource, diagnostic, configs }) {
   const ports = new Map(pins.filter(p=>p.senseNet).map(p=>[p.senseNet,'pi:'+p.physical]));
   const sense = ports.has('BAT') && (!board || board === 'xiao_s3');
   const port = name => ports.get(name);
@@ -11,12 +12,21 @@ export function senseModel({ pins, board, parts, endpoints, same, wired, propsOf
   const pair = (a,b) => same(a,b) && endpoints.every(e=>e===a || e===b || !same(a,e));
   const cells = partsOf('lipo_battery');
   const cell = cells.length===1 && cells[0];
-  const rail = sense && cell && batteries.get(cell.id)?.valid && same(cell.id+':P',port('BAT'));
+  const rail = sense && cell && batteries.get(cell.id)?.wiredOK && same(cell.id+':P',port('BAT'));
   const blocks = partsOf('usb_power');
   const power = blocks.length===1 && blocks[0];
   const powerProps = power && propsOf(power);
-  const batOK = rail && endpoints.every(e=>!same(e,port('BAT')) ||
+  const packWired = !!rail && endpoints.every(e=>!same(e,port('BAT')) ||
     [cell.id+':P',port('BAT'),power && power.id+':IN'].includes(e));
+  // An empty but correctly wired pack can precharge. Never let Type-C
+  // hide a wiring fault or energise the isolated host connector.
+  const storage = power || partsOf('usb_drive').length ? 'usb' : 'sd';
+  const config = sense && powerConfig({...powerOptions,soc:batteries.get(cell?.id)?.level ?? 0});
+  const reading = sense && cameraPower(config,cameraLoad,0,storage,packWired);
+  const energy = sense ? {config,storage,packWired,reading} : null;
+  const batOK = packWired && reading.packOK && config.soc > 0;
+  if (batOK) addSource(cell.id+':P',reading.volts,1,'lipo_battery',cell.id);
+  if (sense && reading.usbOK && !wired(port('VBUS_IN'))) addSource(port('VBUS_IN'),5,1,'usb_c','vbus');
   const boost = batOK && power && same(power.id+':IN',port('BAT')) &&
     same(power.id+':GND',gndRef) && powerProps.enabled===true &&
     powerProps.protected===true && powerProps.isolated===true &&
@@ -25,13 +35,13 @@ export function senseModel({ pins, board, parts, endpoints, same, wired, propsOf
   const safeOut = boost && endpoints.every(e=>!same(e,outPin) || e===outPin ||
     partsOf('usb_drive').some(d=>e===d.id+':VCC'));
   if (safeOut) addSource(outPin,5,1,'usb_power',power.id);
-  const missingBattery = sense && !batOK && parts.some(c=>
+  const missingBattery = sense && reading.source==='off' && parts.some(c=>
     ['cam_module','usb_power','usb_drive','sd_card','lipo_battery'].includes(c.type));
-  const unsafe = !!(sense && ((power && wired(port('VBUS_IN'))) || (boost && !safeOut) ||
-    (rail && !batOK)));
+  const unsafe = !!(sense && (((power || config.usb) && wired(port('VBUS_IN'))) || (boost && !safeOut) ||
+    (rail && !packWired)));
   if (unsafe) diagnostic('error','SENSE_BACKFEED','检查供电。5V 只到 USB-A 1 脚，板端 VBUS 断开。电池只到 BAT+ 和升压输入。');
   if (missingBattery)
-    diagnostic('error','SENSE_BAT','核对受保护的电池、BAT± 极性、共地与电量。');
+    diagnostic('error','SENSE_BAT',reading.trip || '核对 USB-C 输入或受保护电池的 BAT±、共地与电量。');
 
   function evaluate(c,out,voltage,fault) {
     const p=propsOf(c), pin=t=>c.id+':'+t;
@@ -57,9 +67,9 @@ export function senseModel({ pins, board, parts, endpoints, same, wired, propsOf
       out.freeMb=Number.isFinite(p.freeMb)?Math.max(0,Math.min(p.freeMb,32768)):0;
     }
     if (!sense) return fail('SENSE_BOARD','请选择 XIAO ESP32-S3 Sense 并加载新版接线。');
-    if (fault || !batOK) {
+    if (fault || reading.source==='off') {
       out.voltage=null;
-      return fail('SENSE_INPUT','检查 BAT±、电量和电路故障。');
+      return fail('SENSE_INPUT',reading.trip || '检查 USB-C、BAT±、电量和电路故障。');
     }
     if (cam) {
       out.powered=grounded && pair(pin('VCC'),port('CAM'));
@@ -102,5 +112,5 @@ export function senseModel({ pins, board, parts, endpoints, same, wired, propsOf
       partsOf('resistor').some(r=>Number(propsOf(r).ohms)>=220 &&
         [['A','B'],['B','A']].some(([a,b])=>pair(ledPin,r.id+':'+a) && pair(led.id+':A',r.id+':'+b))));
   }
-  return {unsafe:unsafe||missingBattery,evaluate,indicator};
+  return {unsafe:unsafe||missingBattery,energy,evaluate,indicator};
 }

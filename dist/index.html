@@ -8,7 +8,7 @@
   <title>Pi Lab · 树莓派 4B / Pi 5 元件实验台</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23168663'/%3E%3Cpath d='M18 45V20h14a8 8 0 0 1 0 16H18m26-16v25' fill='none' stroke='white' stroke-width='6'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./styles.css?v=1.16.0">
-  <link rel="stylesheet" href="./camera-lesson.css?v=1.16.0">
+  <link rel="stylesheet" href="./camera-lesson.css?v=1.16.1">
   <link rel="stylesheet" href="./local-camera.css?v=1.16.0">
   <link rel="stylesheet" href="./vision.css?v=1.16.0">
 </head>
@@ -118,11 +118,81 @@
             </div>
             <div class="cam-stats"><span id="cameraStats"></span><span>可用 <b id="cameraCapacity"></b></span><span>电量 <b id="cameraBattery"></b></span></div>
             <div class="cam-tabs" role="group" aria-label="相机信息">
-              <button data-camera-pane="frame" aria-controls="cameraFramePane" aria-pressed="true">镜架布局</button>
+              <button data-camera-pane="power" aria-controls="cameraPowerPane" aria-pressed="true">供电与续航</button>
+              <button data-camera-pane="frame" aria-controls="cameraFramePane" aria-pressed="false">镜架布局</button>
               <button data-camera-pane="wires" aria-controls="cameraWirePane" aria-pressed="false">接线详图</button>
               <button data-camera-pane="files" aria-controls="cameraFilePane" aria-pressed="false">拍摄记录</button>
             </div>
-            <section id="cameraFramePane">
+            <section id="cameraPowerPane" aria-label="供电与续航">
+              <div class="pw-live">
+                <div><small>当前负载 · <b id="powerMode"></b></small><strong id="powerWatts"></strong><span id="powerCurrent"></span></div>
+                <div><small>供电状态</small><strong id="powerSource"></strong><span id="powerCharge"></span></div>
+                <div><small>电池余量 · 估算</small><strong id="powerRemaining"></strong><span id="powerVoltage"></span></div>
+              </div>
+              <div class="pw-rail" aria-hidden="true"><i id="powerFill"></i></div>
+              <div class="pw-row pw-head"><b>拔线后预计续航</b><span>分别估算 · 预留 20% 电量</span></div>
+              <div class="pw-times">
+                <div><span>待机</span><strong id="powerStandbyTime"></strong><span id="powerStandbyLoad"></span></div>
+                <div><span>拍照</span><strong id="powerShots"></strong><span id="powerPhotoLoad"></span></div>
+                <div><span>连续录像</span><strong id="powerVideoTime"></strong><span id="powerVideoLoad"></span></div>
+              </div>
+              <p id="powerAlert" role="status" hidden></p>
+              <div class="pw-grid">
+                <div class="pw-controls">
+                  <div class="pw-sliders">
+                    <label><span class="pw-row">电池容量 <b id="powerCapacityLabel"></b></span>
+                      <input type="range" id="powerCapacity" data-power="capacity" min="50" max="2000" step="10" value="200"></label>
+                    <label><span class="pw-row">电量 SOC <b id="powerSocLabel"></b></span>
+                      <input type="range" id="powerSoc" data-power="soc" min="0" max="100" step="1" value="100"></label>
+                  </div>
+                  <div class="pw-row pw-switches">
+                    <label><input type="checkbox" data-power="usb" id="powerUSB">接入 Type-C</label>
+                    <label><input type="checkbox" data-power="connected" id="powerConnected">连接电池</label>
+                  </div>
+                  <div class="pw-pair">
+                    <label>插头方向<select id="powerOrientation" data-power="orientation"><option value="1">正插 · CC1</option><option value="2">反插 · CC2</option></select></label>
+                    <label>仿真速度<select id="powerSpeed" data-power="speed"></select></label>
+                    <label>CC1 下拉<select id="powerCC1" data-power="cc1"></select></label>
+                    <label>CC2 下拉<select id="powerCC2" data-power="cc2"></select></label>
+                  </div>
+                  <div class="pw-row pw-switches">
+                    <label><input type="checkbox" data-power="shortCC" id="powerShortCC">短接两路 CC</label>
+                    <select id="powerFault" data-power="fault" aria-label="注入保护故障">
+                      <option value="none">保护正常</option><option value="overcharge">模拟过充</option>
+                      <option value="overdischarge">模拟过放</option><option value="overcurrent">模拟过流</option>
+                      <option value="short">模拟短路</option><option value="hot">模拟过温</option>
+                    </select>
+                  </div>
+                  <div class="pw-actions">
+                    <button id="powerDemoCharge" title="保留容量、倍率和负载，恢复正常 CC 并接入 USB，60× 充电">50% 充电</button><button id="powerDemoLow" title="200 mAh，25% 电量，60× 放电。长按快门 2 秒开始录像">25% 停录测试</button><button id="powerReset">电源复位</button>
+                  </div>
+                </div>
+                <div class="pw-circuit">
+                  <div class="pw-row"><b>电流路径</b><span id="powerInput"></span></div>
+                  <div id="powerDiagram"></div>
+                  <p class="cam-note" id="powerHint"></p>
+                </div>
+              </div>
+              <details class="pw-tuning">
+                <summary>调整负载电流、充电倍率与 USB 预算</summary>
+                <div class="pw-pair">
+                  <label>待机 mA<input id="powerStandby" data-power="standby" type="number" min="0.01" max="100" step="any"></label>
+                  <label>拍照 mA<input id="powerPhoto" data-power="photo" type="number" min="1" max="1000" step="any"></label>
+                  <label>录像 mA<input id="powerVideo" data-power="video" type="number" min="1" max="1000" step="any"></label>
+                  <label>电池允许充电倍率<select id="powerRate" data-power="chargeRate"></select></label>
+                  <label>USB 电流预算<select id="powerLimit" data-power="limit"></select></label>
+                  <div class="pw-limit" id="powerBudget"></div>
+                </div>
+              </details>
+              <details class="pw-tuning">
+                <summary>计算方法与实机限制</summary>
+                <p>负载功耗按 3.7 V × 电池端等效电流估算。剩余容量按额定容量 × max(当前电量比例 − 20%, 0) 计算。除以各模式电流得到小时数，每张照片按 2 秒折算。三项各自独占剩余电量，未计存储上限。</p>
+                <p>以 Sense V1.51 原理图为参考，两路 CC 各用 5.1 kΩ 下拉。本实验仅模拟 C 转 C 的 5 V 接入，不协商 PD。USB 负载换算假设效率 90%，输入电流另加充电电流。U4 的恒流估值为 24000 ÷ 220 ≈ 109 mA。</p>
+                <p>电压、预充至 5%、80% 后恒压收尾、20% 停录和保护联锁都是教学假设。禁充、过温关断和故障时切断两路电源由模拟器实现。实机须核对板号、电芯允许倍率、保护板及温升，切勿通过真实短路、过充或过放验证。</p>
+              </details>
+              <p class="cam-note">仿真估算 · 倍速影响充放电和录像时长，长按快门仍为真实 2 秒。暂停程序可冻结读数。电源复位保留拍摄记录。</p>
+            </section>
+            <section id="cameraFramePane" hidden>
               <div id="cameraIllustration">正在加载镜架图…</div>
               <div class="cam-part">
                 <strong id="cameraPart"></strong><button id="cameraLocate" class="button small">定位元件</button>
@@ -141,7 +211,7 @@
               <ol id="cameraFiles" aria-label="最近的模拟保存记录"></ol>
               <p class="cam-note">保留最近 20 条模拟记录。录制中按程序「停止」会中断，不会生成记录。</p>
             </section>
-            <footer>教学模拟 · 1× 计时 · 不调用设备相机，不生成实际媒体文件</footer>
+            <footer>教学模拟 · 不调用设备相机，不生成实际媒体文件</footer>
           </section>
           <div id="pinoutPanel" class="pinout-panel" hidden></div>
           <section id="boardPanel" class="board-panel" hidden aria-label="主板对比与当前课程实机操作"></section>
@@ -283,6 +353,6 @@
   </dialog>
   <div id="toast" role="status" hidden></div>
   <noscript>此实验台需要浏览器启用 JavaScript。</noscript>
-  <script type="module" src="./app.js?v=1.16.0"></script>
+  <script type="module" src="./app.js?v=1.16.1"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-import { COMPONENTS } from './simulator.js?v=1.16.0';
+import { COMPONENTS } from './simulator.js?v=1.16.1';
 import { getBoardProfile, boardPinInfo, BOARD_COMPARISON_ROWS, BOARD_SOURCES, hardwareGuidanceForBoard } from './board-profiles.js?v=1.16.0';
 import { BOARD_PIN_SETS, pinNumberLabel, isPiBoard } from './board-pins.js?v=1.16.0';
 

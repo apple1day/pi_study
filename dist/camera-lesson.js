@@ -1,5 +1,5 @@
-import { glassesProject } from './lessons.js?v=1.16.0';
-import { cameraJournal } from './capture.js?v=1.16.0';
+import { glassesProject } from './lessons.js?v=1.16.1';
+import { cameraJournal } from './capture.js?v=1.16.1';
 
 export const CAMERA_ID='glasses-photo';
 export const cameraMode=project=>project.components.some(c=>c.type==='usb_drive')?'usb':'sd';
@@ -86,7 +86,7 @@ export function cameraWires(project,mode) {
 // DOM belongs to one persistent panel. In particular, never replace the
 // pressed button even as the running circuit is repainted.
 export function cameraPanel({redraw,changeMedia,locate,endpointName}) {
-  let pane='frame',part='cam1',loaded=false,lastList='',lastWires='',lastMode='';
+  let pane='power',part='cam1',loaded=false,lastList='',lastWires='',lastMode='';
   function selectPart(id) {
     part=id;
     document.querySelectorAll('#camera-frame [data-part]').forEach(g=>{
@@ -178,7 +178,7 @@ export function cameraPanel({redraw,changeMedia,locate,endpointName}) {
       pressed?'松手拍照，按满 2 秒开始录像。':
       last?'已保存  '+last.name+' · '+medium(last.storage)+(last.seconds?' · '+duration(last.seconds):''):'单击拍照  ·  长按 2 秒录像  ·  再单击停止并保存'));
     put('cameraStats',(journal?.photos||0)+' 张  /  '+(journal?.videos||0)+' 段');
-    put('cameraBattery',Number.isFinite(result.components.lipo1?.level)?result.components.lipo1.level.toFixed(2)+'%':'—');
+    put('cameraBattery',result.energy?.config.connected!==false&&Number.isFinite(result.components.lipo1?.level)?result.components.lipo1.level.toFixed(2)+'%':'—');
     put('cameraCapacity',drive?.mounted?drive.freeMb.toFixed(2)+' MB':'未挂载');
     $('cameraPanel').dataset.state=fault?'error':rec?'rec':'idle';
     $('cameraShutter').disabled=!button;
