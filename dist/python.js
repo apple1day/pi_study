@@ -8,7 +8,7 @@ export const API_SUPPORTED = Object.freeze({
   title: 'Python 教学子集',
   description: '本地解释受支持的 Python 语法并驱动虚拟 GPIO；不启动 Linux，不执行任意 Python 包。',
   syntax: ['变量与属性赋值', '数字、字符串、列表和布尔值', '列表 append、pop、reverse', '四则运算与比较', 'if / elif / else', 'while / for range', 'break / continue / pass', 'print、sleep'],
-  gpiozero: ['LED / PWMLED / Buzzer / DigitalOutputDevice：on、off、toggle、value', 'Button：is_pressed、wait_for_press、wait_for_release', 'Servo：value（-1 到 1）、min、mid、max', 'Motor：forward、backward、reverse、stop、value（-1 到 1）、close；enable 为数字使能，PWM 在方向引脚', 'Robot(left=Motor(...), right=Motor(...))：forward、backward、left、right、stop、value、left_motor、right_motor、close', 'DistanceSensor：distance（米）、value（归一化）、in_range、close；默认 max_distance=1，不模拟声波时序或采样队列'],
+  gpiozero: ['DigitalInputDevice：value、is_active、wait_for_active、wait_for_inactive、close；数字输入，无去抖或事件回调', 'LED / PWMLED / Buzzer / DigitalOutputDevice：on、off、toggle、value', 'Button：is_pressed、wait_for_press、wait_for_release', 'Servo：value（-1 到 1）、min、mid、max', 'Motor：forward、backward、reverse、stop、value（-1 到 1）、close；enable 为数字使能，PWM 在方向引脚', 'Robot(left=Motor(...), right=Motor(...))：forward、backward、left、right、stop、value、left_motor、right_motor、close', 'DistanceSensor：distance（米）、value（归一化）、in_range、close；默认 max_distance=1，不模拟声波时序或采样队列'],
   gpio: ['BCM / BOARD 编号', 'setup、output、input、cleanup', 'PUD_UP / PUD_DOWN / PUD_OFF', 'PWM：start、ChangeDutyCycle、ChangeFrequency、stop'],
   i2c: ['SMBus(1)', 'read_byte / write_quick（地址探测）', 'read_byte_data / read_i2c_block_data（由元件模型提供的寄存器）'],
   math: ['pi、tau、e', 'sin、cos、tan、atan2、sqrt、hypot、floor、ceil、radians、degrees'],
@@ -538,9 +538,9 @@ export class PythonRunner {
     } else if (object?.tag === 'device') {
       if (name === 'closed') return !!object.closed;
       if (object.closed && name !== 'close') this.fail(`${object.kind} 已关闭。`);
-      if (name === 'value') return object.kind === 'Button' ? Number(this.isPressed(object)) : object.value;
+      if (name === 'value') return ['Button','DigitalInputDevice'].includes(object.kind) ? Number(this.isPressed(object)) : object.value;
       if (name === 'is_pressed' && object.kind === 'Button') return this.isPressed(object);
-      if (name === 'is_active') return object.kind === 'Button' ? this.isPressed(object) : Boolean(object.value);
+      if (name === 'is_active') return ['Button','DigitalInputDevice'].includes(object.kind) ? this.isPressed(object) : Boolean(object.value);
       if (own(object.methods, name)) return object.methods[name];
     } else if (object?.tag === 'motor') {
       if (name === 'closed') return object.closed;
@@ -586,7 +586,7 @@ export class PythonRunner {
     this.fail(`当前教学子集不提供属性 ${name}。`, 'AttributeError');
   }
   setAttr(object, name, value) {
-    if (object?.tag === 'device' && name === 'value' && object.kind !== 'Button') { this.setDeviceValue(object, value); return; }
+    if (object?.tag === 'device' && name === 'value' && !['Button','DigitalInputDevice'].includes(object.kind)) { this.setDeviceValue(object, value); return; }
     if (object?.tag === 'motor' && name === 'value') { this.setMotorValue(object, value); return; }
     if (object?.tag === 'robot' && name === 'value') { this.setRobotValue(object, value); return; }
     if (name.startsWith('when_')) this.fail('当前版本使用循环读取按钮，暂不支持事件回调。', 'AttributeError');
@@ -809,19 +809,26 @@ export class PythonRunner {
     return { tag: 'arena', name: 'pi_lab.arena', methods };
   }
   createDevice(kind, args, kwargs) {
-    const button = kind === 'Button', servo = kind === 'Servo';
-    const names = button ? ['pin','pull_up','active_state','bounce_time','hold_time','hold_repeat'] : servo ? ['pin','initial_value','min_pulse_width','max_pulse_width','frame_width'] : kind === 'PWMLED' ? ['pin','active_high','initial_value','frequency'] : ['pin','active_high','initial_value'];
-    const p = this.args(args, kwargs, names, { pull_up: true, active_high: true, initial_value: 0 });
+    const button = kind === 'Button', digitalInput = kind === 'DigitalInputDevice', input = button || digitalInput, servo = kind === 'Servo';
+    const names = button ? ['pin','pull_up','active_state','bounce_time','hold_time','hold_repeat'] : digitalInput ? ['pin','pull_up','active_state','bounce_time'] : servo ? ['pin','initial_value','min_pulse_width','max_pulse_width','frame_width'] : kind === 'PWMLED' ? ['pin','active_high','initial_value','frequency'] : ['pin','active_high','initial_value'];
+    const p = this.args(args, kwargs, names, { pull_up: !digitalInput, active_high: true, initial_value: 0 });
     const pin = this.bcmPin(p.pin);
     const object = { tag: 'device', kind, pin, value: 0, activeHigh: Boolean(p.active_high), methods: Object.create(null) };
     const method = (name, call) => { object.methods[name] = native(`${kind}.${name}`, call); };
     const noArgs = (a, k) => this.args(a, k, []);
-    if (button) {
+    if (input) {
+      if (digitalInput) {
+        if (p.bounce_time !== undefined && p.bounce_time !== null) this.fail('DigitalInputDevice 暂未实现去抖；请省略 bounce_time。','NotImplementedError');
+        if (p.active_state !== undefined && p.active_state !== null && typeof p.active_state !== 'boolean') this.fail('active_state 应为 True、False 或 None。','ValueError');
+        if (p.pull_up !== null && p.active_state !== undefined && p.active_state !== null) this.fail('使用内部上拉/下拉时 active_state 由 pull_up 决定。','ValueError');
+        if (p.active_state === null) p.active_state = undefined;
+      }
       if (p.pull_up !== true && p.pull_up !== false && p.pull_up !== null) this.fail('pull_up 应为 True、False 或 None。', 'ValueError');
       if (p.pull_up === null && p.active_state === undefined) this.fail('pull_up=None 时还需明确 active_state。', 'ValueError');
       object.activeState = p.active_state === undefined ? Number(!p.pull_up) : Number(Boolean(p.active_state));
       this.configure(pin, 'in', p.pull_up === null ? 'none' : p.pull_up ? 'up' : 'down');
-      for (const [name, pressed] of [['wait_for_press',true],['wait_for_release',false]]) method(name, (a, k) => {
+      for (const [name, pressed] of (button ? [['wait_for_press',true],['wait_for_release',false]] : [['wait_for_active',true],['wait_for_inactive',false]])) method(name, (a, k) => {
+        this.checkOpen(object);
         const p = this.args(a, k, ['timeout'], { timeout: null });
         const timeout = p.timeout === null ? null : this.number(p.timeout, 'timeout');
         if (timeout !== null && timeout < 0) this.fail('timeout 不能小于 0。', 'ValueError');
@@ -840,6 +847,10 @@ export class PythonRunner {
     if (kind === 'DigitalOutputDevice') method('close', (a, k) => {
       noArgs(a, k); if (object.closed) return;
       this.setDeviceValue(object, 0); this.configure(pin, 'in', 'none'); this.pinValues.delete(pin); object.closed = true;
+    });
+    if (digitalInput) method('close', (a, k) => {
+      noArgs(a, k); if (object.closed) return;
+      this.configure(pin, 'in', 'none'); this.pinValues.delete(pin); object.closed = true;
     });
     return object;
   }
@@ -886,7 +897,7 @@ export class PythonRunner {
     });
     const arena = this.createArena();
     const zero = Object.create(null);
-    for (const kind of ['LED','PWMLED','Button','Buzzer','Servo','DigitalOutputDevice']) zero[kind]=native(kind,(a,k)=>this.createDevice(kind,a,k));
+    for (const kind of ['LED','PWMLED','Button','Buzzer','Servo','DigitalOutputDevice','DigitalInputDevice']) zero[kind]=native(kind,(a,k)=>this.createDevice(kind,a,k));
     zero.Motor = native('Motor', (a, k) => this.createMotor(a, k));
     zero.Robot = native('Robot', (a, k) => this.createRobot(a, k));
     zero.DistanceSensor = native('DistanceSensor', (a, k) => this.createDistanceSensor(a, k));
