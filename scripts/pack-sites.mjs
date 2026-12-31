@@ -32,7 +32,10 @@ html('智能眼镜模拟器<span','返回 Pi Lab 工作台<span');
 // The Sites host serves only flat public paths. Keep modules external for CSP.
 html('href="./glasses/birdbath.html"', 'href="./birdbath.html"');
 for (const asset of ['birdbath.html','birdbath.css','birdbath.js','birdbath-model.js',
-    'birdbath-demo.js','birdbath-diagram.js','birdbath-frame.svg','stream.js','scenery.svg']) {
+    'birdbath-demo.js','birdbath-diagram.js',
+    'birdbath-probe.js','birdbath-bench.js','birdbath-assembly.js','birdbath-kit.js','birdbath-log.js',
+    'birdbath-bench.css','birdbath-assembly.css','birdbath-kit.css','birdbath-log.css',
+    'birdbath-frame.svg','stream.js','scenery.svg']) {
   assert(!(asset in files), 'Sites name collision: ' + asset);
   files[asset] = readFileSync(new URL('glasses/' + asset, root), 'utf8');
 }

@@ -122,6 +122,56 @@ async function test(page) {
   await page.goto(pathToFileURL(join(root, 'build/glasses/Pi-Lab-Birdbath.html')).href);
   await expectPair('wide');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  const openTab = async key => {
+    await page.click('.bb-tabs a[href="#' + key + '"]');
+    assert.ok(await page.isVisible('#' + key));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), key);
+  };
+  await openTab('hardware');
+  for (const [id, message] of [[3,'板端欠压'], [5,'显示信息读取失败'], [7,'带宽预算不足'], [8,'仅左眼可见']]) {
+    await page.click('[data-case="' + id + '"]');
+    assert.equal(await page.textContent('#hw-status'),message);
+  }
+  await page.click('#hw-preview');
+  await expectPair('wide','black');
+  await openTab('hardware');
+  await page.click('[data-case="0"]');
+  await page.press('[data-probe="cc"]','Enter');
+  assert.match(await page.textContent('#hw-device'), /连接检测/);
+  await page.click('#hw-switch');
+  assert.equal(await page.textContent('#hw-status'),'CC 未连接');
+  await page.click('#hw-switch');
+  assert.equal(await page.textContent('#hw-status'),'双目同步');
+  await page.locator('[data-pin="CC"]').first().click();
+  assert.match(await page.textContent('#hw-pinnote'), /配置通道/);
+  await page.click('#hw-log');
+  assert.ok(await page.isVisible('#records'));
+  const csv = async selector => {
+    const [download] = await Promise.all([page.waitForEvent('download'),page.click(selector)]);
+    assert.match(download.suggestedFilename(), /[.]csv$/);
+    const data = await readFile(await download.path(), 'utf8');
+    assert.ok(data.length > 200);
+    return data;
+  };
+  for(const [id,n] of [['src','5'],['vin','4.8'],['ma','500']]) await page.fill('#records [data-field='+id+']',n);
+  assert.match(await page.textContent('[data-current] [data-read=r]'),/0[.]400/);
+  await page.click('#records [data-save]');
+  assert.equal(await page.locator('[data-history] details').count(),1);
+  assert.match(await csv('[data-export-log]'),/实测备注/);
+  await openTab('assembly');
+  await page.click('[data-asm=example]');
+  assert.match(await page.textContent('[data-asm=result]'), /有遮挡风险/);
+  await openTab('procure');
+  for(const i of [1,2]) await page.locator('#procure [data-mode]').nth(i).selectOption('included');
+  await page.locator('#procure [data-price]').first().fill('1000');
+  await page.fill('[data-fee]','15');
+  assert.equal(await page.textContent('[data-total]'),'¥1,015.00');
+  assert.match(await csv('#procure [data-export]'), /1015[.]00/);
+  await page.reload();
+  await page.waitForSelector('#procure [data-total]');
+  assert.equal(await page.textContent('[data-total]'),'¥1,015.00');
+  await openTab('records');
+  assert.equal(await page.locator('[data-history] details').count(),1);
   assert.deepEqual(errors, []);
 }
 
