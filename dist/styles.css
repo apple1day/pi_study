@@ -160,3 +160,8 @@
 .wire-layout-card>p{font-size:12px;line-height:1.8;margin:6px 0 0}
 @media(max-width:650px){.tool-actions{flex-wrap:wrap;row-gap:6px}.optimize-wires-button{padding:5px 7px;font-size:11px}.wire-edit-actions{gap:6px}.wire-edit-actions button{min-height:34px}.wire-bend-handle>rect{stroke-width:2.5}}
 @media(max-width:650px){.wire-selection-summary{font-size:12px;padding:9px 11px}.editor-note{flex-wrap:wrap}.pin-numbering-example{gap:6px;font-size:13px}.pin-numbering-card .inspector-grid{grid-template-columns:1fr 1fr}}
+
+/* A focused full-width canvas for image analysis; GPIO lessons retain their editor. */
+.lab.is-vision{grid-template-columns:minmax(0,1fr)}
+.lab.is-vision>.code-pane,.lab.is-vision .tool-actions,.lab.is-vision .bench-status{display:none}
+.lab.is-vision .bench-toolbar{min-height:55px}

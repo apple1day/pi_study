@@ -1,8 +1,8 @@
 {
   "name": "pi4-learning-lab",
-  "version": "1.7.2",
+  "version": "1.8.0",
   "private": true,
-  "description": "树莓派 4B / Pi 5 自定义硬件设计、摄像头接线与 Python 教学模拟器",
+  "description": "树莓派 4B / Pi 5 硬件设计、图像输入、视觉感知与 GPIO 教学实验台",
   "type": "module",
   "repository": {
     "type": "git",
@@ -10,7 +10,7 @@
   },
   "scripts": {
     "serve": "python3 -m http.server 8000 --bind 127.0.0.1 --directory dist",
-    "check": "node --check dist/app.js && node --check dist/board-drawing.js && node --check dist/board-learning.js && node --check dist/board-profiles.js && node --check dist/camera-design.js && node --check dist/catalog.js && node --check dist/custom-projects.js && node --check dist/design-components.js && node --check dist/design-templates.js && node --check dist/design-view.js && node --check dist/encoder-navigation.js && node --check dist/extra-components.js && node --check dist/learning-storage.js && node --check dist/lessons.js && node --check dist/mechanism-components.js && node --check dist/mechanism-controls.js && node --check dist/mechanism-world.js && node --check dist/navigation-bridge.js && node --check dist/navigation-lesson.js && node --check dist/navigation-model.js && node --check dist/navigation-sensors.js && node --check dist/part-icons.js && node --check dist/practical-lessons.js && node --check dist/practice-view.js && node --check dist/python.js && node --check dist/rover-components.js && node --check dist/rover-controls.js && node --check dist/rover-lessons.js && node --check dist/rover-view.js && node --check dist/rover-wiring.js && node --check dist/rover-world.js && node --check dist/simulator.js && node --check dist/wire-routing.js && node --check dist/wire-layout.js",
+    "check": "node --check dist/app.js && node --check dist/board-drawing.js && node --check dist/board-learning.js && node --check dist/board-profiles.js && node --check dist/camera-design.js && node --check dist/catalog.js && node --check dist/custom-projects.js && node --check dist/design-components.js && node --check dist/design-templates.js && node --check dist/design-view.js && node --check dist/encoder-navigation.js && node --check dist/extra-components.js && node --check dist/learning-storage.js && node --check dist/lessons.js && node --check dist/mechanism-components.js && node --check dist/mechanism-controls.js && node --check dist/mechanism-world.js && node --check dist/navigation-bridge.js && node --check dist/navigation-lesson.js && node --check dist/navigation-model.js && node --check dist/navigation-sensors.js && node --check dist/part-icons.js && node --check dist/practical-lessons.js && node --check dist/practice-view.js && node --check dist/python.js && node --check dist/rover-components.js && node --check dist/rover-controls.js && node --check dist/rover-lessons.js && node --check dist/rover-view.js && node --check dist/rover-wiring.js && node --check dist/rover-world.js && node --check dist/simulator.js && node --check dist/wire-routing.js && node --check dist/wire-layout.js && node --check dist/vision-model.js && node --check dist/vision-lab.js && node --check dist/vision-lessons.js",
     "test": "node --test --test-concurrency=1 tests/*.test.mjs",
     "test:hardware": "python3 -m unittest discover -s tests -p 'test_encoder_hardware.py' -v",
     "test:all": "npm run check && npm test && npm run test:hardware"

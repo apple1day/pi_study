@@ -1,4 +1,4 @@
-import { getBoardProfile } from './board-profiles.js?v=1.7.2';
+import { getBoardProfile } from './board-profiles.js?v=1.8.0';
 
 /** Functional teaching terminals, not a manufacturer's package pin order. */
 const terminal = (id, label, x, y) => ({id, label, x, y});

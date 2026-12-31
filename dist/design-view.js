@@ -1,5 +1,5 @@
-import { DESIGN_COMPONENTS, DIGITAL_SENSOR_TYPES, PROTOCOL_SENSOR_TYPES } from './design-components.js?v=1.7.2';
-import { CAMERA_COMPONENTS, cameraConnections } from './camera-design.js?v=1.7.2';
+import { DESIGN_COMPONENTS, DIGITAL_SENSOR_TYPES, PROTOCOL_SENSOR_TYPES } from './design-components.js?v=1.8.0';
+import { CAMERA_COMPONENTS, cameraConnections } from './camera-design.js?v=1.8.0';
 
 // These are SVG fragments, never a second component/terminal registry. App.js
 // supplies the outer translate, selection frame and real GPIO terminal layer.

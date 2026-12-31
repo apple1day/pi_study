@@ -1,27 +1,29 @@
-import { navigationCallbacks } from './navigation-bridge.js?v=1.7.2';
-import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.7.2';
-import { PythonRunner, API_SUPPORTED } from './python.js?v=1.7.2';
-import { LESSONS, SOURCES } from './lessons.js?v=1.7.2';
-import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.7.2';
-import { partIcon } from './part-icons.js?v=1.7.2';
-import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.7.2';
-import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.7.2';
-import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.7.2';
-import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.7.2';
-import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.7.2';
-import { mechanismCommand } from './mechanism-controls.js?v=1.7.2';
-import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.7.2';
+import { navigationCallbacks } from './navigation-bridge.js?v=1.8.0';
+import { Circuit, PINS, COMPONENTS } from './simulator.js?v=1.8.0';
+import { PythonRunner, API_SUPPORTED } from './python.js?v=1.8.0';
+import { LESSONS, SOURCES } from './lessons.js?v=1.8.0';
+import { PART_CATALOG, PART_CATEGORIES } from './catalog.js?v=1.8.0';
+import { partIcon } from './part-icons.js?v=1.8.0';
+import { RoverWorld, validateRoverConfig } from './rover-world.js?v=1.8.0';
+import { roverSceneSVG, roverModeLabel } from './rover-view.js?v=1.8.0';
+import { validateRoverControls, roverCommand } from './rover-controls.js?v=1.8.0';
+import { roverWiringModel, roverWiringSVG } from './rover-wiring.js?v=1.8.0';
+import { MechanismWorld, validateMechanismConfig } from './mechanism-world.js?v=1.8.0';
+import { mechanismCommand } from './mechanism-controls.js?v=1.8.0';
+import { practiceSceneSVG, mechanismConnections, mechanismWiringSVG } from './practice-view.js?v=1.8.0';
 
-import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.7.2';
-import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.7.2';
-import { boardConnectionRows, boardGuideMarkdown, pinNumberingInfo, PIN_NUMBERING_SOURCES } from './board-learning.js?v=1.7.2';
-import { headerPinPoint, routeWire } from './wire-routing.js?v=1.7.2';
-import { normalizeWireWaypoints, withWireWaypoints, resetWireWaypoints, MAX_WIRE_WAYPOINTS, WIRE_LAYOUT_BOUNDS } from './wire-layout.js?v=1.7.2';
-import { DESIGN_TEMPLATES, createDesignDocument } from './design-templates.js?v=1.7.2';
-import { loadCustomProjects, saveCustomProjects, listCustomProjects, createCustomProject, saveCustomProject, duplicateCustomProject, touchCustomProject, migrateLegacyBlank } from './custom-projects.js?v=1.7.2';
-import { cameraPorts, cameraConnections } from './camera-design.js?v=1.7.2';
-import { designComponentSVG, cameraConnectionSVG } from './design-view.js?v=1.7.2';
-import { normalizeLearningState, mergeLearningState } from './learning-storage.js?v=1.7.2';
+import { BOARD_PROFILES, BOARD_COMPARISON_ROWS, BOARD_SOURCES, normalizeBoardId, getBoardProfile, boardPinInfo, hardwareGuidanceForBoard } from './board-profiles.js?v=1.8.0';
+import { boardDrawingSVG, boardPartInfo } from './board-drawing.js?v=1.8.0';
+import { boardConnectionRows, boardGuideMarkdown, pinNumberingInfo, PIN_NUMBERING_SOURCES } from './board-learning.js?v=1.8.0';
+import { headerPinPoint, routeWire } from './wire-routing.js?v=1.8.0';
+import { normalizeWireWaypoints, withWireWaypoints, resetWireWaypoints, MAX_WIRE_WAYPOINTS, WIRE_LAYOUT_BOUNDS } from './wire-layout.js?v=1.8.0';
+import { DESIGN_TEMPLATES, createDesignDocument } from './design-templates.js?v=1.8.0';
+import { loadCustomProjects, saveCustomProjects, listCustomProjects, createCustomProject, saveCustomProject, duplicateCustomProject, touchCustomProject, migrateLegacyBlank } from './custom-projects.js?v=1.8.0';
+import { cameraPorts, cameraConnections } from './camera-design.js?v=1.8.0';
+import { designComponentSVG, cameraConnectionSVG } from './design-view.js?v=1.8.0';
+import { normalizeLearningState, mergeLearningState } from './learning-storage.js?v=1.8.0';
+import { normalizeVisionConfig } from './vision-model.js?v=1.8.0';
+import { VisionLab } from './vision-lab.js?v=1.8.0';
 
 const $ = id => document.getElementById(id);
 const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -69,7 +71,8 @@ let undoStack=[],redoStack=[],logs=[],saveTimer=null,renderTime=0,dirty=true,dra
 let programState='idle',startedSource='',logsDirty=false;
 let retainedCourseSnapshot=activeCustomId?null:JSON.stringify(snapshot());
 const pressedPointers=new Map();let keyboardPressed=null;
-let benchView=project.rover?'rover':project.mechanism||lesson.scene?'practice':'circuit',roverEditMode='observe';
+let benchView=project.vision?'vision':project.rover?'rover':project.mechanism||lesson.scene?'practice':'circuit',roverEditMode='observe';
+let visionRevision=0;
 let roverPane='drive',wiringGroup='left',wiringSelectedRow=null,wiringCacheKey='',wiringModel=null;
 let runtimeMode='program',manualAction='forward',generatedCodeBackup=null,boardPanelKey='';
 let wireRoutingCache=new Map(),wireRoutingKey='',wireDrag=null,activeWireBend=null;
@@ -91,6 +94,11 @@ const runner = new PythonRunner({
   log:message=>addLog(String(message),runner.lastError?'error':'normal'),
   onLine:line=>{if(runtimeMode==='program')activeLine=line;},
   onStop:reason=>{if(roverWorld.enabled){circuit.reset();roverWorld.leftSpeed=0;roverWorld.rightSpeed=0;if(runtimeMode==='manual'&&reason==='completed')roverWorld.setStatus('试车完成，电机已自动停止。可以继续选择方向，或修改参数再试。');}if(mechanismWorld.enabled&&reason==='error')circuit.reset();dirty=true;programState=reason==='error'?'error':reason==='completed'?'completed':'idle';if(reason==='error'&&runtimeMode==='program'){activeLine=runner.lastError?.line||activeLine;if(roverWorld.sensors)roverWorld.setStatus(roverWorld.navigationStop||runner.lastError?.message||'导航异常，已停用驱动');}}
+});
+
+const visionLab = new VisionLab($('visionPanel'), {
+  onConfigChange(config){project.vision=normalizeVisionConfig(config);scheduleSave();},
+  onOpenCircuit(){setBenchView('circuit');selection=project.components.some(c=>c.type==='csi_camera'||c.type==='usb_camera')?{type:'component',id:project.components.find(c=>c.type==='csi_camera'||c.type==='usb_camera').id}:null;renderInspector();scrollWorkspaceTo($('canvasWrap'));},
 });
 
 function validateDocument(doc) {
@@ -126,8 +134,9 @@ function validateDocument(doc) {
   });
   const rover=validateRoverConfig(p.rover);
   const mechanism=validateMechanismConfig(p.mechanism);
+  const vision=p.vision===undefined?undefined:normalizeVisionConfig(p.vision);
   if(rover&&mechanism)throw new Error('一个项目只能绑定一种运动场景，请分别保存小车与机械机构。');
-  return {version:1,lessonId:examples.has(doc.lessonId)?doc.lessonId:'blank',title:String(doc.title||'我的实验').slice(0,80),code:doc.code,project:{board,components,wires,...(rover?{rover}:{}),...(mechanism?{mechanism}:{})}};
+  return {version:1,lessonId:examples.has(doc.lessonId)?doc.lessonId:'blank',title:String(doc.title||'我的实验').slice(0,80),code:doc.code,project:{board,components,wires,...(rover?{rover}:{}),...(mechanism?{mechanism}:{}),...(vision?{vision}:{})}};
 }
 function snapshot(){return {version:1,lessonId:lesson.id,title:lesson.title,code:source,project:clone(project),...(activeCustomId?{customDesign:true}:{})};}
 function saveNow(){
@@ -215,7 +224,7 @@ function updateTemplateDescription(){
 function installDesignDocument(document,customId=null){
   releasePointer();drag=null;finishCatalogDrag();resetRuntime();generatedCodeBackup=null;roverPane='drive';
   activeCustomId=customId;lesson=customId?{...blank,title:document.title}:examples.get(document.lessonId)||blank;
-  project=clone(document.project);source=document.code;circuit.setProject(project);configureRover();
+  visionRevision++;project=clone(document.project);source=document.code;circuit.setProject(project);configureRover();
   retainedCourseSnapshot=customId?null:JSON.stringify(snapshot());
   selection=null;pendingEndpoint=null;wirePointer=null;undoStack=[];redoStack=[];logs=[];lastDiagnosticKey='';boardPanelKey='';
   tool='select';$('selectTool').classList.add('active');$('wireTool').classList.remove('active');$('wireHint').textContent='点击引脚开始接线 · Esc 取消';
@@ -251,7 +260,7 @@ function loadLesson(id,{reset=false}={}){
   finishWireDrag(true);
   if(id==='blank'){showDesignDialog();return;}
   const board=project.board;if(!retainCurrentForTransition())return;resetRuntime();generatedCodeBackup=null;roverPane='drive';lesson=examples.get(id)||blank;let d=stored.drafts[id];
-  activeCustomId=null;
+  activeCustomId=null;visionRevision++;
   if(d&&!reset){try{d=validateDocument(d);project=clone(d.project);source=d.code;}catch{project=clone(lesson.project);source=lesson.code;}}
   else{project=clone(lesson.project);source=lesson.code;}
   const loadedSnapshot=snapshot();loadedSnapshot.project.board=project.board||board;retainedCourseSnapshot=reset?null:JSON.stringify(loadedSnapshot);project.board=board;circuit.setProject(project);configureRover();selection=null;pendingEndpoint=null;wirePointer=null;undoStack=[];redoStack=[];logs=[];activeLine=0;faultPaused=false;tool="select";$("selectTool").classList.add("active");$("wireTool").classList.remove("active");$("wireHint").textContent="点击引脚开始接线 · Esc 取消";setEditor(source);saveNow();renderAll();scrollWorkspaceTo();
@@ -302,13 +311,16 @@ function roverBindingError(){
   for(const [key,type,label] of [['leftMotorId','dc_motor','左电机'],['rightMotorId','dc_motor','右电机'],['sensorId','hc_sr04','距离传感器']]){const id=project.rover[key];if(!project.components.some(c=>c.id===id&&c.type===type))return `小车场景缺少${label} ${id}（${type}）。请撤销删除、恢复元件，或修正项目 JSON 中的 ${key}。`;}
   return '';
 }
-function configureRover(){roverWorld.configure(project.rover);mechanismWorld.configure(project.mechanism);roverEditMode='observe';practicePane='observe';wiringCacheKey='';practiceInputKey='';practiceWiringKey='';sceneInputBefore=null;syncRoverSensor();syncRoverForms();syncMechanismForms();setBenchView(roverWorld.enabled?'rover':hasPractice()?'practice':'circuit');}
+function configureRover(){roverWorld.configure(project.rover);mechanismWorld.configure(project.mechanism);roverEditMode='observe';practicePane='observe';wiringCacheKey='';practiceInputKey='';practiceWiringKey='';sceneInputBefore=null;syncRoverSensor();syncRoverForms();syncMechanismForms();setBenchView(project.vision?'vision':roverWorld.enabled?'rover':hasPractice()?'practice':'circuit');}
 function setBenchView(view){
   if(wireDrag&&view!==benchView)finishWireDrag(true);
   benchView=view==='rover'&&!roverWorld.enabled||view==='practice'&&!hasPractice()?'circuit':view;
   $('roverTab').hidden=!roverWorld.enabled;
   $('practiceTab').hidden=!hasPractice();
-  for(const [name,panel] of [['circuit','canvasWrap'],['pinout','pinoutPanel'],['board','boardPanel'],['rover','roverPanel'],['practice','practicePanel']]){$(panel).hidden=benchView!==name;$(`${name}Tab`).classList.toggle('active',benchView===name);}
+  document.querySelector('.lab').classList.toggle('is-vision',benchView==='vision');
+  for(const [name,panel] of [['circuit','canvasWrap'],['pinout','pinoutPanel'],['board','boardPanel'],['rover','roverPanel'],['practice','practicePanel'],['vision','visionPanel']]){$(panel).hidden=benchView!==name;$(`${name}Tab`).classList.toggle('active',benchView===name);}
+  visionLab.setContext({key:`${activeCustomId||lesson.id}:${project.board}:${visionRevision}`,config:project.vision,board:project.board,connections:cameraConnections(project)});
+  visionLab.setActive(benchView==='vision');
   $('pinTooltip').hidden=true;renderWireFocus();
   if(benchView==='pinout')renderPinout();if(benchView==='rover')renderRover();if(benchView==='practice')renderPractice();if(benchView==='board')renderBoardPanel();
 }
@@ -1077,7 +1089,7 @@ function renderInspector(){
     const ports=cameraPorts(project.board).filter(port=>port.kind===m.interfaceKind),current=c.props.port||'auto';
     const choices=[{id:'auto',label:'自动分配可用接口'},{id:'none',label:'暂不连接'},...ports];
     if(!choices.some(port=>port.id===current))choices.push({id:current,label:current+'（当前主板不可用）'});
-    content+=`<div class="property-input"><label for="cameraPortSelect">主板专用接口</label><select id="cameraPortSelect" data-camera-port>${choices.map(port=>`<option value="${escapeHTML(port.id)}" ${port.id===current?'selected':''}>${escapeHTML(port.label)}</option>`).join('')}</select></div><div class="inspector-grid">${property('分配结果',cameraStatusLabel(connection?.status))}${property('连接位置',connection?.portLabel||'—')}</div><div class="model-scope-note camera-scope"><strong>接口与排线设计</strong><p>${escapeHTML(connection?.cable||'请选择兼容接口。')}</p><p>${escapeHTML(connection?.note||'当前不检测设备或采集图像。')}</p></div>`;
+    content+=`<div class="property-input"><label for="cameraPortSelect">主板专用接口</label><select id="cameraPortSelect" data-camera-port>${choices.map(port=>`<option value="${escapeHTML(port.id)}" ${port.id===current?'selected':''}>${escapeHTML(port.label)}</option>`).join('')}</select></div><div class="inspector-grid">${property('分配结果',cameraStatusLabel(connection?.status))}${property('连接位置',connection?.portLabel||'—')}</div><div class="model-scope-note camera-scope"><strong>接口与排线设计</strong><p>${escapeHTML(connection?.cable||'请选择兼容接口。')}</p><p>${escapeHTML(connection?.note||'接口设计不检测实物；图像输入请打开视觉感知。')}</p><button type="button" class="button small" data-open-vision>打开视觉感知</button></div>`;
   }
   if(c.type==='led')content+=`<div class="lead-legend"><span class="lead-chip positive"><strong>左脚 ＋</strong>阳极 A</span><span class="lead-chip negative"><strong>右脚 −</strong>阴极 K</span></div><p class="observation-copy">本图固定左 A、右 K；实物请按长短脚、外壳标记或数据手册确认。</p><div class="inspector-grid" style="margin-top:10px">${property('平均电流','—','liveCurrent')}${property('亮度 / 状态','—','liveComponentState')}</div><div class="property-input"><label for="ledColorInput">发光颜色</label><input id="ledColorInput" type="color" value="${c.props.color||m.color}" data-prop="color"></div>`;
   if(c.type==='npn')content+=`<div class="lead-legend three"><span class="lead-chip emitter"><strong>左 E</strong>发射极</span><span class="lead-chip base"><strong>中 B</strong>基极</span><span class="lead-chip collector"><strong>右 C</strong>集电极</span></div><p class="observation-copy">E 接公共地，B 经限流电阻接 GPIO，C 接负载。E-B-C 是本模型的教学脚序，实物以具体型号为准。</p><div class="inspector-grid" style="margin-top:10px">${property('开关状态','—','liveComponentState')}${property('基极电流 IB','—','liveBaseCurrent')}${property('集电极电流 IC','—','liveCollectorCurrent')}${property('集射电压 VCE','—','liveVce')}</div><p class="observation-copy" style="margin-top:8px">仅模拟 NPN 低侧数字开关，不验证模拟放大、高频响应或实际负载能力。</p>`;
@@ -1182,7 +1194,7 @@ function press(id,value){const c=project.components.find(c=>c.id===id&&c.type===
 
 function openDialog(title,body,eyebrow='PI LAB'){$('dialogTitle').textContent=title;$('dialogEyebrow').textContent=eyebrow;$('dialogBody').innerHTML=body;$('infoDialog').showModal();}
 function showGuide(){openDialog(lesson.title,`<p>${escapeHTML(lesson.subtitle)}</p><h3>这一课学什么</h3><ul>${lesson.goals.map(g=>`<li>${escapeHTML(g)}</li>`).join('')}</ul>${pinNumberingGuideHTML()}<h3>动手做一遍</h3><ol class="guide-steps">${lesson.steps.map(s=>`<li>${escapeHTML(s)}</li>`).join('')}</ol><h3>它为什么这样工作</h3><p>${escapeHTML(lesson.explanation)}</p><h3>迁移到真实树莓派</h3><div class="note">${escapeHTML(lesson.realWorld)}</div>`,lesson.concept);}
-function showHelp(){openDialog('这台实验室能模拟什么',`<p>Pi Lab 是你的 <strong>树莓派 4B / Pi 5 · GPIO 学习实验台</strong>。你可以修改接线和 Python 代码，观察引脚电平、元件状态与错误诊断。</p><table><thead><tr><th>已实现</th><th>范围</th></tr></thead><tbody><tr><td>40 针排针</td><td>物理针脚 / BCM 编号、电源、地与复用功能查询</td></tr><tr><td>Python 教学运行器</td><td>直接解释当前代码，支持所列的 gpiozero、RPi.GPIO 和 smbus2 子集</td></tr><tr><td>电路模型</td><td>数字 GPIO、LED / RGB LED、电阻 / 二极管、按钮 / 开关、电位器 / 光敏电阻、PWM 平均效果、舵机与 NPN 低侧开关</td></tr><tr><td>小车与寻路</td><td>TB6612、电池、直流电机、超声波测距；差速控制、反应避障、Python A* 已知地图导航</td></tr><tr><td>机械与生活应用</td><td>独立 5V 供电、机械夹爪、按钮夹爪、感应道闸、双轴云台、光控夜灯、门磁报警、RGB 混色</td></tr><tr><td>I²C 入门</td><td>BME280 芯片 ID、设备接线与地址探测；OLED 接线与地址识别</td></tr></tbody></table><h3>如何切换主板</h3><p>顶部“主板版本”可切换 Raspberry Pi 4B 与 Raspberry Pi 5，使用 4GB 参考配置。切换会停止运行、复位 GPIO 并取消未完成接线，保留元件、导线、代码与参数；可撤销 / 重做。两代共用标准 40 针位置，但 GPIO 控制器、部分复用和实机后端不同。</p><p>打开“主板与实机”查看差异、当前实际直连导线、源码迁移提示和终端命令，也可下载操作说明。官方名称是 Raspberry Pi 5。4GB 只标注目标 RAM 配置，不分配或模拟内存。</p>${pinNumberingGuideHTML()}<h3>元件库与接线</h3><p>打开元件库可搜索名称、型号和引脚，按类别筛选。拖入画布可按落点摆放，点击卡片也能添加。直接点击一个引脚开始拉线，再点击另一个引脚完成；Esc 取消。</p><p>“功能模拟”表示有对应教学行为；“接线与识别”仅实现所述身份读取；“接线学习”提供端子和供电练习，显示屏、NeoPixel 与协议传感器没有相应数据驱动；“接口设计”用于 CSI / USB 摄像头的端口分配与排线选择，不采集图像。</p><h3>元件引脚怎么看</h3><p>LED 固定左脚为 ＋ 阳极 A、右脚为 − 阴极 K。NPN 三极管显示左 E 发射极、中 B 基极、右 C 集电极；E 接公共地、B 经电阻接控制信号、C 接负载。三极管不能简单按正负两极理解，实物的排列需要按具体型号数据手册确认。</p><h3>模型边界</h3><p>本版不启动 ARM CPU、Raspberry Pi OS 或 Linux；没有终端 Shell、pip、USB 数据传输、摄像头采集、HDMI 输出或完整 SPI / UART 仿真。摄像头支持 CSI / USB 专用接口与排线设计。Python 是明确列出能力的教学子集，不是完整 CPython。电路采用简化模型，不能验证实物的启动电流、功率、温升或精确时序。NPN 本版只支持低侧数字开关，不模拟 PNP、线性放大和高频特性。</p><p>蜂鸣器以图形显示状态。BME280 仅用于识别芯片，OLED 仅用于接线 / 地址实验，不会假装完成未实现的测量或绘图指令。</p><h3>小车场景的边界</h3><p>小车的位置只随实际接线后的电机输出改变。前方测距由场景生成，再通过正确接线的超声波接口读取。A* 代码运行在编辑器中。第11课 pi_lab.arena 提供已知地图与理想位置；第19课 pi_lab.navigation 只提供静态任务与编码器、角速度反馈，由程序估算位置。第19课可调轮速误差、编码器标定偏差、简化打滑和陀螺仪零偏，动态障碍通过测距发现。没有模拟惯性、供电衰减、完整轮胎力学或精确超声脉冲时序，也没有实现 SLAM 或相机识别。</p><h3>机械与应用场景的边界</h3><p>机构姿态只随实际接线的舵机输出变化。试动通过生成的 Python 控制 GPIO；完成后保持目标，点击停止释放输出。0–180° 是教学映射，真实舵机需校准。夹爪物块只作几何参照，不反馈阻挡、夹紧力或抓取成功；断电保留图上姿态不表示实物可保持负载。光照滑块不代表 lux 或 ADC，云台不模拟摄像头画面。</p><h3>自定义设计</h3><p>点击“我的设计”或“＋ 自定义设计”，命名后选择 4B / 5B 与六种起始模板。可以添加元件、修改名称、参数与接线，再复制为另一个方案；当前课程也可以另存为设计。每个自定义设计独立保存，导入任何项目 JSON 都会新增独立设计，保留原课程草稿。</p><p>PIR、红外、霍尔为手动数字输入模型：接通电源、共地和 OUT 后，用 DigitalInputDevice 或 GPIO.input 读取。点击感应器切换触发，实际接线与高低有效配置决定程序读数。DHT22、DS18B20、BH1750、VL53L0X 只支持接线，不提供测量值。CSI 相机默认按 15 针相机端建模，4B 使用 15→15 针相机排线，Pi 5 使用 15→22 针相机排线；相同端口重复占用会提示冲突。</p><h3>你的项目保存在什么地方</h3><p>主板版本、代码、接线、地图、参数和手动学习进度自动保存在<strong>当前浏览器</strong>。每门课程保留自己的草稿；“我的设计”在独立列表保存多个方案。导出项目会下载 JSON，导入可在另一台电脑继续；下载 .py 只包含当前代码。应用的源代码已独立保存，实验数据不会自动同步到其他浏览器。</p><h3>实物接线需要核对</h3><p>树莓派 GPIO 使用 3.3V 逻辑，不耐 5V。给电机和较大负载选择独立驱动与合适电源，并共地；GPIO 本身没有通用模拟电压输入，模拟传感器需要外接 ADC。</p><h3>下载与自行运行</h3><p><a href="https://github.com/apple1day/pi_study" target="_blank" rel="noopener noreferrer">GitHub 源码仓库</a>包含完整网页源码、${LESSONS.length} 个课程、测试和中文文档。可以<a href="https://github.com/apple1day/pi_study/archive/refs/heads/feature/custom-hardware-design.zip" target="_blank" rel="noopener noreferrer">下载本功能分支源码 ZIP</a>，解压后按 README 启动本地 HTTP 服务。</p><h3>官方参考</h3><ul>${SOURCES.map(s=>`<li><a href="${escapeHTML(s.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(s.title||s.label||s.name)}</a></li>`).join('')}</ul>`,'范围与原理');}
+function showHelp(){openDialog('这台实验室能模拟什么',`<p>Pi Lab 是你的 <strong>树莓派 4B / Pi 5 · GPIO 学习实验台</strong>。你可以修改接线和 Python 代码，观察引脚电平、元件状态与错误诊断。</p><table><thead><tr><th>已实现</th><th>范围</th></tr></thead><tbody><tr><td>40 针排针</td><td>物理针脚 / BCM 编号、电源、地与复用功能查询</td></tr><tr><td>Python 教学运行器</td><td>直接解释当前代码，支持所列的 gpiozero、RPi.GPIO 和 smbus2 子集</td></tr><tr><td>电路模型</td><td>数字 GPIO、LED / RGB LED、电阻 / 二极管、按钮 / 开关、电位器 / 光敏电阻、PWM 平均效果、舵机与 NPN 低侧开关</td></tr><tr><td>小车与寻路</td><td>TB6612、电池、直流电机、超声波测距；差速控制、反应避障、Python A* 已知地图导航</td></tr><tr><td>机械与生活应用</td><td>独立 5V 供电、机械夹爪、按钮夹爪、感应道闸、双轴云台、光控夜灯、门磁报警、RGB 混色</td></tr><tr><td>I²C 入门</td><td>BME280 芯片 ID、设备接线与地址探测；OLED 接线与地址识别</td></tr></tbody></table><h3>如何切换主板</h3><p>顶部“主板版本”可切换 Raspberry Pi 4B 与 Raspberry Pi 5，使用 4GB 参考配置。切换会停止运行、复位 GPIO 并取消未完成接线，保留元件、导线、代码与参数；可撤销 / 重做。两代共用标准 40 针位置，但 GPIO 控制器、部分复用和实机后端不同。</p><p>打开“主板与实机”查看差异、当前实际直连导线、源码迁移提示和终端命令，也可下载操作说明。官方名称是 Raspberry Pi 5。4GB 只标注目标 RAM 配置，不分配或模拟内存。</p>${pinNumberingGuideHTML()}<h3>元件库与接线</h3><p>打开元件库可搜索名称、型号和引脚，按类别筛选。拖入画布可按落点摆放，点击卡片也能添加。直接点击一个引脚开始拉线，再点击另一个引脚完成；Esc 取消。</p><p>“功能模拟”表示有对应教学行为；“接线与识别”仅实现所述身份读取；“接线学习”提供端子和供电练习，显示屏、NeoPixel 与协议传感器没有相应数据驱动；“接口设计”用于 CSI / USB 摄像头的端口分配与排线选择，不采集图像。</p><h3>元件引脚怎么看</h3><p>LED 固定左脚为 ＋ 阳极 A、右脚为 − 阴极 K。NPN 三极管显示左 E 发射极、中 B 基极、右 C 集电极；E 接公共地、B 经电阻接控制信号、C 接负载。三极管不能简单按正负两极理解，实物的排列需要按具体型号数据手册确认。</p><h3>模型边界</h3><p>本版不启动 ARM CPU、Raspberry Pi OS 或 Linux；没有终端 Shell、pip、USB 数据传输、树莓派 CSI 采集、HDMI 输出或完整 SPI / UART 仿真。摄像头支持 CSI / USB 专用接口与排线设计。视觉感知另提供本机摄像头、图片和内置演示的像素处理，不连接远程 CSI。Python 是明确列出能力的教学子集，不是完整 CPython。电路采用简化模型，不能验证实物的启动电流、功率、温升或精确时序。NPN 本版只支持低侧数字开关，不模拟 PNP、线性放大和高频特性。</p><p>蜂鸣器以图形显示状态。BME280 仅用于识别芯片，OLED 仅用于接线 / 地址实验，不会假装完成未实现的测量或绘图指令。</p><h3>小车场景的边界</h3><p>小车的位置只随实际接线后的电机输出改变。前方测距由场景生成，再通过正确接线的超声波接口读取。A* 代码运行在编辑器中。第11课 pi_lab.arena 提供已知地图与理想位置；第19课 pi_lab.navigation 只提供静态任务与编码器、角速度反馈，由程序估算位置。第19课可调轮速误差、编码器标定偏差、简化打滑和陀螺仪零偏，动态障碍通过测距发现。没有模拟惯性、供电衰减、完整轮胎力学或精确超声脉冲时序，也没有实现 SLAM。独立视觉实验提供颜色、帧差与黑线检测，当前不驱动小车。</p><h3>机械与应用场景的边界</h3><p>机构姿态只随实际接线的舵机输出变化。试动通过生成的 Python 控制 GPIO；完成后保持目标，点击停止释放输出。0–180° 是教学映射，真实舵机需校准。夹爪物块只作几何参照，不反馈阻挡、夹紧力或抓取成功；断电保留图上姿态不表示实物可保持负载。光照滑块不代表 lux 或 ADC，云台不模拟摄像头画面。</p><h3>自定义设计</h3><p>点击“我的设计”或“＋ 自定义设计”，命名后选择 4B / 5B 与六种起始模板。可以添加元件、修改名称、参数与接线，再复制为另一个方案；当前课程也可以另存为设计。每个自定义设计独立保存，导入任何项目 JSON 都会新增独立设计，保留原课程草稿。</p><p>PIR、红外、霍尔为手动数字输入模型：接通电源、共地和 OUT 后，用 DigitalInputDevice 或 GPIO.input 读取。点击感应器切换触发，实际接线与高低有效配置决定程序读数。DHT22、DS18B20、BH1750、VL53L0X 只支持接线，不提供测量值。CSI 相机默认按 15 针相机端建模，4B 使用 15→15 针相机排线，Pi 5 使用 15→22 针相机排线；相同端口重复占用会提示冲突。</p><h3>视觉感知</h3><p>打开视觉感知，或第20–22课，可使用内置演示、本地图片与当前设备摄像头，完成颜色目标、画面运动与黑线循迹实验。原图和分割图来自同一份像素；显示区域占比而非识别置信度。方向仅作观察建议，不驱动 GPIO。图像在本页分析，项目只保存参数，不保存照片、视频或权限；离开面板会停止摄像头。</p><h3>你的项目保存在什么地方</h3><p>主板版本、代码、接线、地图、参数和手动学习进度自动保存在<strong>当前浏览器</strong>。每门课程保留自己的草稿；“我的设计”在独立列表保存多个方案。导出项目会下载 JSON，导入可在另一台电脑继续；下载 .py 只包含当前代码。应用的源代码已独立保存，实验数据不会自动同步到其他浏览器。</p><h3>实物接线需要核对</h3><p>树莓派 GPIO 使用 3.3V 逻辑，不耐 5V。给电机和较大负载选择独立驱动与合适电源，并共地；GPIO 本身没有通用模拟电压输入，模拟传感器需要外接 ADC。</p><h3>下载与自行运行</h3><p><a href="https://github.com/apple1day/pi_study" target="_blank" rel="noopener noreferrer">GitHub 源码仓库</a>包含完整网页源码、${LESSONS.length} 个课程、测试和中文文档。可以<a href="https://github.com/apple1day/pi_study/archive/refs/heads/feature/vision-perception.zip" target="_blank" rel="noopener noreferrer">下载本功能分支源码 ZIP</a>，解压后按 README 启动本地 HTTP 服务。</p><h3>官方参考</h3><ul>${SOURCES.map(s=>`<li><a href="${escapeHTML(s.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(s.title||s.label||s.name)}</a></li>`).join('')}</ul>`,'范围与原理');}
 function showAPI(){
   const sections=[['syntax','语法'],['gpiozero','gpiozero'],['gpio','RPi.GPIO'],['i2c','smbus2 / I²C'],['math','math 数学函数'],['arena','pi_lab 小车场景（模拟专用）'],['navigation','编码器反馈导航（模拟专用）'],['unsupported','暂不支持']];
   openDialog('Python 教学子集',`<p>${escapeHTML(API_SUPPORTED.description||'本运行器支持下列教学语法。未支持的语法和库会给出带行号的错误。')}</p>${sections.map(([key,title])=>`<h3>${title}</h3><ul>${(Array.isArray(API_SUPPORTED[key])?API_SUPPORTED[key]:[]).map(s=>`<li>${escapeHTML(s)}</li>`).join('')}</ul>`).join('')}<h3>编号示例</h3><pre>from gpiozero import LED\nled = LED(17)   # BCM 17，也就是物理针脚 11\nled.on()</pre><p>运行时编辑代码，按钮会变成「重新运行」。点击后，新代码从头执行。暂停和继续会保留原程序进度。</p>`,'运行器说明');
@@ -1243,6 +1255,8 @@ $('boardPanel').addEventListener('click',e=>{
 });
 $('roverTab').onclick=()=>setBenchView('rover');
 $('practiceTab').onclick=()=>setBenchView('practice');
+$('visionTab').onclick=()=>setBenchView('vision');
+$('inspectorBody').addEventListener('click',e=>{if(e.target.closest('[data-open-vision]')){setBenchView('vision');scrollWorkspaceTo($('visionPanel'));}});
 $('practiceEditCircuit').onclick=()=>{resetRuntime();setBenchView('circuit');selection=project.mechanism?{type:'component',id:project.mechanism.servoId}:null;renderCircuit();renderCode();renderInspector();};
 document.querySelector('.practice-tabs').addEventListener('click',e=>{const b=e.target.closest('[data-practice-pane]');if(b){practicePane=b.dataset.practicePane;renderPractice();}});
 $('practiceInputs').addEventListener('input',updatePracticeInput);
@@ -1392,3 +1406,6 @@ function frame(now){
 $('boardSelect').innerHTML=BOARD_PROFILES.map(board=>`<option value="${board.id}">${escapeHTML(board.shortName)}</option>`).join('');
 setEditor(source);syncRoverForms();syncMechanismForms();renderAll();saveNow();requestAnimationFrame(frame);
 if(activeCustomId)showParts();
+const entryUrl=new URL(location.href),requestedLesson=entryUrl.searchParams.get('lesson');
+if(requestedLesson&&examples.has(requestedLesson)){loadLesson(requestedLesson);showSidebarPanel('lessons');entryUrl.searchParams.delete('lesson');window.history.replaceState(null,'',entryUrl);}
+else if(new URLSearchParams(location.search).get('lab')==='vision')setBenchView('vision');

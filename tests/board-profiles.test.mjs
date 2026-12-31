@@ -134,9 +134,11 @@ function startLesson(lesson,board){
   return {project,circuit,rover,mechanism,runner,logs,advance};
 }
 
-test('all 19 lesson programs retain identical electrical and scene behaviour on both board profiles without rewiring',()=>{
-  assert.equal(LESSONS.length,19);
-  for(const lesson of LESSONS){
+test('the original 19 lesson programs retain identical electrical and scene behaviour on both board profiles without rewiring',()=>{
+  assert.equal(LESSONS.length,22);
+  const original=LESSONS.filter(lesson=>!lesson.project.vision);
+  assert.equal(original.length,19);
+  for(const lesson of original){
     const before=clone(lesson),pi4=startLesson(lesson,'pi4b'),pi5=startLesson(lesson,'pi5');
     for(let frame=0;frame<40;frame++){pi4.advance();pi5.advance();}
     assert.equal(pi4.runner.lastError,null,lesson.id);assert.equal(pi5.runner.lastError,null,lesson.id);
@@ -157,4 +159,23 @@ test('switching project profile leaves a live wired output intact until the UI e
   assert.deepEqual(lab.circuit.evaluate(),before,'board metadata does not invent a different voltage or rewire pins');
   assert.equal(JSON.stringify(lab.project.wires),wireText);
   lab.circuit.reset();assert.equal(lab.circuit.evaluate().components.led1.on,false,'the UI stop/reset remains the actual output release');
+});
+
+
+test('three visual lessons keep identical image settings and GPIO states while cameras use the selected board connector',()=>{
+  const visual=LESSONS.filter(lesson=>lesson.project.vision);
+  assert.equal(visual.length,3);
+  assert.deepEqual(visual.map(lesson=>lesson.project.vision.mode),['color','motion','line']);
+  for(const lesson of visual){
+    const pi4=startLesson(lesson,'pi4b'),pi5=startLesson(lesson,'pi5');
+    pi4.advance();pi5.advance();
+    const a=pi4.circuit.evaluate(),b=pi5.circuit.evaluate();
+    assert.equal(a.components.camera1.connection.portId,'csi');
+    assert.equal(b.components.camera1.connection.portId,'cam0');
+    assert.equal(a.components.camera1.cameraDesign,true);
+    assert.equal(a.fault,false);assert.equal(b.fault,false);
+    assert.deepEqual(a.pins,b.pins);
+    assert.deepEqual(pi4.project.vision,pi5.project.vision);
+    assert.deepEqual(pi4.logs,pi5.logs);
+  }
 });

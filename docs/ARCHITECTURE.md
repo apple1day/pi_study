@@ -10,6 +10,9 @@ Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python �
 | --- | --- |
 | [`dist/index.html`](../dist/index.html) | 页面结构、工具栏、编辑器、SVG 图层、控制台、对话框 |
 | [`dist/styles.css`](../dist/styles.css) | 布局、响应式适配、代码和元件视觉样式 |
+| [`dist/vision-model.js`](../dist/vision-model.js) | 纯 RGBA 像素分析、配置校验和确定性合成演示；不读取相机或驱动 GPIO |
+| [`dist/vision-lab.js`](../dist/vision-lab.js) | 图片 / 摄像头生命周期、帧处理、调参、可视化与结果导出 |
+| [`dist/vision-lessons.js`](../dist/vision-lessons.js) | 第20–22课的相机设计、参数、步骤与边界，附加在原19课之后 |
 | [`dist/app.js`](../dist/app.js) | 状态管理、DOM 交互、接线编辑、运行控制、项目导入导出和本地保存 |
 | [`dist/learning-storage.js`](../dist/learning-storage.js) | 课程存储结构校验与增量合并，保留其他标签页的课程和完成状态 |
 | [`dist/custom-projects.js`](../dist/custom-projects.js) | 独立设计列表的校验、创建、保存、复制、改名、最近打开记录、旧空白实验迁移与并发写入保护 |
@@ -28,7 +31,7 @@ Pi Lab 是纯静态 ES module 网页。浏览器加载界面、课程、Python �
 | [`dist/simulator.js`](../dist/simulator.js) | `PINS`、`COMPONENTS`、`Circuit`；接线图求值、元件状态、电气诊断、I²C 部分行为 |
 | [`dist/python.js`](../dist/python.js) | `PythonRunner`、`PythonError`、`API_SUPPORTED`；解析 Python 教学子集并调度 callbacks |
 | [`dist/lessons.js`](../dist/lessons.js) | `LESSONS`、`SOURCES`；课程目标、说明、可编辑代码、预接线项目和参考链接 |
-| [`dist/rover-lessons.js`](../dist/rover-lessons.js) | 保留三门原有小车课程；与基础八课、实用七课、新增导航一课组合为 19 课 |
+| [`dist/rover-lessons.js`](../dist/rover-lessons.js) | 保留三门原有小车课程；与基础八课、实用七课、导航一课组成原19课，再追加3个视觉实验 |
 | [`dist/navigation-lesson.js`](../dist/navigation-lesson.js) | 第19课预接线与实际执行的 Python；里程计、轮速 PI、A* 与障碍投影均在课程源码内 |
 | [`dist/encoder-navigation.js`](../dist/encoder-navigation.js) | 可独立验证的圆弧里程计与归一化轮速 PI 基础 |
 | [`dist/navigation-model.js`](../dist/navigation-model.js) | 传感器累计计数、角速度、故障注入、参数校验与静态任务快照 |
